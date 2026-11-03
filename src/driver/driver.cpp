@@ -289,6 +289,11 @@ Manifest readManifest(const fs::path& dir) {
         for (const auto& [ik, iv] : spec) e[ik] = kirn::tomlmini::unquote(iv);
         m.deps[name] = e;
     }
+    for (const auto& [key, value] : d.kv) {
+        const std::string prefix = "foreign.";
+        if (key.rfind(prefix, 0) == 0)
+            m.foreign[key.substr(prefix.size())] = kirn::tomlmini::unquote(value);
+    }
     return m;
 }
 
@@ -345,6 +350,11 @@ void writeManifest(const fs::path& dir, const Manifest& m) {
             }
             o << " }\n";
         }
+    }
+    if (!m.foreign.empty()) {
+        o << "\n[foreign]\n";
+        for (const auto& [key, value] : m.foreign)
+            o << key << " = " << kirn::tomlmini::quote(value) << "\n";
     }
     writeFile(dir / "kirn.toml", o.str());
 }

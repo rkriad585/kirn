@@ -1,0 +1,13 @@
+[package]
+name = "foreign-fixture"
+version = "0.1.0"
+type = "pat"
+main = "code/pin.kn"
+
+[foreign]
+languages = "c,rust"
+sources = "native/math.c,native/math.rs"
+include_dirs = "native/include"
+toolchains = "cc,rustc"
+
+[dependencies]

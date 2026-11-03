@@ -73,6 +73,10 @@ struct Manifest {
     bool gitkeep = false;
     std::vector<std::string> gitIgnoreExtra;
     Deps deps;
+    // Foreign packages contain native source or interpreter modules. Values
+    // are intentionally strings so the manifest stays forward-compatible
+    // with language-specific metadata (sources, include paths, toolchains).
+    std::map<std::string, std::string> foreign;
 };
 
 // Build options for `kirn build` / `kirnc build`. A plain value type with no

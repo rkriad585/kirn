@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–11 complete; Phases 12–16 remain planned. Living document.
+**Status:** Phases 1–12 complete; Phases 13–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1405,6 +1405,12 @@ source reuses artifact.
 ---
 
 ### Phase 12 — Dependency management (`kirn add/install` foreign deps)
+
+> **Status: COMPLETE (2026-11-03).** `Manifest` now preserves a `[foreign]` metadata table
+> for languages, source files, include paths, and toolchain requirements. `kirn install` and
+> `kirn add` require explicit `--allow-foreign` for packages declaring that table and report
+> `KIRN-FFI-E0601` with a review/install hint otherwise; approved packages continue through the
+> existing `pats` resolver and module search roots.
 
 **Goal:** declare and fetch external source packages that contain foreign modules, consistent with
 KIRN's existing package system (`kirn install`/`kirn add`, `kirn_libs/`, `kirn.toml`).

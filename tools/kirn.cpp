@@ -129,6 +129,7 @@ namespace {
 using kirn::tomlmini::Doc;
 
 constexpr const char* kKirnVersion = "0.0.1-b3";
+static bool allowForeignInstall = false;
 
 #ifndef _WIN32
 std::string shellQuote(const std::string& value) {
@@ -955,10 +956,22 @@ int installOne(const PkgRef& ref, const std::string& raw, bool global_,
     fs::path base = pkgBase(global_);
     const fs::path libDest = pkgBase(global_) / ref.destName;
     const fs::path appBin = appsBinDir(global_);
+    const bool destinationExisted = fs::exists(libDest);
 
     Manifest pkg;
     std::string sha;
     if (!materializePackage(ref, libDest, pkg, sha)) return 1;
+
+    if (!pkg.foreign.empty() && !allowForeignInstall) {
+        std::cerr << "KIRN-FFI-E0601: package '" << ref.destName
+                  << "' declares native foreign code; re-run install with"
+                     " --allow-foreign after reviewing its [foreign] manifest\n";
+        if (!destinationExisted) {
+            std::error_code ec;
+            fs::remove_all(libDest, ec);
+        }
+        return 1;
+    }
 
     // bring the package's own dependencies along (transitively)
     if (!pkg.deps.empty()) installPkgDeps(pkg, libDest, global_, depth);
@@ -2375,6 +2388,7 @@ int main(int argc, char** argv) {
         std::string pkg;
         for (size_t i = 1; i < args.size(); ++i) {
             if (args[i] == "-g" || args[i] == "--global") global_ = true;
+            else if (args[i] == "--allow-foreign") allowForeignInstall = true;
             else pkg = args[i];
         }
         if (pkg.empty()) {
@@ -2440,7 +2454,11 @@ int main(int argc, char** argv) {
         return cmdRemove(name);
     }
     if (cmd == "add") {
-        std::vector<std::string> packages(args.begin() + 1, args.end());
+        std::vector<std::string> packages;
+        for (size_t i = 1; i < args.size(); ++i) {
+            if (args[i] == "--allow-foreign") allowForeignInstall = true;
+            else packages.push_back(args[i]);
+        }
         return cmdAdd(packages);
     }
     if (cmd == "clone" && (args.size() == 2 ||

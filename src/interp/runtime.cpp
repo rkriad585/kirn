@@ -4300,10 +4300,24 @@ Value Interpreter::loadForeignModule(const std::string& language,
     for (const auto& decl : declarations) {
         if (decl->kind != ast::StKind::FuncDef || !decl->externDef) continue;
         bool subprocess = false;
+        std::string subprocessLanguage;
         bool embedPython = false;
-        for (const auto& decorator : decl->decorators)
-            if (decorator.name == "subprocess") subprocess = true;
-            else if (decorator.name == "embed") embedPython = true;
+        for (const auto& decorator : decl->decorators) {
+            if (decorator.name == "subprocess") {
+                subprocess = true;
+                if (!decorator.args.empty() && decorator.args[0].value) {
+                    const auto& value = *decorator.args[0].value;
+                    if (value.kind == ast::ExKind::Ident || value.kind == ast::ExKind::Str)
+                        subprocessLanguage = value.text;
+                }
+            } else if (decorator.name == "embed") embedPython = true;
+        }
+        if (subprocess && !subprocessLanguage.empty() && subprocessLanguage != language)
+            panicHere("KIRN-FFI-E0400: subprocess language '" + subprocessLanguage +
+                      "' does not match foreign module language '" + language + "'");
+        if (subprocess && language != "go" && language != "python")
+            panicHere("KIRN-FFI-E0403: subprocess mode for '" + language +
+                      "' requires a Go/Python stdio adapter; use the compiled C-ABI mode or add an adapter");
         if (embedPython && language == "python" && !sourcePath.empty()) {
             ffi::FfiFuncShim shim;
             shim.name = decl->name;
@@ -4353,7 +4367,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
                 const Value* code = dictField(result, "code");
                 if (!code || code->i != 0) {
                     const Value* err = dictField(result, "stderr");
-                    panicHere("KIRN-FFI-E0402: Go subprocess failed: " +
+                    panicHere("KIRN-FFI-E0402: " + language + " subprocess failed: " +
                               (err ? toStr(*err) : "unknown error"));
                 }
                 const Value* output = dictField(result, "stdout");

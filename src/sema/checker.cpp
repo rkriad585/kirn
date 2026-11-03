@@ -3206,7 +3206,7 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
         "derive", "serde", "error", "from", "source", "backtrace",
         "transparent", "main", "test", "deprecated", "inline", "pure",
         "par", "extern", "allow", "warn", "deny", "cold", "no_mangle",
-        "track_caller", "must_use", "doc",
+        "track_caller", "must_use", "doc", "embed", "subprocess",
     };
     for (const auto& d : decs) {
         if (!d.bracket) {

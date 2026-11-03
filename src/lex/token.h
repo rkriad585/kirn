@@ -26,6 +26,7 @@ enum class Tok : uint8_t {
     FStringColon,
     FStringSpec,
     FStringEnd,
+    ForeignRaw,
     Op,
     Punct,
 };

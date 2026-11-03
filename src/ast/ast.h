@@ -282,6 +282,8 @@ struct Stmt {
     // The language tag is kept separate from moduleName so ordinary module
     // resolution remains unchanged and later foreign backends can share it.
     bool foreignImport = false;
+    bool foreignEmbed = false;
+    std::string foreignSource;
     std::string foreignLang;
 
     // StructDef

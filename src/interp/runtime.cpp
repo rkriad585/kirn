@@ -435,6 +435,10 @@ static ast::StmtP cloneStmt(const ast::Stmt* s) {
     c->label = s->label;
     c->varKw = s->varKw;
     c->moduleName = s->moduleName;
+    c->foreignImport = s->foreignImport;
+    c->foreignEmbed = s->foreignEmbed;
+    c->foreignSource = s->foreignSource;
+    c->foreignLang = s->foreignLang;
     c->importAlias = s->importAlias;
     c->starImport = s->starImport;
     c->fromImport = s->fromImport;
@@ -2068,9 +2072,34 @@ void Interpreter::collectProgram(const Stmt& program) {
             }
             case ast::StKind::Import: {
                 if (s.foreignImport) {
-                    Value dep = loadForeignModule(s.foreignLang, s.moduleName);
+                    std::string module = s.moduleName;
+                    if (s.foreignEmbed) {
+                        auto hash = std::hash<std::string>{}(s.foreignLang + "\n" + s.foreignSource);
+                        module = "__embed_" + std::to_string(hash);
+                        fs::path dir = fs::temp_directory_path() / "kirn-ffi" / "embedded";
+                        std::error_code ec;
+                        fs::create_directories(dir, ec);
+                        fs::path path = dir / (module + (s.foreignLang == "cpp" ? ".cpp" : ".c"));
+                        if (!fs::is_regular_file(path)) {
+                            std::ofstream out(path, std::ios::binary | std::ios::trunc);
+                            out << s.foreignSource;
+                        }
+                        ffiEmbeddedPaths_[s.foreignLang + ":" + module] = path.string();
+                    }
+                    Value dep = loadForeignModule(s.foreignLang, module);
+                    if (s.foreignEmbed) {
+                        auto fit = ffiModules_.find(s.foreignLang + ":" + module);
+                        if (fit != ffiModules_.end()) {
+                            for (const auto& [name, shim] : fit->second->functions) {
+                                Value fn;
+                                fn.k = VK::Builtin;
+                                fn.bi = [shim](std::vector<Value>& args) { return shim.invoke(args); };
+                                globals_->vars[name] = std::move(fn);
+                            }
+                        }
+                    }
                     if (!s.fromImport) {
-                        std::string bind = s.importAlias.empty() ? s.moduleName : s.importAlias;
+                        std::string bind = s.importAlias.empty() ? module : s.importAlias;
                         size_t cut = bind.find_last_of("/.");
                         if (cut != std::string::npos) bind.erase(0, cut + 1);
                         globals_->vars[bind] = dep;
@@ -3973,6 +4002,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
     std::string rel = ffiModuleRel(module);
     std::string sourcePath;
     std::string libraryPath;
+    auto embedded = ffiEmbeddedPaths_.find(key);
+    if (embedded != ffiEmbeddedPaths_.end()) sourcePath = embedded->second;
     for (const auto& dir : stdlibDirs_) {
         fs::path base = fs::path(dir) / rel;
         fs::path c = base; c += ".c";

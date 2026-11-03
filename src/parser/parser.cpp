@@ -419,6 +419,17 @@ ast::StmtP Parser::parseTopOrStmt() {
     if (atIdent("impl")) return parseImplDef();
     if (atIdent("use")) {
         advance();
+        if (cur().kind == Tok::Ident && cur(1).kind == Tok::ForeignRaw) {
+            auto s = std::make_unique<ast::Stmt>();
+            s->kind = ast::StKind::Import;
+            s->span = spanHere();
+            s->foreignImport = true;
+            s->foreignEmbed = true;
+            s->foreignLang = advance().text;
+            s->foreignSource = advance().text;
+            if (atPunct(";")) advance();
+            return s;
+        }
         if (atIdent("import")) return parseForeignImport(false);
         if (atIdent("from")) return parseForeignImport(true);
         diags_.report(cur().line, cur().col,

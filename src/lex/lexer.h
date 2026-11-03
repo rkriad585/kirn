@@ -48,6 +48,7 @@ private:
     Token scanFText();
     Token adjustFExpr(Token t);          // post-process a token inside {...}
     Token scanOperator();
+    Token scanForeignRaw();
 
     char peek(size_t off = 0) const;
     bool match(char c);
@@ -78,6 +79,8 @@ private:
 
     std::deque<Token> queue_;
     bool eofDone_ = false;
+    bool sawUse_ = false;
+    bool foreignBlockPending_ = false;
 };
 
 } // namespace kirn

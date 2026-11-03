@@ -327,6 +327,7 @@ private:
     std::map<std::string, std::string> deprecated_;
     std::map<std::string, TyP> typeVars_;                   // active generics
     std::set<std::string> importRoots_;
+    bool hasForeignEmbed_ = false;
     std::set<std::string> builtins_;                        // print/len/sqrt
     TyP selfTy_;
     TyP currentRet_;

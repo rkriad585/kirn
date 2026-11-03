@@ -1,0 +1,13 @@
+use c {
+    #include <stdint.h>
+    int64_t kirn_triple(int64_t value) {
+        if (value > 0) { return value * 3; }
+        return 0;
+    }
+    /* braces inside comments must not end the block: { } */
+}
+
+fn main() -> none {
+    assert_eq(kirn_triple(14), 42);
+    print(kirn_triple(14));
+}

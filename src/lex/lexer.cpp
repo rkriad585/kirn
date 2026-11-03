@@ -29,6 +29,7 @@ const char* tokName(Tok t) {
         case Tok::FStringColon: return "FStr:";
         case Tok::FStringSpec: return "FStrSpec";
         case Tok::FStringEnd: return "FStrEnd";
+        case Tok::ForeignRaw: return "ForeignRaw";
         case Tok::Op: return "Op";
         case Tok::Punct: return "Punct";
     }
@@ -252,7 +253,23 @@ void Lexer::fill() {
             lineHasToken_ = true;
             continue;
         }
-        Token t = lexToken();
+        Token t;
+        if (foreignBlockPending_ && peek() == '{') {
+            t = scanForeignRaw();
+            foreignBlockPending_ = false;
+        } else {
+            t = lexToken();
+            if (t.kind == Tok::Ident && t.text == "use") {
+                sawUse_ = true;
+            } else if (sawUse_ && t.kind == Tok::Ident &&
+                       (t.text == "c" || t.text == "cpp" || t.text == "rust" ||
+                        t.text == "go" || t.text == "python" || t.text == "ruby")) {
+                foreignBlockPending_ = true;
+                sawUse_ = false;
+            } else if (t.kind != Tok::Punct || t.text != ":") {
+                sawUse_ = false;
+            }
+        }
         stampExtent(t);
         queue_.push_back(std::move(t));
         lineHasToken_ = true;
@@ -310,6 +327,49 @@ Token Lexer::lexToken() {
 
     Token t = scanOperator();
     if (fsMode_ == FsMode::Expr) t = adjustFExpr(std::move(t));
+    return t;
+}
+
+Token Lexer::scanForeignRaw() {
+    Token t;
+    t.kind = Tok::ForeignRaw;
+    t.line = line_;
+    t.col = col_;
+    ++pos_; ++col_; // opening brace
+    size_t start = pos_;
+    int depth = 1;
+    bool lineComment = false, blockComment = false, quoted = false;
+    char quote = 0;
+    while (pos_ < src_.size()) {
+        char c = peek();
+        char n = peek(1);
+        if (lineComment) {
+            if (atEol(pos_)) lineComment = false;
+        } else if (blockComment) {
+            if (c == '*' && n == '/') { ++pos_; ++col_; ++pos_; ++col_; blockComment = false; continue; }
+        } else if (quoted) {
+            if (c == '\\') { ++pos_; ++col_; if (pos_ < src_.size()) { ++pos_; ++col_; } continue; }
+            if (c == quote) quoted = false;
+        } else if ((c == '"' || c == '\'') ) {
+            quoted = true; quote = c;
+        } else if (c == '/' && n == '/') {
+            lineComment = true; ++pos_; ++col_; ++pos_; ++col_; continue;
+        } else if (c == '/' && n == '*') {
+            blockComment = true; ++pos_; ++col_; ++pos_; ++col_; continue;
+        } else if (c == '{') {
+            ++depth;
+        } else if (c == '}') {
+            if (--depth == 0) {
+                t.text = std::string(src_.substr(start, pos_ - start));
+                ++pos_; ++col_;
+                return t;
+            }
+        }
+        if (atEol(pos_)) consumeEol();
+        else { ++pos_; ++col_; }
+    }
+    diagHere("unterminated embedded foreign block");
+    t.text = std::string(src_.substr(start));
     return t;
 }
 

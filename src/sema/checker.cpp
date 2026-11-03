@@ -1202,6 +1202,7 @@ void Checker::registerTopLevel(const std::vector<ast::StmtP>& prog) {
 
             case StKind::Import:
             case StKind::Export: {
+                if (st->foreignEmbed) hasForeignEmbed_ = true;
                 if (st->fromImport && !st->importItems.empty()) {
                     // from mod import item1, item2 — bind the imported names
                     for (const auto& item : st->importItems) {
@@ -3940,6 +3941,7 @@ void Checker::checkStmt(const ast::Stmt& s) {
 
         case StKind::Import:
         case StKind::Export: {
+            if (s.foreignEmbed) hasForeignEmbed_ = true;
             std::string root = importRootOf(s);
             if (root.empty()) break;
             importRoots_.insert(root);
@@ -5486,7 +5488,7 @@ TyP Checker::checkCall(const ast::Expr& e) {
             return genericApply(sym, e.args, e.span.line, e.span.col);
         }
         if (!sym) {
-            if (importRoots_.count(callee->text)) {
+            if (importRoots_.count(callee->text) || hasForeignEmbed_) {
                 for (const auto& a : e.args) checkExpr(*a.value);
                 return unkTy();
             }

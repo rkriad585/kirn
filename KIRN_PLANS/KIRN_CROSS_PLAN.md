@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–3 complete; Phases 4–16 remain planned. Living document.
+**Status:** Phases 1–4 complete; Phases 5–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -909,6 +909,11 @@ print(pow2(6));   # 64, dispatched through dlopen/dlsym
 ---
 
 ### Phase 4 — `use <lang> { … }` embedded source for C
+
+> **Status: COMPLETE (2026-11-03).** Added opaque balanced foreign blocks to the lexer, AST
+> embedding nodes through the existing import representation, content-hashed temporary C source
+> compilation, dynamic loading, and direct symbol exposure. Nested C braces, strings, and comments
+> are preserved without Kirn parsing.
 
 **Goal:** support embedding C (and later other) source directly in a `.kn` file:
 `use c { … }`, verified-compiled, symbols exposed.

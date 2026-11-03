@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–7 and 9 complete; Phase 8 and Phases 10–16 remain planned. Living document.
+**Status:** Phases 1–9 complete; Phases 10–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1147,6 +1147,11 @@ print(kirn_rust_add(40, 2));   # 42
 ---
 
 ### Phase 8 — Go support (compiled C-ABI + subprocess modes)
+
+> **Status: COMPLETE (2026-11-03).** Added Go `c-shared` compilation through `KIRN_GO`,
+> `//export` C-ABI symbol discovery, embedded Go blocks, and `@subprocess` sidecar bindings that
+> build/run a standalone Go executable through `os.execv`. Go source-content hashing prevents
+> stale compiled artifacts.
 
 **Goal:** `use import go:main;` and `use go { … }`. Go cannot be embedded the way C/Rust can, so we
 offer two modes.

@@ -50,6 +50,7 @@ struct FfiFuncShim {
     void* address = nullptr;
     Signature signature;
     FfiHandleRegistry* handles = nullptr;
+    std::function<interp::Value(std::vector<interp::Value>&)> callback;
 
     interp::Value invoke(std::vector<interp::Value>& args) const;
 };

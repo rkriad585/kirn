@@ -145,6 +145,7 @@ interp::Value wrapReturn(R value, Kind kind) {
 } // namespace
 
 interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
+    if (callback) return callback(args);
     if (!address) throw std::runtime_error("foreign symbol '" + name + "' is not resolved");
     if (args.size() != signature.args.size())
         throw std::runtime_error("foreign function '" + name + "' expects " +

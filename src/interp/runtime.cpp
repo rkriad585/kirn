@@ -3988,6 +3988,9 @@ std::string ffiModuleRel(const std::string& module) {
     return rel;
 }
 
+static Value execProcess(const std::vector<std::string>& argv,
+                         const std::string& input, int64_t timeoutSeconds);
+
 } // namespace
 
 Value Interpreter::loadForeignModule(const std::string& language,
@@ -4043,7 +4046,9 @@ Value Interpreter::loadForeignModule(const std::string& language,
         std::string suffix = ".so";
 #endif
 #endif
-        auto hash = std::hash<std::string>{}(sourcePath);
+        std::string sourceContents;
+        readFileIfExists(sourcePath, sourceContents);
+        auto hash = std::hash<std::string>{}(sourcePath + "\n" + sourceContents);
         fs::path outDir = fs::temp_directory_path() / "kirn-ffi" / std::to_string(hash);
         std::error_code ec;
         fs::create_directories(outDir, ec);
@@ -4111,6 +4116,53 @@ Value Interpreter::loadForeignModule(const std::string& language,
 
     for (const auto& decl : declarations) {
         if (decl->kind != ast::StKind::FuncDef || !decl->externDef) continue;
+        bool subprocess = false;
+        for (const auto& decorator : decl->decorators)
+            if (decorator.name == "subprocess") subprocess = true;
+        if (subprocess && language == "go" && !sourcePath.empty()) {
+            std::string subprocessSource;
+            readFileIfExists(sourcePath, subprocessSource);
+            auto hash = std::hash<std::string>{}(sourcePath + "\n" + subprocessSource + ":subprocess");
+            fs::path exe = fs::temp_directory_path() / "kirn-ffi" /
+                           ("go-proc-" + std::to_string(hash));
+#ifdef _WIN32
+            exe += ".exe";
+#endif
+            if (!fs::is_regular_file(exe)) {
+                const char* configured = std::getenv("KIRN_GO");
+                std::string go = configured ? configured : "go";
+                std::string command = "GO111MODULE=off " + ffiShellQuote(go) +
+                    " build -o " + ffiShellQuote(exe.string()) + " " +
+                    ffiShellQuote(sourcePath);
+                if (std::system(command.c_str()) != 0)
+                    panicHere("KIRN-FFI-E0401: Go subprocess build failed for '" + module + "'");
+            }
+            const std::string functionName = decl->name;
+            ffi::FfiFuncShim shim;
+            shim.name = decl->name;
+            shim.signature = ffi::signatureFor(*decl);
+            shim.callback = [exe, functionName, shimSignature = shim.signature]
+                            (std::vector<Value>& args) -> Value {
+                std::vector<std::string> argv{exe.string(), functionName};
+                for (const auto& arg : args) argv.push_back(toStr(arg));
+                Value result = execProcess(argv, "", 30);
+                const Value* code = dictField(result, "code");
+                if (!code || code->i != 0) {
+                    const Value* err = dictField(result, "stderr");
+                    panicHere("KIRN-FFI-E0402: Go subprocess failed: " +
+                              (err ? toStr(*err) : "unknown error"));
+                }
+                const Value* output = dictField(result, "stdout");
+                std::string text = output ? toStr(*output) : "";
+                while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
+                if (shimSignature.ret == ffi::Kind::Void) return Value::none();
+                if (shimSignature.ret == ffi::Kind::Float) return Value::floating(std::stod(text));
+                if (shimSignature.ret == ffi::Kind::CString) return Value::str(std::move(text));
+                return Value::integer(std::stoll(text));
+            };
+            ffi->functions[shim.name] = std::move(shim);
+            continue;
+        }
         void* address = ffi->library.symbol(decl->name, error);
         if (!address)
             panicHere("KIRN-FFI-E0007: symbol '" + decl->name + "' was not found in '" +

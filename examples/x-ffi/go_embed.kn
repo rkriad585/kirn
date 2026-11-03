@@ -1,0 +1,15 @@
+use go {
+    package main
+    /*
+    #include <stdint.h>
+    */
+    import "C"
+    //export kirn_go_triple
+    func kirn_go_triple(value C.longlong) C.longlong { return value * 3 }
+    func main() {}
+}
+
+fn main() -> none {
+    assert_eq(kirn_go_triple(14), 42);
+    print(kirn_go_triple(14));
+}

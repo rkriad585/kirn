@@ -3210,6 +3210,12 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
     };
     for (const auto& d : decs) {
         if (!d.bracket) {
+            if (d.name == "embed") {
+                diags_.error({d.span.line, d.span.col})
+                    .msg("legacy '@embed' syntax was removed; use '@[embed(language)]'")
+                    .emit();
+                continue;
+            }
             // Tier-2: a runtime decorator. Mark the name used so it does not
             // trip the unused-declaration lint (it is referenced only by the
             // decorator application pass in the interpreter).
@@ -3223,6 +3229,12 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
                 .msg("unknown attribute '" + d.name +
                      "' (built-in attributes use '@[...]'; a user decorator "
                      "is '@" + d.name + "')")
+                .emit();
+            continue;
+        }
+        if (d.name == "embed" && d.args.empty()) {
+            diags_.error({d.span.line, d.span.col})
+                .msg("'embed' requires a language: use '@[embed(c)]', '@[embed(rust)]', or another foreign language")
                 .emit();
             continue;
         }

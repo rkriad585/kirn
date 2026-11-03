@@ -4302,6 +4302,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
         bool subprocess = false;
         std::string subprocessLanguage;
         bool embedPython = false;
+        std::string embedLanguage;
         for (const auto& decorator : decl->decorators) {
             if (decorator.name == "subprocess") {
                 subprocess = true;
@@ -4310,8 +4311,18 @@ Value Interpreter::loadForeignModule(const std::string& language,
                     if (value.kind == ast::ExKind::Ident || value.kind == ast::ExKind::Str)
                         subprocessLanguage = value.text;
                 }
-            } else if (decorator.name == "embed") embedPython = true;
+            } else if (decorator.name == "embed") {
+                embedPython = true;
+                if (!decorator.args.empty() && decorator.args[0].value) {
+                    const auto& value = *decorator.args[0].value;
+                    if (value.kind == ast::ExKind::Ident || value.kind == ast::ExKind::Str)
+                        embedLanguage = value.text;
+                }
+            }
         }
+        if (embedPython && !embedLanguage.empty() && embedLanguage != language)
+            panicHere("KIRN-FFI-E0500: embed language '" + embedLanguage +
+                      "' does not match foreign module language '" + language + "'");
         if (subprocess && !subprocessLanguage.empty() && subprocessLanguage != language)
             panicHere("KIRN-FFI-E0400: subprocess language '" + subprocessLanguage +
                       "' does not match foreign module language '" + language + "'");

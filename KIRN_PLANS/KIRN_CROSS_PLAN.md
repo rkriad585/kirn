@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–7 complete; Phases 8–16 remain planned. Living document.
+**Status:** Phases 1–7 and 9 complete; Phase 8 and Phases 10–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1225,6 +1225,10 @@ c-shared lib.
 ---
 
 ### Phase 9 — `os.exec` / subprocess + pipe API (foundation for script modes)
+
+> **Status: COMPLETE (2026-11-03).** Added argv-safe `os.execv(argv, stdin, timeout)` with
+> structured `{code, stdout, stderr, timed_out}` results, POSIX/Windows process launching through
+> the existing platform abstraction, stdin piping, and timeout termination coverage.
 
 **Goal:** expose a first-class, safe subprocess API in KIRN so the Python/Ruby/Go-as-script paths
 and the fallback story share a common mechanism.

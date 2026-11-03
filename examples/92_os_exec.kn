@@ -1,0 +1,8 @@
+fn main() -> none {
+    var r = os.execv(["sh", "-c", "printf 42"], none, 5);
+    assert_eq(r["code"], 0);
+    assert_eq(r["stdout"], "42");
+    print(r["stdout"]);
+    var slow = os.execv(["sh", "-c", "sleep 2"], none, 1);
+    assert_eq(slow["timed_out"], true);
+}

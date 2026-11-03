@@ -2075,12 +2075,14 @@ void Interpreter::collectProgram(const Stmt& program) {
                     std::string module = s.moduleName;
                     if (s.foreignEmbed) {
                         auto hash = std::hash<std::string>{}(s.foreignLang + "\n" + s.foreignSource);
-                        module = "__embed_" + std::to_string(hash);
+                        // Go ignores source files whose basename starts with '_' or '.'.
+                        module = "kirn_embed_" + std::to_string(hash);
                         fs::path dir = fs::temp_directory_path() / "kirn-ffi" / "embedded";
                         std::error_code ec;
                         fs::create_directories(dir, ec);
                         fs::path path = dir / (module + (s.foreignLang == "cpp" ? ".cpp" :
-                                                         s.foreignLang == "rust" ? ".rs" : ".c"));
+                                                         s.foreignLang == "rust" ? ".rs" :
+                                                         s.foreignLang == "go" ? ".go" : ".c"));
                         if (!fs::is_regular_file(path)) {
                             std::ofstream out(path, std::ios::binary | std::ios::trunc);
                             out << s.foreignSource;
@@ -3990,7 +3992,7 @@ std::string ffiModuleRel(const std::string& module) {
 
 Value Interpreter::loadForeignModule(const std::string& language,
                                      const std::string& module) {
-    if (language != "c" && language != "cpp" && language != "rust")
+    if (language != "c" && language != "cpp" && language != "rust" && language != "go")
         panicHere("KIRN-FFI-E0001: unsupported foreign language '" + language + "'");
     const std::string key = language + ":" + module;
     auto loaded = loadedModules_.find(key);
@@ -4008,7 +4010,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
     for (const auto& dir : stdlibDirs_) {
         fs::path base = fs::path(dir) / rel;
         fs::path c = base;
-        c += (language == "cpp" ? ".cpp" : language == "rust" ? ".rs" : ".c");
+        c += (language == "cpp" ? ".cpp" : language == "rust" ? ".rs" :
+              language == "go" ? ".go" : ".c");
         if (sourcePath.empty() && fs::is_regular_file(c)) sourcePath = c.string();
         for (const auto& candidate : {
 #ifdef _WIN32
@@ -4025,14 +4028,14 @@ Value Interpreter::loadForeignModule(const std::string& language,
         panicHere("KIRN-FFI-E0003: C module '" + module + "' was not found");
 
     if (libraryPath.empty()) {
-        const char* configured = std::getenv(language == "rust" ? "KIRN_RUSTC" :
+        const char* configured = std::getenv(language == "go" ? "KIRN_GO" : language == "rust" ? "KIRN_RUSTC" :
                                              language == "cpp" ? "KIRN_CXX" : "KIRN_CC");
 #ifdef _WIN32
-        std::string cc = configured ? configured : (language == "rust" ? "rustc" :
+        std::string cc = configured ? configured : (language == "go" ? "go" : language == "rust" ? "rustc" :
                                                      language == "cpp" ? "c++" : "cc");
         std::string suffix = ".dll";
 #else
-        std::string cc = configured ? configured : (language == "rust" ? "rustc" :
+        std::string cc = configured ? configured : (language == "go" ? "go" : language == "rust" ? "rustc" :
                                                      language == "cpp" ? "c++" : "cc");
 #ifdef __APPLE__
         std::string suffix = ".dylib";
@@ -4052,7 +4055,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
 #endif
         );
         if (!fs::is_regular_file(out)) {
-            if (std::system((ffiShellQuote(cc) + " --version >" +
+            const std::string versionCommand = language == "go" ? " version" : " --version";
+            if (std::system((ffiShellQuote(cc) + versionCommand + " >" +
 #ifdef _WIN32
                             "NUL"
 #else
@@ -4061,18 +4065,21 @@ Value Interpreter::loadForeignModule(const std::string& language,
                             " 2>&1").c_str()) != 0)
                 panicHere("KIRN-FFI-E0002: foreign compiler '" + cc +
                           "' was not found; set the language toolchain environment variable");
-            std::string command = language == "rust"
+            std::string command = language == "go"
+                ? "GO111MODULE=off " + ffiShellQuote(cc) + " build -buildmode=c-shared -o " +
+                  ffiShellQuote(out.string()) + " " + ffiShellQuote(sourcePath)
+                : language == "rust"
                 ? ffiShellQuote(cc) + " --crate-type cdylib -O -o " +
                   ffiShellQuote(out.string()) + " " + ffiShellQuote(sourcePath)
                 : ffiShellQuote(cc) + " -shared -O2 ";
 #ifndef _WIN32
-            if (language != "rust") command += "-fPIC ";
+            if (language != "rust" && language != "go") command += "-fPIC ";
 #endif
-            if (language != "rust")
+            if (language != "rust" && language != "go")
                 command += "-o " + ffiShellQuote(out.string()) + " " + ffiShellQuote(sourcePath);
             if (std::system(command.c_str()) != 0)
                 panicHere("KIRN-FFI-E0004: foreign compiler failed for module '" + module +
-                          "' (set " + std::string(language == "rust" ? "KIRN_RUSTC" :
+                          "' (set " + std::string(language == "go" ? "KIRN_GO" : language == "rust" ? "KIRN_RUSTC" :
                                                      language == "cpp" ? "KIRN_CXX" : "KIRN_CC") +
                           " to select a compiler)");
         }
@@ -4138,6 +4145,34 @@ Value Interpreter::loadForeignModule(const std::string& language,
                     shim.address = address;
                     shim.handles = &ffiHandles_;
                     shim.signature.ret = match[3].str() == "()" ? ffi::Kind::Void : ffi::Kind::Int;
+                    std::string argsText = match[2].str();
+                    if (!argsText.empty()) {
+                        size_t start = 0;
+                        while (start <= argsText.size()) {
+                            size_t comma = argsText.find(',', start);
+                            shim.signature.args.push_back(ffi::Kind::Int);
+                            if (comma == std::string::npos) break;
+                            start = comma + 1;
+                        }
+                    }
+                    ffi->functions[name] = std::move(shim);
+                }
+            }
+            if (language == "go") {
+                const std::regex goDefinition(
+                    R"(//\s*export\s+([A-Za-z_][A-Za-z0-9_]*)[\s\S]*?func\s+\1\s*\(([^)]*)\)\s*([^\s\{]+)?)");
+                for (auto it = std::sregex_iterator(ctext.begin(), ctext.end(), goDefinition);
+                     it != std::sregex_iterator(); ++it) {
+                    const std::smatch& match = *it;
+                    const std::string name = match[1].str();
+                    if (ffi->functions.count(name)) continue;
+                    void* address = ffi->library.symbol(name, error);
+                    if (!address) continue;
+                    ffi::FfiFuncShim shim;
+                    shim.name = name;
+                    shim.address = address;
+                    shim.handles = &ffiHandles_;
+                    shim.signature.ret = match[3].str().empty() ? ffi::Kind::Void : ffi::Kind::Int;
                     std::string argsText = match[2].str();
                     if (!argsText.empty()) {
                         size_t start = 0;
@@ -4791,6 +4826,58 @@ static Value runProcess(const std::vector<std::string>& argv) {
     dictPutInPlace(d, Value::str("code"), Value::integer(code));
     dictPutInPlace(d, Value::str("stdout"), Value::str(std::move(out)));
     dictPutInPlace(d, Value::str("stderr"), Value::str(std::move(errOut)));
+    return d;
+}
+
+static Value execProcess(const std::vector<std::string>& argv,
+                         const std::string& input, int64_t timeoutSeconds) {
+    SpawnedProc sp;
+    std::string err;
+    Value d = Value::dict();
+    if (!launchProcess(argv, sp, err, &input)) {
+        dictPutInPlace(d, Value::str("code"), Value::integer(-1));
+        dictPutInPlace(d, Value::str("stdout"), Value::str(""));
+        dictPutInPlace(d, Value::str("stderr"), Value::str(std::move(err)));
+        dictPutInPlace(d, Value::str("timed_out"), Value::boolean(false));
+        return d;
+    }
+    const auto deadline = timeoutSeconds > 0
+        ? std::chrono::steady_clock::now() + std::chrono::seconds(timeoutSeconds)
+        : std::chrono::steady_clock::time_point::max();
+    int code = -1;
+    bool timedOut = false;
+    for (;;) {
+        auto state = tryWaitProcess(sp.pid);
+        if (state) { code = *state; break; }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            timedOut = true;
+#ifndef _WIN32
+            ::kill((pid_t)sp.pid, SIGKILL);
+            int status = 0;
+            while (::waitpid((pid_t)sp.pid, &status, 0) < 0 && errno == EINTR) {}
+#else
+            HANDLE process = processHandleFor(sp.pid);
+            if (process) {
+                TerminateProcess(process, 1);
+                WaitForSingleObject(process, INFINITE);
+                forgetProcessHandle(sp.pid, process);
+            }
+#endif
+            code = 124;
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    std::string out = slurpFileCancelable(sp.outPath);
+    std::string errOut = slurpFileCancelable(sp.errPath);
+    std::error_code ec;
+    std::filesystem::remove(sp.outPath, ec);
+    std::filesystem::remove(sp.errPath, ec);
+    std::filesystem::remove(sp.inPath, ec);
+    dictPutInPlace(d, Value::str("code"), Value::integer(code));
+    dictPutInPlace(d, Value::str("stdout"), Value::str(std::move(out)));
+    dictPutInPlace(d, Value::str("stderr"), Value::str(std::move(errOut)));
+    dictPutInPlace(d, Value::str("timed_out"), Value::boolean(timedOut));
     return d;
 }
 
@@ -6042,6 +6129,21 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
         return moduleMember("os", name);
 
     if (mod == "os") {
+        if (name == "execv")
+            return biFn({"argv", "stdin", "timeout"}, [](std::vector<Value>& a) -> Value {
+                if (a.empty() || a[0].k != VK::List || !a[0].vec)
+                    panicHere("os.execv: argv must be a list of strings");
+                std::vector<std::string> argv;
+                for (const auto& item : *a[0].vec) {
+                    if (item.k != VK::Str && item.k != VK::Ptr)
+                        panicHere("os.execv: argv must be a list of strings");
+                    argv.push_back(item.k == VK::Ptr ? item.s : item.s);
+                }
+                std::string input = a.size() > 1 && a[1].k != VK::None
+                    ? toStr(a[1]) : "";
+                int64_t timeout = a.size() > 2 && a[2].k == VK::Int ? a[2].i : 0;
+                return execProcess(argv, input, timeout);
+            });
         if (name == "exit")
             return biFn({"code"}, [](std::vector<Value>& a) -> Value {
                 std::exit(a[0].k == VK::Int ? (int)a[0].i : 0);

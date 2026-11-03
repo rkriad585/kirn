@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "ast/ast.h"
+#include "ffi/handle.h"
 #include "interp/value.h"
 
 namespace kirn::ffi {
@@ -31,7 +32,7 @@ private:
     std::string path_;
 };
 
-enum class Kind { Void, Int, Float, Bool, Char, CString, Bytes };
+enum class Kind { Void, Int, Float, Bool, Char, CString, Bytes, Handle, IntArray };
 
 struct Signature {
     std::vector<Kind> args;
@@ -48,8 +49,9 @@ struct FfiFuncShim {
     std::string name;
     void* address = nullptr;
     Signature signature;
+    FfiHandleRegistry* handles = nullptr;
 
-    interp::Value invoke(const std::vector<interp::Value>& args) const;
+    interp::Value invoke(std::vector<interp::Value>& args) const;
 };
 
 struct FfiModule {

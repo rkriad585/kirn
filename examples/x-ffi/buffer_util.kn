@@ -1,0 +1,1 @@
+extern fn increment_bytes(data: bytearray, len: i64) -> none;

@@ -60,7 +60,7 @@ enum class VK {
     Builtin,                                  // builtin global fn / method impl
     Gen,                                      // generator (yield) — eager list
     Chan, ThreadH, Timer, Module, File, Sqlite, Arena, Ptr,
-    Mutex, RwMutex, WaitGroup, Once, Cond, Atomic,
+    Mutex, RwMutex, WaitGroup, Once, Cond, Atomic, FfiHandle,
 };
 
 using BuiltinFn = std::function<Value(std::vector<Value>&)>;
@@ -101,6 +101,8 @@ struct Value {
     std::string mant;
     int64_t exp = 0;
     bool dneg = false;
+    uint64_t ffiHandle = 0;                  // opaque id in the FFI registry
+    void* ffiRawPointer = nullptr;            // temporary pointer for one FFI call
     // Mutable bytes buffer shared by VK::ByteArray and VK::View (zero-copy).
     // For VK::Bytes the immutable content lives in `s`; for ByteArray/View the
     // bytes live here so aliases observe in-place mutation.
@@ -160,6 +162,10 @@ struct Value {
     }
     static Value str(std::string v) { Value x; x.k = VK::Str; x.s = std::move(v); return x; }
     static Value bytes(std::string v) { Value x; x.k = VK::Bytes; x.s = std::move(v); return x; }
+    static Value ffiHandleV(uint64_t id) { Value x; x.k = VK::FfiHandle; x.ffiHandle = id; return x; }
+    static Value ffiPointer(void* pointer) {
+        Value x; x.k = VK::Ptr; x.ffiRawPointer = pointer; return x;
+    }
     static Value byteArray(std::string v) {
         Value x; x.k = VK::ByteArray;
         x.bstr = std::make_shared<std::string>(std::move(v));

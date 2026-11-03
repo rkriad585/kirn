@@ -1,5 +1,6 @@
 #include "ffi/ffi.h"
 
+#include <cstdlib>
 #include <stdexcept>
 
 namespace kirn::ffi {
@@ -10,13 +11,19 @@ Kind kindForType(const ast::TypeP& type) {
         return Kind::CString;
     if (type->kind != ast::TyKind::Name) return Kind::Int;
     const std::string& n = type->name;
+    if ((n == "list" || n == "List" || n == "array" || n == "Array") &&
+        (type->generics.empty() || type->generics.front()->name == "Int" ||
+         type->generics.front()->name == "i64"))
+        return Kind::IntArray;
     if (n == "none" || n == "None" || n == "void") return Kind::Void;
     if (n == "Float" || n == "float" || n == "f32" || n == "f64" ||
         n == "Float32" || n == "Float64") return Kind::Float;
     if (n == "Bool" || n == "bool") return Kind::Bool;
     if (n == "Char" || n == "char" || n == "char8" || n == "char32") return Kind::Char;
     if (n == "Str" || n == "String" || n == "str" || n == "string") return Kind::CString;
-    if (n == "bytes" || n == "Bytes") return Kind::Bytes;
+    if (n == "bytes" || n == "Bytes" || n == "bytearray" || n == "memoryview")
+        return Kind::Bytes;
+    if (n == "handle" || n == "FfiHandle") return Kind::Handle;
     return Kind::Int;
 }
 
@@ -36,13 +43,16 @@ const char* kindName(Kind kind) {
         case Kind::Char: return "char";
         case Kind::CString: return "cstring";
         case Kind::Bytes: return "bytes";
+        case Kind::Handle: return "handle";
+        case Kind::IntArray: return "int-array";
     }
     return "unknown";
 }
 
 bool integerLike(Kind kind) {
     return kind == Kind::Int || kind == Kind::Bool || kind == Kind::Char ||
-           kind == Kind::CString || kind == Kind::Bytes;
+           kind == Kind::CString || kind == Kind::Bytes || kind == Kind::Handle ||
+           kind == Kind::IntArray;
 }
 
 bool pointerLike(Kind kind) {
@@ -54,12 +64,23 @@ namespace {
 using I = int64_t;
 using D = double;
 
-I asInt(const interp::Value& v) {
+I asInt(const interp::Value& v, FfiHandleRegistry* handles) {
     if (v.k == interp::VK::Int) return v.i;
     if (v.k == interp::VK::Bool) return v.b ? 1 : 0;
     if (v.k == interp::VK::Char) return static_cast<I>(v.ch);
-    if (v.k == interp::VK::Ptr || v.k == interp::VK::Str ||
-        v.k == interp::VK::Bytes) return reinterpret_cast<I>(v.s.c_str());
+    if (v.k == interp::VK::Ptr)
+        return reinterpret_cast<I>(v.ffiRawPointer ? v.ffiRawPointer : v.s.c_str());
+    if (v.k == interp::VK::Str || v.k == interp::VK::Bytes)
+        return reinterpret_cast<I>(v.s.c_str());
+    if (v.k == interp::VK::ByteArray && v.bstr)
+        return reinterpret_cast<I>(v.bstr->data());
+    if (v.k == interp::VK::View && v.bstr)
+        return reinterpret_cast<I>(v.bstr->data() + v.voff);
+    if (v.k == interp::VK::FfiHandle && handles) {
+        void* p = handles->get(v.ffiHandle);
+        if (!p) throw std::runtime_error("invalid or released FFI handle");
+        return reinterpret_cast<I>(p);
+    }
     throw std::runtime_error("expected an integer, boolean, character, or string pointer");
 }
 
@@ -84,9 +105,9 @@ template <class R> R float3(void* p, D a, D b, D c) { return reinterpret_cast<R 
 template <class R> R float4(void* p, D a, D b, D c, D d) { return reinterpret_cast<R (*)(D, D, D, D)>(p)(a, b, c, d); }
 
 template <class R>
-R callInteger(void* p, const std::vector<interp::Value>& args) {
+R callInteger(void* p, const std::vector<interp::Value>& args, FfiHandleRegistry* handles) {
     I a[6]{};
-    for (size_t i = 0; i < args.size(); ++i) a[i] = asInt(args[i]);
+    for (size_t i = 0; i < args.size(); ++i) a[i] = asInt(args[i], handles);
     switch (args.size()) {
         case 0: return call0<R>(p);
         case 1: return call1<R>(p, a[0]);
@@ -123,11 +144,46 @@ interp::Value wrapReturn(R value, Kind kind) {
 
 } // namespace
 
-interp::Value FfiFuncShim::invoke(const std::vector<interp::Value>& args) const {
+interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
     if (!address) throw std::runtime_error("foreign symbol '" + name + "' is not resolved");
     if (args.size() != signature.args.size())
         throw std::runtime_error("foreign function '" + name + "' expects " +
                                  std::to_string(signature.args.size()) + " argument(s)");
+    std::vector<interp::Value> callArgs = args;
+    std::vector<std::string> byteCopies;
+    std::vector<std::vector<int64_t>> arrayCopies;
+    std::vector<size_t> arrayIndices;
+    arrayCopies.reserve(signature.args.size());
+    for (size_t i = 0; i < signature.args.size(); ++i) {
+        if (signature.args[i] != Kind::Bytes || args[i].k != interp::VK::Bytes) continue;
+        byteCopies.push_back(args[i].s);
+        callArgs[i] = interp::Value::str(byteCopies.back());
+    }
+    for (size_t i = 0; i < signature.args.size(); ++i) {
+        if (signature.args[i] != Kind::IntArray) continue;
+        if (args[i].k != interp::VK::List || !args[i].vec)
+            throw std::runtime_error("foreign array argument '" + name + "' expects a list");
+        arrayCopies.emplace_back();
+        auto& copy = arrayCopies.back();
+        copy.reserve(args[i].vec->size());
+        for (const auto& item : *args[i].vec) {
+            if (item.k != interp::VK::Int)
+                throw std::runtime_error("foreign array argument '" + name + "' expects list[Int]");
+            copy.push_back(item.i);
+        }
+        callArgs[i] = interp::Value::ffiPointer(copy.empty() ? nullptr : copy.data());
+        arrayIndices.push_back(i);
+    }
+    auto finish = [&](interp::Value result) {
+        size_t arrayNo = 0;
+        for (size_t index : arrayIndices) {
+            auto& target = *args[index].vec;
+            const auto& copy = arrayCopies[arrayNo++];
+            for (size_t j = 0; j < target.size() && j < copy.size(); ++j)
+                target[j] = interp::Value::integer(copy[j]);
+        }
+        return result;
+    };
     bool ints = true, floats = true;
     for (Kind k : signature.args) {
         ints = ints && integerLike(k);
@@ -136,26 +192,35 @@ interp::Value FfiFuncShim::invoke(const std::vector<interp::Value>& args) const 
     if (!ints && !floats)
         throw std::runtime_error("foreign function '" + name + "' mixes unsupported C ABI argument classes");
     if (signature.ret == Kind::Void) {
-        if (ints) callInteger<I>(address, args);
-        else callFloat<D>(address, args);
-        return interp::Value::none();
+        if (ints) callInteger<I>(address, callArgs, handles);
+        else callFloat<D>(address, callArgs);
+        return finish(interp::Value::none());
     }
     if (signature.ret == Kind::Float) {
-        D out = ints ? static_cast<D>(callInteger<I>(address, args))
-                     : callFloat<D>(address, args);
-        return interp::Value::floating(out);
+        D out = ints ? static_cast<D>(callInteger<I>(address, callArgs, handles))
+                     : callFloat<D>(address, callArgs);
+        return finish(interp::Value::floating(out));
     }
     if (pointerLike(signature.ret)) {
-        I out = ints ? callInteger<I>(address, args)
-                     : static_cast<I>(callFloat<D>(address, args));
+        I out = ints ? callInteger<I>(address, callArgs, handles)
+                     : static_cast<I>(callFloat<D>(address, callArgs));
         const char* text = reinterpret_cast<const char*>(out);
-        if (!text) return interp::Value::none();
-        return signature.ret == Kind::Bytes ? interp::Value::bytes(std::string(text))
-                                            : interp::Value::str(std::string(text));
+        if (!text) return finish(interp::Value::none());
+        return finish(signature.ret == Kind::Bytes ? interp::Value::bytes(std::string(text))
+                                                   : interp::Value::str(std::string(text)));
+    }
+    if (signature.ret == Kind::Handle) {
+        I out = ints ? callInteger<I>(address, callArgs, handles)
+                     : static_cast<I>(callFloat<D>(address, callArgs));
+        if (!handles || out == 0) return finish(interp::Value::none());
+        return finish(interp::Value::ffiHandleV(
+            handles->add(reinterpret_cast<void*>(out), [](void* pointer) {
+                std::free(pointer);
+            })));
     }
     if (signature.ret == Kind::Bool || signature.ret == Kind::Char || signature.ret == Kind::Int) {
-        if (ints) return wrapReturn(callInteger<I>(address, args), signature.ret);
-        return wrapReturn(static_cast<I>(callFloat<D>(address, args)), signature.ret);
+        if (ints) return finish(wrapReturn(callInteger<I>(address, callArgs, handles), signature.ret));
+        return finish(wrapReturn(static_cast<I>(callFloat<D>(address, callArgs)), signature.ret));
     }
     throw std::runtime_error("unsupported foreign return type");
 }

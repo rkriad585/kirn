@@ -1,0 +1,8 @@
+use from c:handle_util import make_buffer, fill_buffer;
+
+fn main() -> none {
+    h = make_buffer(4);
+    fill_buffer(h, 4, 7);
+    drop(h);
+    print("handle released");
+}

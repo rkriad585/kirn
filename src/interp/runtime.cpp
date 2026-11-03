@@ -1287,6 +1287,7 @@ std::string toStr(const Value& v) {
         case VK::Sqlite:    return "<sqlite>";
         case VK::Arena:     return "<arena>";
         case VK::Ptr:       return "<ptr>";
+        case VK::FfiHandle: return "<ffi-handle>";
         case VK::Mutex:     return "<mutex>";
         case VK::RwMutex:   return "<rwmutex>";
         case VK::WaitGroup: return "<waitgroup>";
@@ -1511,6 +1512,7 @@ static std::string typeName(const Value& v) {
         case VK::Module: return "module";
         case VK::Sqlite: return "sqlite";
         case VK::Ptr:    return "ptr";
+        case VK::FfiHandle: return "ffi_handle";
         default:         return "value";
     }
 }
@@ -1881,6 +1883,7 @@ Interpreter::~Interpreter() {
         }
     }
     loadedModules_.clear();
+    ffiHandles_.clear();
     moduleAstCache_.clear();
     bucket_.clear();
     {
@@ -3265,7 +3268,9 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     // Values use copy semantics, so the binding stays readable; `drop` only
     // runs the release hook ahead of the enclosing scope.
     globals_->vars["drop"] = biFn({"x"}, [this](std::vector<Value>& a) -> Value {
-        if (!a.empty()) releaseValue(a[0]);
+        if (!a.empty() && a[0].k == VK::FfiHandle)
+            ffiHandles_.release(a[0].ffiHandle);
+        else if (!a.empty()) releaseValue(a[0]);
         return Value::none();
     });
 
@@ -4042,6 +4047,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
         ffi::FfiFuncShim shim;
         shim.name = decl->name;
         shim.address = address;
+        shim.handles = &ffiHandles_;
         shim.signature = ffi::signatureFor(*decl);
         ffi->functions[shim.name] = std::move(shim);
     }
@@ -4071,6 +4077,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
                 ffi::FfiFuncShim shim;
                 shim.name = name;
                 shim.address = address;
+                shim.handles = &ffiHandles_;
                 shim.signature.ret = cKind(match[1].str());
                 std::string argsText = match[3].str();
                 if (argsText != "void" && !argsText.empty()) {
@@ -4099,6 +4106,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
                 ffi::FfiFuncShim shim;
                 shim.name = name;
                 shim.address = address;
+                shim.handles = &ffiHandles_;
                 shim.signature.ret = ffi::Kind::CString;
                 std::string argsText = match[2].str();
                 if (argsText != "void" && !argsText.empty()) {
@@ -4963,6 +4971,7 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                     ffi::FfiFuncShim shim;
                     shim.name = name;
                     shim.address = address;
+                    shim.handles = &ffiHandles_;
                     // Without a sidecar declaration, retain a deliberately
                     // conservative zero-argument/int ABI fallback. Typed
                     // declarations are required for arguments and strings.

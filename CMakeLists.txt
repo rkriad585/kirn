@@ -125,6 +125,7 @@ target_link_libraries(kirn_vm PUBLIC kirn_sema)
 
 add_library(kirn_ffi STATIC
     src/ffi/dylib.cpp
+    src/ffi/handle.cpp
     src/ffi/marshal.cpp
 )
 target_link_libraries(kirn_ffi PUBLIC kirn_support)

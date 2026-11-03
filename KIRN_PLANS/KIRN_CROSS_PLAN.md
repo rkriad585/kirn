@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phase 1 complete; Phases 2–16 remain planned. Living document.
+**Status:** Phases 1–2 complete; Phases 3–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -790,6 +790,10 @@ prints `42`; `kirn build --native` (Phase 5) links the same.
 ---
 
 ### Phase 2 — FFI value-marshalling hardening
+
+> **Status: COMPLETE (2026-11-03).** Added the monotonic handle registry with exactly-once
+> release, immutable-byte copy-in, mutable bytearray copy-back, list[Int] `(ptr,len)` array
+> copy-back, and typed handle/array fixtures. Interpreter teardown releases any remaining handles.
 
 **Goal:** full marshalling correctness for all supported scalars plus `bytes`, arrays of scalars,
 booleans, and pointer/handle round-tripping with safe ownership.

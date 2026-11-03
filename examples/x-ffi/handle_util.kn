@@ -1,0 +1,2 @@
+extern fn make_buffer(len: i64) -> handle;
+extern fn fill_buffer(buffer: handle, len: i64, value: i64) -> none;

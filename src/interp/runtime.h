@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "interp/value.h"
+#include "ffi/ffi.h"
 #include "vm/compiler.h"
 
 namespace kirn {
@@ -272,8 +273,10 @@ private:
     std::vector<std::pair<char, std::string>> preprocessorDefines_;
     std::map<std::string, std::string> embeddedSources_;  // baked-in modules
     std::map<std::string, Env> loadedModules_;
+    std::map<std::string, std::shared_ptr<ffi::FfiModule>> ffiModules_;
     std::map<std::string, std::vector<ast::StmtP>> moduleAstCache_;
     Value loadModuleFile(const std::string& dotted);
+    Value loadForeignModule(const std::string& language, const std::string& module);
     void registerDerivedSerdeTraits(const ast::Stmt& s, Env env);
     Value formatFString(const Expr& e, Env env);
     std::string applySpec(const std::string& text, const std::string& spec);

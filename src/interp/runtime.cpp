@@ -7,6 +7,7 @@
 #include "interp/escapes.h"
 #include "interp/bigint.h"
 #include "interp/wide.h"
+#include "ffi/ffi.h"
 #include "lex/lexer.h"
 #include "parser/parser.h"
 #include "sema/checker.h"
@@ -63,6 +64,8 @@ extern char **environ;
 
 namespace kirn {
 namespace interp {
+
+namespace fs = std::filesystem;
 
 namespace vm = kirn::vm;
 using namespace kirn::vm;
@@ -2039,6 +2042,21 @@ void Interpreter::collectProgram(const Stmt& program) {
                 break;
             }
             case ast::StKind::Import: {
+                if (s.foreignImport) {
+                    Value dep = loadForeignModule(s.foreignLang, s.moduleName);
+                    if (!s.fromImport) {
+                        std::string bind = s.importAlias.empty() ? s.moduleName : s.importAlias;
+                        size_t cut = bind.find_last_of("/.");
+                        if (cut != std::string::npos) bind.erase(0, cut + 1);
+                        globals_->vars[bind] = dep;
+                    } else {
+                        for (const auto& item : s.importItems) {
+                            const std::string& bind = item.alias.empty() ? item.name : item.alias;
+                            globals_->vars[bind] = moduleMember(dep.typeName, item.name);
+                        }
+                    }
+                    break;
+                }
                 if (!s.fromImport) {
                     // real module file (project package or stdlib) first, but a
                     // bare prebound-module name always binds the native module
@@ -3808,6 +3826,8 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
 }
 
 Value Interpreter::resolveModulePath(const std::string& dotted) {
+    if (dotted.rfind("c:", 0) == 0)
+        return loadForeignModule("c", dotted.substr(2));
     // real module files win over native pseudo-module stubs
     Value real = loadModuleFile(dotted);
     if (real.k != VK::None) return real;
@@ -3889,6 +3909,226 @@ static bool resolvePackageEntry(const std::string& dir, std::string& out) {
         return true;
     }
     return false;
+}
+
+namespace {
+
+std::string ffiShellQuote(const std::string& text) {
+    std::string out = "'";
+    for (char c : text) {
+        if (c == '\'') out += "'\\''";
+        else out += c;
+    }
+    out += "'";
+    return out;
+}
+
+std::string ffiModuleRel(const std::string& module) {
+    std::string rel;
+    for (char c : module) rel += (c == '.' || c == '\\') ? '/' : c;
+    return rel;
+}
+
+} // namespace
+
+Value Interpreter::loadForeignModule(const std::string& language,
+                                     const std::string& module) {
+    if (language != "c")
+        panicHere("KIRN-FFI-E0001: unsupported foreign language '" + language + "'");
+    const std::string key = language + ":" + module;
+    auto loaded = loadedModules_.find(key);
+    if (loaded != loadedModules_.end()) {
+        Value m = Value::module(key);
+        m.typeName = "__loaded__:" + key;
+        return m;
+    }
+
+    std::string rel = ffiModuleRel(module);
+    std::string sourcePath;
+    std::string libraryPath;
+    for (const auto& dir : stdlibDirs_) {
+        fs::path base = fs::path(dir) / rel;
+        fs::path c = base; c += ".c";
+        if (sourcePath.empty() && fs::is_regular_file(c)) sourcePath = c.string();
+        for (const auto& candidate : {
+#ifdef _WIN32
+                 base.string() + ".dll",
+#else
+                 (base.parent_path() / ("lib" + base.filename().string() + ".so")).string(),
+                 (base.parent_path() / ("lib" + base.filename().string() + ".dylib")).string(),
+#endif
+                 base.string() + ".so"}) {
+            if (libraryPath.empty() && fs::is_regular_file(candidate)) libraryPath = candidate;
+        }
+    }
+    if (sourcePath.empty() && libraryPath.empty())
+        panicHere("KIRN-FFI-E0003: C module '" + module + "' was not found");
+
+    if (libraryPath.empty()) {
+        const char* configured = std::getenv("KIRN_CC");
+#ifdef _WIN32
+        std::string cc = configured ? configured : "cc";
+        std::string suffix = ".dll";
+#else
+        std::string cc = configured ? configured : "cc";
+#ifdef __APPLE__
+        std::string suffix = ".dylib";
+#else
+        std::string suffix = ".so";
+#endif
+#endif
+        auto hash = std::hash<std::string>{}(sourcePath);
+        fs::path outDir = fs::temp_directory_path() / "kirn-ffi" / std::to_string(hash);
+        std::error_code ec;
+        fs::create_directories(outDir, ec);
+        fs::path out = outDir / (
+#ifdef _WIN32
+            fs::path(rel).filename().string() + suffix
+#else
+            "lib" + fs::path(rel).filename().string() + suffix
+#endif
+        );
+        if (!fs::is_regular_file(out)) {
+            if (std::system((ffiShellQuote(cc) + " --version >" +
+#ifdef _WIN32
+                            "NUL"
+#else
+                            "/dev/null"
+#endif
+                            " 2>&1").c_str()) != 0)
+                panicHere("KIRN-FFI-E0002: C compiler '" + cc +
+                          "' was not found; set KIRN_CC or install a C compiler");
+            std::string command = ffiShellQuote(cc) + " -shared -O2 ";
+#ifndef _WIN32
+            command += "-fPIC ";
+#endif
+            command += "-o " + ffiShellQuote(out.string()) + " " + ffiShellQuote(sourcePath);
+            if (std::system(command.c_str()) != 0)
+                panicHere("KIRN-FFI-E0004: C compiler failed for module '" + module +
+                          "' (set KIRN_CC to select a compiler)");
+        }
+        libraryPath = out.string();
+    }
+
+    auto ffi = std::make_shared<ffi::FfiModule>();
+    ffi->name = key;
+    ffi->source = sourcePath;
+    std::string error;
+    if (!ffi->library.open(libraryPath, error))
+        panicHere("KIRN-FFI-E0005: cannot load '" + libraryPath + "': " + error);
+
+    // A companion .kn file is the explicit typed ABI declaration. This keeps
+    // the C source ordinary C while preserving Rust/Nim-style typed externs.
+    std::vector<ast::StmtP> declarations;
+    for (const auto& dir : stdlibDirs_) {
+        fs::path sidecar = fs::path(dir) / rel;
+        sidecar += ".kn";
+        std::string text;
+        if (!fs::is_regular_file(sidecar) || !readFileIfExists(sidecar.string(), text)) continue;
+        DiagEngine diags;
+        auto toks = Lexer(text, sidecar.string(), diags).lexAll();
+        if (diags.errorCount() == 0) declarations = Parser(toks, diags).parseProgram();
+        if (diags.errorCount() != 0) panicHere("KIRN-FFI-E0006: ABI declaration '" +
+                                               sidecar.string() + "' is invalid");
+        break;
+    }
+
+    for (const auto& decl : declarations) {
+        if (decl->kind != ast::StKind::FuncDef || !decl->externDef) continue;
+        void* address = ffi->library.symbol(decl->name, error);
+        if (!address)
+            panicHere("KIRN-FFI-E0007: symbol '" + decl->name + "' was not found in '" +
+                      libraryPath + "'");
+        ffi::FfiFuncShim shim;
+        shim.name = decl->name;
+        shim.address = address;
+        shim.signature = ffi::signatureFor(*decl);
+        ffi->functions[shim.name] = std::move(shim);
+    }
+    // Convenience fallback: discover the ordinary C definitions used by the
+    // Phase 1 contract. Explicit sidecar declarations remain authoritative;
+    // discovery only covers scalar, pointer, and string signatures.
+    if (!sourcePath.empty()) {
+        std::string ctext;
+        if (readFileIfExists(sourcePath, ctext)) {
+            const std::regex definition(
+                R"((int64_t|uint64_t|int32_t|uint32_t|long|int|float|double|const[ \t]+char[ \t]*\*)[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(([^)]*)\)[ \t]*\{)");
+            auto cKind = [](std::string text) {
+                if (text.find("void") != std::string::npos) return ffi::Kind::Void;
+                if (text.find("float") != std::string::npos ||
+                    text.find("double") != std::string::npos) return ffi::Kind::Float;
+                if (text.find("char") != std::string::npos && text.find('*') != std::string::npos)
+                    return ffi::Kind::CString;
+                return ffi::Kind::Int;
+            };
+            for (auto it = std::sregex_iterator(ctext.begin(), ctext.end(), definition);
+                 it != std::sregex_iterator(); ++it) {
+                const std::smatch& match = *it;
+                const std::string name = match[2].str();
+                if (ffi->functions.count(name)) continue;
+                void* address = ffi->library.symbol(name, error);
+                if (!address) continue;
+                ffi::FfiFuncShim shim;
+                shim.name = name;
+                shim.address = address;
+                shim.signature.ret = cKind(match[1].str());
+                std::string argsText = match[3].str();
+                if (argsText != "void" && !argsText.empty()) {
+                    size_t start = 0;
+                    while (start <= argsText.size()) {
+                        size_t comma = argsText.find(',', start);
+                        std::string arg = argsText.substr(start, comma - start);
+                        if (arg.find("...") != std::string::npos)
+                            panicHere("KIRN-FFI-E0008: variadic C functions require a typed extern sidecar");
+                        shim.signature.args.push_back(cKind(arg));
+                        if (comma == std::string::npos) break;
+                        start = comma + 1;
+                    }
+                }
+                ffi->functions[name] = std::move(shim);
+            }
+            const std::regex stringDefinition(
+                R"(const[ \t]+char[ \t]*\*[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(([^)]*)\)[ \t]*\{)");
+            for (auto it = std::sregex_iterator(ctext.begin(), ctext.end(), stringDefinition);
+                 it != std::sregex_iterator(); ++it) {
+                const std::smatch& match = *it;
+                const std::string name = match[1].str();
+                if (ffi->functions.count(name)) continue;
+                void* address = ffi->library.symbol(name, error);
+                if (!address) continue;
+                ffi::FfiFuncShim shim;
+                shim.name = name;
+                shim.address = address;
+                shim.signature.ret = ffi::Kind::CString;
+                std::string argsText = match[2].str();
+                if (argsText != "void" && !argsText.empty()) {
+                    size_t start = 0;
+                    while (start <= argsText.size()) {
+                        size_t comma = argsText.find(',', start);
+                        std::string arg = argsText.substr(start, comma - start);
+                        if (arg.find("...") != std::string::npos)
+                            panicHere("KIRN-FFI-E0008: variadic C functions require a typed extern sidecar");
+                        shim.signature.args.push_back(ffi::Kind::CString);
+                        if (comma == std::string::npos) break;
+                        start = comma + 1;
+                    }
+                }
+                ffi->functions[name] = std::move(shim);
+            }
+        }
+    }
+    ffiModules_[key] = ffi;
+    auto env = makeChild(globals_);
+    loadedModules_[key] = env;
+    for (const auto& [name, shim] : ffi->functions) {
+        Value fn;
+        fn.k = VK::Builtin;
+        fn.bi = [shim](std::vector<Value>& args) { return shim.invoke(args); };
+        env->vars[name] = std::move(fn);
+    }
+    Value m = Value::module(key);
+    m.typeName = "__loaded__:" + key;
+    return m;
 }
 
 Value Interpreter::loadModuleFile(const std::string& dottedRaw) {
@@ -4030,6 +4270,21 @@ Value Interpreter::loadModuleFile(const std::string& dottedRaw) {
                     modEnv->vars[s.name] = Value::module("__trait__:" + s.name);
                 break;
             case ast::StKind::Import: {
+                if (s.foreignImport) {
+                    Value dep = loadForeignModule(s.foreignLang, s.moduleName);
+                    if (!s.fromImport) {
+                        std::string bind = s.importAlias.empty() ? s.moduleName : s.importAlias;
+                        size_t cut = bind.find_last_of("/.");
+                        if (cut != std::string::npos) bind.erase(0, cut + 1);
+                        modEnv->vars[bind] = dep;
+                    } else {
+                        for (const auto& item : s.importItems) {
+                            const std::string& bind = item.alias.empty() ? item.name : item.alias;
+                            modEnv->vars[bind] = moduleMember(dep.typeName, item.name);
+                        }
+                    }
+                    break;
+                }
                 // modules importing other modules bind into their own namespace
                 if (!s.fromImport) {
                     // A bare prebound-module name binds the native module, never
@@ -4696,6 +4951,30 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
             panicHere("module '" + dotted + "' is not loaded");
         const Value* mv = it->second->find(name);
         if (!mv || name.empty() || name[0] == '_') {
+            const std::string dotted = mod.substr(11);
+            if (dotted.rfind("c:", 0) == 0) {
+                auto fi = ffiModules_.find(dotted);
+                if (fi != ffiModules_.end()) {
+                    std::string error;
+                    void* address = fi->second->library.symbol(name, error);
+                    if (!address)
+                        panicHere("KIRN-FFI-E0007: symbol '" + name +
+                                  "' was not found in '" + fi->second->library.path() + "'");
+                    ffi::FfiFuncShim shim;
+                    shim.name = name;
+                    shim.address = address;
+                    // Without a sidecar declaration, retain a deliberately
+                    // conservative zero-argument/int ABI fallback. Typed
+                    // declarations are required for arguments and strings.
+                    shim.signature.ret = ffi::Kind::Int;
+                    fi->second->functions[name] = shim;
+                    Value fn;
+                    fn.k = VK::Builtin;
+                    fn.bi = [shim](std::vector<Value>& args) { return shim.invoke(args); };
+                    it->second->vars[name] = fn;
+                    return fn;
+                }
+            }
             // A file-backed wrapper may re-export a native pseudo-module
             // (pat/error.kn wraps the native `error`). Members the file cannot
             // declare - notably `new`, a reserved keyword - still resolve from

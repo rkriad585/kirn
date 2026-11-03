@@ -82,6 +82,11 @@ KEYWORD         = "fn"    | "var"   | "if"    | "elif"
                 | "del"    | "pr"    | "local" | "global"| "temp"
                 | "bucket" | "mut"   | "immut" | "signed"| "unsigned" ;
 
+(* `use import c:module` and `use from c:module import symbol` are contextual
+   forms. The language tag is deliberately not a reserved keyword. *)
+foreign_import  = "use" , ( "import" | "from" ) , IDENTIFIER , ":" , module_name
+                [ "import" , import_list ] , ";" ;
+
 (* Contextual (NOT reserved; usable as identifiers):
    "yield" is a statement-start word: at statement position it opens a
    generator `yield [expr]` (see yield_stmt) and it also punctuates the

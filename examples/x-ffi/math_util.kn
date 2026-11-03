@@ -1,0 +1,4 @@
+# Typed ABI declarations for math_util.c. The C source remains ordinary C;
+# this sidecar gives Kirn the exact calling convention and return types.
+extern fn kirn_add(a: i64, b: i64) -> i64;
+extern fn kirn_greet(who: *Char) -> *Char;

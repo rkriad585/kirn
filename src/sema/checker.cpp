@@ -1032,6 +1032,10 @@ void Checker::fillStructBody(SymP stSym, const ast::Stmt& s) {
 std::string importRootOf(const ast::Stmt& st) {
     if (!st.importAlias.empty()) return st.importAlias;
     std::string mod = st.moduleName;
+    if (st.foreignImport) {
+        auto colon = mod.find(':');
+        if (colon != std::string::npos) mod.erase(0, colon + 1);
+    }
     if (mod.size() > 3 && mod.compare(mod.size() - 3, 3, ".kn") == 0)
         mod.erase(mod.size() - 3);   // import "util.kn" binds as util
     auto dot = mod.rfind('.');

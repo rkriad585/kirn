@@ -1,0 +1,62 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "ast/ast.h"
+#include "interp/value.h"
+
+namespace kirn::ffi {
+
+class DynamicLibrary {
+public:
+    DynamicLibrary() = default;
+    ~DynamicLibrary();
+    DynamicLibrary(const DynamicLibrary&) = delete;
+    DynamicLibrary& operator=(const DynamicLibrary&) = delete;
+    DynamicLibrary(DynamicLibrary&& other) noexcept;
+    DynamicLibrary& operator=(DynamicLibrary&& other) noexcept;
+
+    bool open(const std::string& path, std::string& error);
+    void close();
+    void* symbol(const std::string& name, std::string& error) const;
+    bool loaded() const { return handle_ != nullptr; }
+    const std::string& path() const { return path_; }
+
+private:
+    void* handle_ = nullptr;
+    std::string path_;
+};
+
+enum class Kind { Void, Int, Float, Bool, Char, CString, Bytes };
+
+struct Signature {
+    std::vector<Kind> args;
+    Kind ret = Kind::Void;
+};
+
+Kind kindForType(const ast::TypeP& type);
+Signature signatureFor(const ast::Stmt& fn);
+const char* kindName(Kind kind);
+bool integerLike(Kind kind);
+bool pointerLike(Kind kind);
+
+struct FfiFuncShim {
+    std::string name;
+    void* address = nullptr;
+    Signature signature;
+
+    interp::Value invoke(const std::vector<interp::Value>& args) const;
+};
+
+struct FfiModule {
+    std::string name;
+    std::string source;
+    DynamicLibrary library;
+    std::unordered_map<std::string, FfiFuncShim> functions;
+};
+
+} // namespace kirn::ffi

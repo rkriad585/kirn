@@ -1,0 +1,7 @@
+use from c:math_util_auto import kirn_add, kirn_greet;
+
+fn main() -> none {
+    assert_eq(kirn_add(20, 22), 42);
+    assert_eq(kirn_greet("Kirn"), "Kirn");
+    print(kirn_add(20, 22));
+}

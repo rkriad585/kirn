@@ -1,0 +1,5 @@
+use from c:ffi_missing_symbol import definitely_missing;
+
+fn main() -> none {
+    definitely_missing();
+}

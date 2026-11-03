@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Proposed design (not yet implemented). Living document.
+**Status:** Phase 1 complete; Phases 2–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -702,6 +702,11 @@ by every language. "Foundational" phases are required by all later ones.
 ---
 
 ### Phase 1 — C FFI foundation (C-ABI dynamic loading)
+
+> **Status: COMPLETE (2026-11-03).** Kirn now supports explicit `use import c:module;`
+> and `use from c:module import name;` imports, portable dynamic loading, typed sidecar
+> declarations, simple C-source signature discovery, scalar/string marshalling, compiler
+> diagnostics, and dedicated C FFI fixtures. Phase 2 owns handle/memory-lifetime hardening.
 
 **Goal:** import a plain C source file via `use import c:main;`, compile it to a shared lib at
 build/run time, and call its functions from KIRN with correct argument/return marshalling for

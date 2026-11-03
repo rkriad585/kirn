@@ -58,6 +58,7 @@ private:
     ast::StmtP parseTraitDef();
     ast::StmtP parseImplDef();
     ast::StmtP parseImport(bool from, bool exportKw);
+    ast::StmtP parseForeignImport(bool from);
     ast::StmtP parseSimple();                       // parseSimpleStmt + ';'
     ast::StmtP parseSimpleStmt();
     ast::StmtP parseCompound();

@@ -276,6 +276,11 @@ struct Stmt {
     bool starImport = false;
     std::string importAlias;          // `import a.b as c`
     bool fromImport = false;
+    // Cross-language import (`use import c:module` / `use from c:module`).
+    // The language tag is kept separate from moduleName so ordinary module
+    // resolution remains unchanged and later foreign backends can share it.
+    bool foreignImport = false;
+    std::string foreignLang;
 
     // StructDef
     std::vector<FieldDecl> fields;

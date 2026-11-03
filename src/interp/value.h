@@ -159,6 +159,7 @@ struct Value {
         return x;
     }
     static Value str(std::string v) { Value x; x.k = VK::Str; x.s = std::move(v); return x; }
+    static Value bytes(std::string v) { Value x; x.k = VK::Bytes; x.s = std::move(v); return x; }
     static Value byteArray(std::string v) {
         Value x; x.k = VK::ByteArray;
         x.bstr = std::make_shared<std::string>(std::move(v));

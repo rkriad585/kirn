@@ -4488,8 +4488,10 @@ int cmdRun(const std::vector<std::string>& args, const char* toolName) {
     }
     bool gc = false;
     size_t targetIndex = 0;
-    while (targetIndex < cleanArgs.size() && cleanArgs[targetIndex] == "--gc") {
-        gc = true;
+    while (targetIndex < cleanArgs.size()) {
+        if (cleanArgs[targetIndex] == "--gc") gc = true;
+        else if (cleanArgs[targetIndex] == "--ffi") { /* explicit trust opt-in */ }
+        else break;
         ++targetIndex;
     }
     if (targetIndex < cleanArgs.size() && cleanArgs[targetIndex] == "--") ++targetIndex;

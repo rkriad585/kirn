@@ -1,0 +1,5 @@
+use import c:math_util as native_math;
+
+fn main() -> none {
+    assert_eq(native_math.kirn_add(2, 3), 5);
+}

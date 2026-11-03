@@ -398,6 +398,14 @@ ast::StmtP Parser::parseTopOrStmt() {
     if (atIdent("enum")) return parseEnumDef();
     if (atIdent("trait")) return parseTraitDef();
     if (atIdent("impl")) return parseImplDef();
+    if (atIdent("use")) {
+        advance();
+        if (atIdent("import")) return parseForeignImport(false);
+        if (atIdent("from")) return parseForeignImport(true);
+        diags_.report(cur().line, cur().col,
+                      "expected 'import' or 'from' after 'use'");
+        throw Abort("use");
+    }
     if (atIdent("import") || atIdent("from")) return parseImport(atIdent("from"), false);
     if (atIdent("export")) return parseImport(false, true);
         if (atIdent("const") && atIdent("fn", 1)) {
@@ -969,6 +977,61 @@ ast::StmtP Parser::parseImport(bool from, bool exportKw) {
     expect(Tok::Ident, "'import'");                     // consume 'import'
     dottedName();
     if (atIdent("as")) { advance(); s->importAlias = expect(Tok::Ident, "alias").text; }
+    expectPunct(";");
+    return s;
+}
+
+ast::StmtP Parser::parseForeignImport(bool from) {
+    auto s = std::make_unique<ast::Stmt>();
+    s->kind = ast::StKind::Import;
+    s->span = spanHere();
+    if (from) {
+        advance(); // from
+        s->fromImport = true;
+    } else {
+        advance(); // import
+    }
+    auto lang = expect(Tok::Ident, "foreign language tag");
+    expectPunct(":");
+    s->foreignImport = true;
+    s->foreignLang = lang.text;
+    while ((cur().kind == Tok::Ident && !(from && atIdent("import")) &&
+            !(atIdent("as"))) ||
+           atPunct(".") || atPunct("/")) {
+        if (cur().kind == Tok::Ident) s->moduleName += advance().text;
+        else s->moduleName += advance().text;
+    }
+    if (s->moduleName.empty()) {
+        diags_.report(cur().line, cur().col, "expected foreign module name");
+        throw Abort("foreign-module");
+    }
+    if (!from && atIdent("as")) {
+        advance();
+        s->importAlias = expect(Tok::Ident, "foreign alias").text;
+    }
+    if (from) {
+        if (!atIdent("import")) {
+            diags_.report(cur().line, cur().col, "expected 'import' in foreign from-import");
+            throw Abort("foreign-from");
+        }
+        advance();
+        if (atOp("*")) {
+            advance();
+            s->starImport = true;
+        } else {
+            for (;;) {
+                auto n = expect(Tok::Ident, "foreign imported name");
+                ast::Stmt::ImportItem it{n.text, {}};
+                if (atIdent("as")) {
+                    advance();
+                    it.alias = expect(Tok::Ident, "foreign alias").text;
+                }
+                s->importItems.push_back(std::move(it));
+                if (!atPunct(",")) break;
+                advance();
+            }
+        }
+    }
     expectPunct(";");
     return s;
 }

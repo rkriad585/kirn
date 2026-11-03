@@ -224,8 +224,23 @@ int cmdDoctor() {
         std::cout << "  stdlib: missing (set KIRN_STDLIB or install stdlib)\n";
         ok = false;
     }
-    const char* cxx = std::getenv("KIRN_CXX");
-    std::cout << "  cxx: " << (cxx && *cxx ? cxx : "PATH probe") << "\n";
+    auto probe = [&](const char* label, const char* envName, const char* fallback,
+                     const char* versionArg, bool required) {
+        const char* configured = std::getenv(envName);
+        std::string command = configured && *configured ? configured : fallback;
+        std::string check = command + " " + versionArg + " >" + shellNullDevice() +
+                            " 2>" + shellNullDevice();
+        bool found = std::system(check.c_str()) == 0;
+        std::cout << "  " << label << ": " << command
+                  << (found ? " (available)" : " (missing)") << "\n";
+        if (required && !found) ok = false;
+    };
+    probe("cc", "KIRN_CC", "cc", "--version", true);
+    probe("cxx", "KIRN_CXX", "c++", "--version", true);
+    probe("rustc", "KIRN_RUSTC", "rustc", "--version", false);
+    probe("go", "KIRN_GO", "go", "version", false);
+    probe("python", "KIRN_PYTHON", "python3", "--version", false);
+    probe("ruby", "KIRN_RUBY", "ruby", "--version", false);
     std::cout << (ok ? "doctor: ok\n" : "doctor: problems found\n");
     return ok ? 0 : 1;
 }
@@ -2276,6 +2291,13 @@ int main(int argc, char** argv) {
     if (cmd == "doctor") {
         if (args.size() != 1) {
             std::cerr << "usage: kirn doctor\n";
+            return 64;
+        }
+        return cmdDoctor();
+    }
+    if (cmd == "ffi") {
+        if (args.size() != 2 || args[1] != "--doctor") {
+            std::cerr << "usage: kirn ffi --doctor\n";
             return 64;
         }
         return cmdDoctor();

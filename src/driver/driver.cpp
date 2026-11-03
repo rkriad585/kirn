@@ -4379,6 +4379,7 @@ void usage() {
         << "  kirn lint [flags] <file.kn>      type-check and report lint diagnostics\n"
         << "  kirn repl                        evaluate snippats interactively\n"
         << "  kirn env                         print effective toolchain and cache settings\n"
+        << "  kirn doctor | ffi --doctor       probe Kirn and foreign-language toolchains\n"
         << "  kirn get|install [-g] <pkg>      install a package\n"
         << "  kirn lsp                        serve diagnostics, completion, hover, and formatting over JSON-RPC stdio\n"
         << "  kirn sync|update|remove <name>   manage project dependencies\n"

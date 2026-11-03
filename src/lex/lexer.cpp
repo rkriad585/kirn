@@ -259,7 +259,13 @@ void Lexer::fill() {
             foreignBlockPending_ = false;
         } else {
             t = lexToken();
-            if (t.kind == Tok::Ident && t.text == "use") {
+            if (t.kind == Tok::Ident && t.text == "embed") {
+                embedAttrCandidate_ = true;
+                sawUse_ = false;
+            } else if (embedAttrCandidate_ && t.kind == Tok::Punct && t.text == "]") {
+                foreignBlockPending_ = true;
+                embedAttrCandidate_ = false;
+            } else if (t.kind == Tok::Ident && t.text == "use") {
                 sawUse_ = true;
             } else if (sawUse_ && t.kind == Tok::Ident &&
                        (t.text == "c" || t.text == "cpp" || t.text == "rust" ||

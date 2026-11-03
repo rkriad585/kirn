@@ -1,0 +1,11 @@
+@[embed(c)] {
+    #include <stdint.h>
+    int64_t kirn_attr_double(int64_t value) {
+        return value * 2;
+    }
+}
+
+fn main() -> none {
+    assert_eq(kirn_attr_double(21), 42);
+    print(kirn_attr_double(21));
+}

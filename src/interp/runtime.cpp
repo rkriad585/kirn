@@ -2082,7 +2082,9 @@ void Interpreter::collectProgram(const Stmt& program) {
                         fs::create_directories(dir, ec);
                         fs::path path = dir / (module + (s.foreignLang == "cpp" ? ".cpp" :
                                                          s.foreignLang == "rust" ? ".rs" :
-                                                         s.foreignLang == "go" ? ".go" : ".c"));
+                                                         s.foreignLang == "go" ? ".go" :
+                                                         s.foreignLang == "python" ? ".py" :
+                                                         s.foreignLang == "ruby" ? ".rb" : ".c"));
                         if (!fs::is_regular_file(path)) {
                             std::ofstream out(path, std::ios::binary | std::ios::trunc);
                             out << s.foreignSource;
@@ -4180,8 +4182,19 @@ Value Interpreter::loadForeignModule(const std::string& language,
 #endif
         std::string sourceContents;
         readFileIfExists(sourcePath, sourceContents);
-        auto hash = std::hash<std::string>{}(sourcePath + "\n" + sourceContents);
-        fs::path outDir = fs::temp_directory_path() / "kirn-ffi" / std::to_string(hash);
+        const std::string targetTriple =
+#ifdef _WIN32
+            "windows";
+#elif defined(__APPLE__)
+            "darwin";
+#else
+            "unix";
+#endif
+        auto hash = std::hash<std::string>{}(language + "\n" + cc + "\n" +
+                                             rel + "\n" + sourceContents + "\n" +
+                                             targetTriple);
+        fs::path outDir = fs::current_path() / ".kirn-ffi-cache" / language /
+                          std::to_string(hash);
         std::error_code ec;
         fs::create_directories(outDir, ec);
         fs::path out = outDir / (
@@ -4191,7 +4204,19 @@ Value Interpreter::loadForeignModule(const std::string& language,
             "lib" + fs::path(rel).filename().string() + suffix
 #endif
         );
-        if (!fs::is_regular_file(out)) {
+        fs::path dep = out;
+        dep += ".d";
+        bool cacheValid = fs::is_regular_file(out);
+        if (cacheValid) {
+            std::ifstream dependency(dep, std::ios::binary);
+            std::string storedPath;
+            size_t storedHash = 0;
+            dependency >> storedPath >> storedHash;
+            cacheValid = dependency.good() && storedPath == sourcePath && storedHash == hash;
+        }
+        if (!cacheValid) {
+            std::error_code removeError;
+            fs::remove(out, removeError);
             const std::string versionCommand = language == "go" ? " version" : " --version";
             if (std::system((ffiShellQuote(cc) + versionCommand + " >" +
 #ifdef _WIN32
@@ -4219,6 +4244,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
                           "' (set " + std::string(language == "go" ? "KIRN_GO" : language == "rust" ? "KIRN_RUSTC" :
                                                      language == "cpp" ? "KIRN_CXX" : "KIRN_CC") +
                           " to select a compiler)");
+            std::ofstream dependency(dep, std::ios::binary | std::ios::trunc);
+            dependency << sourcePath << "\n" << hash << "\n";
         }
         libraryPath = out.string();
     }

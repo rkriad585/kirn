@@ -81,6 +81,7 @@ private:
     bool eofDone_ = false;
     bool sawUse_ = false;
     bool foreignBlockPending_ = false;
+    bool embedAttrCandidate_ = false;
 };
 
 } // namespace kirn

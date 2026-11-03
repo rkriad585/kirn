@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–10 complete; Phases 11–16 remain planned. Living document.
+**Status:** Phases 1–11 complete; Phases 12–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -143,6 +143,11 @@ registers with the embedded interpreter, and (c) exposes `//export`/`extern "C"`
 because `print_hello` becomes a callable module member.
 
 ```kirn
+@[embed(c)] {
+    #include <stdint.h>
+    int64_t double_value(int64_t value) { return value * 2; }
+}
+
 use cpp {
     # C++ code (e.g. `extern "C"` exported fn)
 }
@@ -168,7 +173,7 @@ use python {
 print_hello("kirn");
 ```
 
-`use <lang> { … }` is a **declaration** that: (a) extracts the raw embedded text, (b) verifies the
+Both `@[embed(lang)] { … }` and the legacy `use <lang> { … }` form are declarations that: (a) extracts the raw embedded text, (b) verifies the
 needed toolchain/runtime is installed, (c) compiles it to a shared library (compiled languages) or
 registers it with the embedded interpreter (script languages), and (d) exposes any
 `//export`/`extern "C"`/`@export`-tagged symbol (or all top-level defs for scripts) in the module
@@ -1354,6 +1359,11 @@ safety under `spawn`.
 ---
 
 ### Phase 11 — Compilation cache & dependency tracking
+
+> **Status: COMPLETE (2026-11-03).** Foreign shared-library builds now use a content-addressed
+> cache keyed by language, compiler, source, module path, and host target. Each artifact has a
+> matching `.d` record; missing, corrupted, or mismatched records force a clean rebuild. The
+> attribute spelling `@[embed(lang)] { ... }` is also supported for all foreign block languages.
 
 **Goal:** only recompile foreign code when its source (or a dependency) changes; enable
 incremental, parallel builds.

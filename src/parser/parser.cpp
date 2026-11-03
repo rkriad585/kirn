@@ -312,6 +312,29 @@ ast::StmtP Parser::parseTopOrStmt() {
     // always a decorator list (POWER_PLAN §1).
     if (atOp("@") && !atIdent("comptime", 1)) {
         auto decs = parseDecorators();
+        if (at(Tok::ForeignRaw)) {
+            auto s = std::make_unique<ast::Stmt>();
+            s->kind = ast::StKind::Import;
+            s->span = spanHere();
+            s->foreignImport = true;
+            s->foreignEmbed = true;
+            for (const auto& d : decs) {
+                if (d.name != "embed" || d.args.empty() || !d.args[0].value) continue;
+                if (d.args[0].value->kind == ast::ExKind::Ident)
+                    s->foreignLang = d.args[0].value->text;
+                else if (d.args[0].value->kind == ast::ExKind::Str)
+                    s->foreignLang = d.args[0].value->text;
+            }
+            if (s->foreignLang.empty()) {
+                diags_.report(s->span.line, s->span.col,
+                              "@[embed(lang)] requires a language tag");
+                throw Abort("embed-language");
+            }
+            s->foreignSource = advance().text;
+            if (atPunct(";")) advance();
+            s->decorators = std::move(decs);
+            return s;
+        }
         auto s = parseTopOrStmt();
         for (auto& d : decs) {
             if (s->kind == ast::StKind::FuncDef && s->externDef && d.name == "extern") {

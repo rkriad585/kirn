@@ -93,6 +93,9 @@ struct BuildOpts {
     std::string target;
     std::string outPath;
     std::string defaultOut;
+    std::vector<std::string> foreignLibs;
+    std::vector<std::string> foreignLinkFlags;
+    std::vector<std::string> foreignIncludeDirs;
 };
 
 struct TargetInfo {

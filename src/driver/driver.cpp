@@ -132,6 +132,9 @@ std::string nativeArtifactKey(const std::string& launcher,
     const std::string material = launcher + "\ncompiler=" + compiler +
                                  "\ntarget=" + opts.target +
                                  "\nrelease=" + (opts.release ? "1" : "0") +
+                                 "\nforeign-libs=" + [&] { std::string s; for (const auto& v : opts.foreignLibs) s += v + ";"; return s; }() +
+                                 "\nforeign-flags=" + [&] { std::string s; for (const auto& v : opts.foreignLinkFlags) s += v + ";"; return s; }() +
+                                 "\nforeign-includes=" + [&] { std::string s; for (const auto& v : opts.foreignIncludeDirs) s += v + ";"; return s; }() +
                                  "\ncache-format=3";
     std::ostringstream dependencyMaterial;
     dependencyMaterial << material;
@@ -3740,6 +3743,13 @@ int buildProgram(const std::string& name, const std::string& version,
     for (const auto& lib : prebuiltRuntimeLibs)
         havePrebuiltRuntime =
             havePrebuiltRuntime && fs::is_regular_file(fs::path(binRoot) / lib);
+    auto appendForeignGnu = [&](std::ostringstream& cmd) {
+        for (const auto& dir : opts.foreignIncludeDirs)
+            cmd << " -I\"" << dir << "\"";
+        for (const auto& lib : opts.foreignLibs)
+            cmd << (lib.rfind("-", 0) == 0 ? " " + lib : " \"" + lib + "\"");
+        for (const auto& flag : opts.foreignLinkFlags) cmd << " " << flag;
+    };
     if (havePrebuiltRuntime) {
         const bool wantsObject = opts.compileOnly || opts.obj;
         const std::string outName =
@@ -3814,6 +3824,7 @@ int buildProgram(const std::string& name, const std::string& version,
                      << " -lkirn_ast -lkirn_lex -lkirn_prepro"
                      << " -pthread -lcrypto -lz -lsqlite3 -ldl";
             }
+            appendForeignGnu(fast);
         }
         const std::string command = "cd . && \"" + crossCxx + "\" " + fast.str();
         if (opts.dryRun) {
@@ -3875,6 +3886,7 @@ int buildProgram(const std::string& name, const std::string& version,
                     << "-static-libgcc -static-libstdc++ -o \""
                     << fs::absolute(outPath).generic_string() << "\" \""
                     << fs::absolute(launcherCpp).generic_string() << "\"";
+            appendForeignGnu(command);
             if (opts.dryRun) {
                 std::cout << command.str() << "\n";
                 return 0;
@@ -3973,6 +3985,7 @@ int buildProgram(const std::string& name, const std::string& version,
                 r << " -lws2_32";
             else
                 r << " -pthread -lcrypto -lz -lsqlite3 -ldl";
+            appendForeignGnu(r);
             writeFile(rsp, r.str());
         }
         std::cout << "compiling with " << crossCxx << " -> "
@@ -4078,6 +4091,9 @@ int buildProgram(const std::string& name, const std::string& version,
         " /Fe:" + exeOut + " /link /LIBPATH:\"" + binRoot +
         "\" kirn_interp.lib kirn_vm.lib kirn_sema.lib kirn_parser.lib"
         " kirn_ast.lib kirn_lex.lib";
+    for (const auto& dir : opts.foreignIncludeDirs) cmd += " /I\"" + dir + "\"";
+    for (const auto& lib : opts.foreignLibs) cmd += " " + lib;
+    for (const auto& flag : opts.foreignLinkFlags) cmd += " " + flag;
     if (std::getenv("KIRN_VERBOSE")) std::cerr << "[cmd] " << cmd << "\n";
     std::cout << "compiling " << exeOut << " ...\n";
     int rc = std::system(cmd.c_str());
@@ -4189,6 +4205,12 @@ int cmdBuild(const std::vector<std::string>& args, size_t from) {
         else if (a == "-v" || a == "--verbose") opts.verbose = true;
         else if (a == "--runtime") opts.runtimeBackend = true;
         else if (a == "--native" || a == "-N") opts.native_ = true;
+        else if (a == "--link-lib" && i + 1 < args.size()) opts.foreignLibs.push_back(args[++i]);
+        else if (a.rfind("--link-lib=", 0) == 0) opts.foreignLibs.push_back(a.substr(11));
+        else if (a == "--link-flag" && i + 1 < args.size()) opts.foreignLinkFlags.push_back(args[++i]);
+        else if (a.rfind("--link-flag=", 0) == 0) opts.foreignLinkFlags.push_back(a.substr(12));
+        else if (a == "--include-dir" && i + 1 < args.size()) opts.foreignIncludeDirs.push_back(args[++i]);
+        else if (a.rfind("--include-dir=", 0) == 0) opts.foreignIncludeDirs.push_back(a.substr(14));
         else if (a == "--asan") opts.asan = true;
         else if (a.rfind("--target=", 0) == 0)
             opts.target = a.substr(9);

@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–13 complete; Phases 14–16 remain planned. Living document.
+**Status:** Phases 1–14 complete; Phases 15–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1519,6 +1519,11 @@ puts kirn_greet("kirn");
 ---
 
 ### Phase 14 — Symbol discovery & validation
+
+> **Status: COMPLETE (2026-11-03).** Added the shared `src/ffi/discover.*` inspector for C/C++,
+> Rust, Go, Python, and Ruby export/function inventories. Explicit declarations remain
+> authoritative; discovered arity and known native scalar types are cross-checked before calls,
+> with `KIRN-FFI-E0701..E0703` diagnostics for mismatches and dynamic return typing for scripts.
 
 **Goal:** automatically derive KIRN signatures for imported symbols (`use from cpp:main import
 something;`) and validate them at build time for both compiled and script languages.

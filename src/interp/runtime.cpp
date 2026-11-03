@@ -8,6 +8,7 @@
 #include "interp/bigint.h"
 #include "interp/wide.h"
 #include "ffi/ffi.h"
+#include "ffi/discover.h"
 #include "lex/lexer.h"
 #include "parser/parser.h"
 #include "sema/checker.h"
@@ -4597,6 +4598,31 @@ Value Interpreter::loadForeignModule(const std::string& language,
     if (!sourcePath.empty()) {
         std::string ctext;
         if (readFileIfExists(sourcePath, ctext)) {
+            const auto discovered = ffi::discoverSymbols(language, ctext);
+            for (const auto& decl : declarations) {
+                if (decl->kind != ast::StKind::FuncDef || !decl->externDef) continue;
+                auto found = std::find_if(discovered.begin(), discovered.end(),
+                                          [&](const ffi::DiscoveredSymbol& symbol) {
+                                              return symbol.name == decl->name;
+                                          });
+                if (found == discovered.end()) continue;
+                const ffi::Signature declared = ffi::signatureFor(*decl);
+                if (found->argsKnown && declared.args.size() != found->signature.args.size())
+                    panicHere("KIRN-FFI-E0701: signature mismatch for '" + decl->name +
+                              "' in " + language + " (declared " +
+                              std::to_string(declared.args.size()) + " args, discovered " +
+                              std::to_string(found->signature.args.size()) + ")");
+                if (found->argsKnown && found->argTypesKnown) {
+                    for (size_t i = 0; i < declared.args.size(); ++i)
+                        if (declared.args[i] != found->signature.args[i])
+                            panicHere("KIRN-FFI-E0702: argument " + std::to_string(i + 1) +
+                                      " of '" + decl->name + "' does not match discovered " +
+                                      language + " signature");
+                }
+                if (found->returnKnown && declared.ret != found->signature.ret)
+                    panicHere("KIRN-FFI-E0703: return type of '" + decl->name +
+                              "' does not match discovered " + language + " signature");
+            }
             if (language == "rust") {
                 const std::regex rustDefinition(
                     R"(\#\s*\[\s*no_mangle\s*\][\s\S]*?pub\s+extern\s+"C"\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*(?:->\s*([^\s\{]+))?)");

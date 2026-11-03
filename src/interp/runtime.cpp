@@ -4125,11 +4125,150 @@ static Value pythonInvoke(const std::string& source, const std::string& function
     return Value::integer(static_cast<int64_t>(value));
 }
 
+// Ruby's public embedding API uses VALUE/ID handles and protects Ruby
+// exceptions with rb_protect. Keep the ABI dynamic, like the Python bridge,
+// so Kirn does not need to be linked to one particular CRuby release.
+struct RubyApi {
+    using RValue = uintptr_t;
+    using RId = uintptr_t;
+    ffi::DynamicLibrary library;
+    std::mutex mutex;
+    bool ready = false;
+    void (*initStack)(void*) = nullptr;
+    void (*initialize)() = nullptr;
+    void (*initLoadpath)() = nullptr;
+    RValue (*defineModule)(const char*) = nullptr;
+    RValue (*evalProtect)(const char*, int*) = nullptr;
+    RValue (*funcallv)(RValue, RId, int, const RValue*) = nullptr;
+    RValue (*protect)(RValue (*)(RValue), RValue, int*) = nullptr;
+    RId (*intern)(const char*) = nullptr;
+    RValue (*ll2inum)(long long) = nullptr;
+    long long (*num2ll)(RValue) = nullptr;
+    RValue (*floatNew)(double) = nullptr;
+    double (*num2dbl)(RValue) = nullptr;
+    RValue (*strNewCstr)(const char*) = nullptr;
+    char* (*stringValueCstr)(RValue*) = nullptr;
+    RValue (*objAsString)(RValue) = nullptr;
+    RValue (*errinfo)() = nullptr;
+};
+
+static RubyApi& rubyApi() {
+    static RubyApi api;
+    std::lock_guard<std::mutex> lock(api.mutex);
+    if (api.ready) return api;
+    std::string error;
+    const char* configured = std::getenv("KIRN_RUBY_LIB");
+    std::vector<std::string> names;
+    if (configured && *configured) names.emplace_back(configured);
+    names.insert(names.end(), {"libruby.so", "libruby.so.3.4", "libruby.so.3.3",
+                               "libruby.so.3.2", "libruby.dylib"});
+    for (const auto& name : names)
+        if (api.library.open(name, error)) break;
+    if (!api.library.loaded())
+        panicHere("KIRN-FFI-E0601: Ruby embedding library not found; set KIRN_RUBY_LIB");
+    auto load = [&](auto& slot, const char* name) {
+        void* p = api.library.symbol(name, error);
+        if (!p) panicHere("KIRN-FFI-E0602: Ruby API symbol '" + std::string(name) + "' is missing");
+        slot = reinterpret_cast<std::decay_t<decltype(slot)>>(p);
+    };
+    load(api.initStack, "ruby_init_stack");
+    load(api.initialize, "ruby_init");
+    load(api.initLoadpath, "ruby_init_loadpath");
+    load(api.defineModule, "rb_define_module");
+    load(api.evalProtect, "rb_eval_string_protect");
+    load(api.funcallv, "rb_funcallv");
+    load(api.protect, "rb_protect");
+    load(api.intern, "rb_intern");
+    load(api.ll2inum, "rb_ll2inum");
+    load(api.num2ll, "rb_num2ll");
+    load(api.floatNew, "rb_float_new");
+    load(api.num2dbl, "rb_num2dbl");
+    load(api.strNewCstr, "rb_str_new_cstr");
+    load(api.stringValueCstr, "rb_string_value_cstr");
+    load(api.objAsString, "rb_obj_as_string");
+    load(api.errinfo, "rb_errinfo");
+    int stackAnchor = 0;
+    api.initStack(&stackAnchor);
+    api.initialize();
+    api.initLoadpath();
+    api.ready = true;
+    return api;
+}
+
+static std::string rubyError(RubyApi& api) {
+    RubyApi::RValue value = api.errinfo();
+    if (!value) return "unknown Ruby exception";
+    value = api.objAsString(value);
+    char* text = api.stringValueCstr(&value);
+    return text ? text : "unknown Ruby exception";
+}
+
+static RubyApi::RValue rubyLoadSource(const std::string& source,
+                                      const std::string& moduleName) {
+    RubyApi& api = rubyApi();
+    std::lock_guard<std::mutex> lock(api.mutex);
+    api.defineModule(moduleName.c_str());
+    std::string code = "module " + moduleName + "\nclass << self\n" + source +
+                       "\nend\nend\n";
+    int state = 0;
+    api.evalProtect(code.c_str(), &state);
+    if (state) panicHere("KIRN-FFI-E0603: Ruby source evaluation failed: " + rubyError(api));
+    // Fetch the module through a harmless Ruby expression so the bridge does
+    // not depend on the address of CRuby's rb_cObject global.
+    RubyApi::RValue module = api.evalProtect(moduleName.c_str(), &state);
+    if (state) panicHere("KIRN-FFI-E0604: Ruby module lookup failed: " + rubyError(api));
+    return module;
+}
+
+struct RubyCallContext {
+    RubyApi* api = nullptr;
+    RubyApi::RValue receiver = 0;
+    RubyApi::RId method = 0;
+    const std::vector<RubyApi::RValue>* args = nullptr;
+};
+
+static thread_local RubyCallContext* rubyCallContext = nullptr;
+
+static RubyApi::RValue rubyCallThunk(RubyApi::RValue) {
+    RubyCallContext& call = *rubyCallContext;
+    return call.api->funcallv(call.receiver, call.method,
+                              static_cast<int>(call.args->size()),
+                              call.args->data());
+}
+
+static Value rubyInvoke(RubyApi::RValue receiver, const std::string& functionName,
+                        const std::vector<Value>& args, ffi::Kind retKind) {
+    RubyApi& api = rubyApi();
+    std::lock_guard<std::mutex> lock(api.mutex);
+    std::vector<RubyApi::RValue> rubyArgs;
+    rubyArgs.reserve(args.size());
+    for (const auto& arg : args) {
+        if (arg.k == VK::Str) rubyArgs.push_back(api.strNewCstr(arg.s.c_str()));
+        else if (arg.k == VK::Float) rubyArgs.push_back(api.floatNew(arg.d));
+        else rubyArgs.push_back(api.ll2inum(arg.k == VK::Int ? arg.i : 0));
+    }
+    RubyCallContext context{&api, receiver, api.intern(functionName.c_str()), &rubyArgs};
+    rubyCallContext = &context;
+    int state = 0;
+    RubyApi::RValue result = api.protect(rubyCallThunk, 0, &state);
+    rubyCallContext = nullptr;
+    if (state) panicHere("KIRN-FFI-E0605: Ruby call '" + functionName + "' failed: " + rubyError(api));
+    if (retKind == ffi::Kind::Void) return Value::none();
+    if (retKind == ffi::Kind::CString) {
+        RubyApi::RValue textValue = api.objAsString(result);
+        char* text = api.stringValueCstr(&textValue);
+        return Value::str(text ? text : "");
+    }
+    if (retKind == ffi::Kind::Float) return Value::floating(api.num2dbl(result));
+    return Value::integer(static_cast<int64_t>(api.num2ll(result)));
+}
+
 } // namespace
 
 Value Interpreter::loadForeignModule(const std::string& language,
                                      const std::string& module) {
-    if (language != "c" && language != "cpp" && language != "rust" && language != "go" && language != "python")
+    if (language != "c" && language != "cpp" && language != "rust" && language != "go" &&
+        language != "python" && language != "ruby")
         panicHere("KIRN-FFI-E0001: unsupported foreign language '" + language + "'");
     const std::string key = language + ":" + module;
     auto loaded = loadedModules_.find(key);
@@ -4148,7 +4287,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
         fs::path base = fs::path(dir) / rel;
         fs::path c = base;
         c += (language == "cpp" ? ".cpp" : language == "rust" ? ".rs" :
-              language == "go" ? ".go" : language == "python" ? ".py" : ".c");
+              language == "go" ? ".go" : language == "python" ? ".py" :
+              language == "ruby" ? ".rb" : ".c");
         if (sourcePath.empty() && fs::is_regular_file(c)) sourcePath = c.string();
         for (const auto& candidate : {
 #ifdef _WIN32
@@ -4164,7 +4304,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
     if (sourcePath.empty() && libraryPath.empty())
         panicHere("KIRN-FFI-E0003: C module '" + module + "' was not found");
 
-    if (libraryPath.empty() && language != "python") {
+    if (libraryPath.empty() && language != "python" && language != "ruby") {
         const char* configured = std::getenv(language == "go" ? "KIRN_GO" : language == "rust" ? "KIRN_RUSTC" :
                                              language == "cpp" ? "KIRN_CXX" : "KIRN_CC");
 #ifdef _WIN32
@@ -4254,7 +4394,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
     ffi->name = key;
     ffi->source = sourcePath;
     std::string error;
-    if (language != "python" && !ffi->library.open(libraryPath, error))
+    if (language != "python" && language != "ruby" && !ffi->library.open(libraryPath, error))
         panicHere("KIRN-FFI-E0005: cannot load '" + libraryPath + "': " + error);
 
     // A companion .kn file is the explicit typed ABI declaration. This keeps
@@ -4271,6 +4411,14 @@ Value Interpreter::loadForeignModule(const std::string& language,
         if (diags.errorCount() != 0) panicHere("KIRN-FFI-E0006: ABI declaration '" +
                                                sidecar.string() + "' is invalid");
         break;
+    }
+
+    std::string rubySource;
+    RubyApi::RValue rubyReceiver = 0;
+    if (language == "ruby" && !sourcePath.empty()) {
+        readFileIfExists(sourcePath, rubySource);
+        const auto rubyHash = std::hash<std::string>{}(sourcePath + "\n" + rubySource);
+        rubyReceiver = rubyLoadSource(rubySource, "KirnForeign_" + std::to_string(rubyHash));
     }
 
     if (language == "python" && declarations.empty() && !sourcePath.empty()) {
@@ -4292,6 +4440,28 @@ Value Interpreter::loadForeignModule(const std::string& language,
             shim.callback = [pythonSource, name, signature = shim.signature]
                             (std::vector<Value>& args) -> Value {
                 return pythonInvoke(pythonSource, name, args, signature.ret);
+            };
+            ffi->functions[name] = std::move(shim);
+        }
+    }
+    if (language == "ruby" && declarations.empty() && !sourcePath.empty()) {
+        const std::regex definition(R"(^[ \t]*def[ \t]+([A-Za-z_][A-Za-z0-9_!?=]*)[ \t]*(?:\(([^)]*)\))?)",
+                                    std::regex::multiline);
+        for (auto it = std::sregex_iterator(rubySource.begin(), rubySource.end(), definition);
+             it != std::sregex_iterator(); ++it) {
+            const std::smatch& match = *it;
+            const std::string name = match[1].str();
+            ffi::FfiFuncShim shim;
+            shim.name = name;
+            shim.signature.ret = ffi::Kind::Int;
+            const std::string params = match[2].str();
+            if (!params.empty()) {
+                shim.signature.args.resize(1, ffi::Kind::Int);
+                for (char c : params) if (c == ',') shim.signature.args.push_back(ffi::Kind::Int);
+            }
+            shim.callback = [rubyReceiver, name, signature = shim.signature]
+                            (std::vector<Value>& args) -> Value {
+                return rubyInvoke(rubyReceiver, name, args, signature.ret);
             };
             ffi->functions[name] = std::move(shim);
         }
@@ -4326,23 +4496,30 @@ Value Interpreter::loadForeignModule(const std::string& language,
         if (subprocess && !subprocessLanguage.empty() && subprocessLanguage != language)
             panicHere("KIRN-FFI-E0400: subprocess language '" + subprocessLanguage +
                       "' does not match foreign module language '" + language + "'");
-        if (subprocess && language != "go" && language != "python")
+        if (subprocess && language != "go" && language != "python" && language != "ruby")
             panicHere("KIRN-FFI-E0403: subprocess mode for '" + language +
-                      "' requires a Go/Python stdio adapter; use the compiled C-ABI mode or add an adapter");
-        if (embedPython && language == "python" && !sourcePath.empty()) {
+                      "' requires a Go/Python/Ruby stdio adapter; use the compiled C-ABI mode or add an adapter");
+        if (embedPython && (language == "python" || language == "ruby") && !sourcePath.empty()) {
             ffi::FfiFuncShim shim;
             shim.name = decl->name;
             shim.signature = ffi::signatureFor(*decl);
-            const std::string source = [&] { std::string text; readFileIfExists(sourcePath, text); return text; }();
             const std::string functionName = decl->name;
-            shim.callback = [source, functionName, signature = shim.signature]
+            if (language == "ruby") {
+                shim.callback = [rubyReceiver, functionName, signature = shim.signature]
+                                (std::vector<Value>& args) -> Value {
+                    return rubyInvoke(rubyReceiver, functionName, args, signature.ret);
+                };
+            } else {
+                const std::string source = [&] { std::string text; readFileIfExists(sourcePath, text); return text; }();
+                shim.callback = [source, functionName, signature = shim.signature]
                             (std::vector<Value>& args) -> Value {
-                return pythonInvoke(source, functionName, args, signature.ret);
-            };
+                    return pythonInvoke(source, functionName, args, signature.ret);
+                };
+            }
             ffi->functions[shim.name] = std::move(shim);
             continue;
         }
-        if (subprocess && (language == "go" || language == "python") && !sourcePath.empty()) {
+        if (subprocess && (language == "go" || language == "python" || language == "ruby") && !sourcePath.empty()) {
             std::string subprocessSource;
             readFileIfExists(sourcePath, subprocessSource);
             auto hash = std::hash<std::string>{}(sourcePath + "\n" + subprocessSource + ":subprocess");
@@ -4363,16 +4540,25 @@ Value Interpreter::loadForeignModule(const std::string& language,
             }
             const std::string functionName = decl->name;
             const std::string interpreter = language == "python"
-                ? (std::getenv("KIRN_PYTHON") ? std::getenv("KIRN_PYTHON") : "python3") : "";
+                ? (std::getenv("KIRN_PYTHON") ? std::getenv("KIRN_PYTHON") : "python3")
+                : language == "ruby"
+                ? (std::getenv("KIRN_RUBY") ? std::getenv("KIRN_RUBY") : "ruby") : "";
             ffi::FfiFuncShim shim;
             shim.name = decl->name;
             shim.signature = ffi::signatureFor(*decl);
             shim.callback = [exe, interpreter, language, sourcePath, functionName,
                              shimSignature = shim.signature]
                             (std::vector<Value>& args) -> Value {
-                std::vector<std::string> argv = language == "python"
-                    ? std::vector<std::string>{interpreter, sourcePath, functionName}
-                    : std::vector<std::string>{exe.string(), functionName};
+                std::vector<std::string> argv;
+                if (language == "python") {
+                    argv = {interpreter, sourcePath, functionName};
+                } else if (language == "ruby") {
+                    argv = {interpreter, "-e",
+                            "load ARGV.shift; n=ARGV.shift; a=ARGV.map { |x| x.match?(/\\A-?\\d+\\z/) ? x.to_i : x }; v=TOPLEVEL_BINDING.eval('self').send(n, *a); puts v unless v.nil?",
+                            sourcePath, functionName};
+                } else {
+                    argv = {exe.string(), functionName};
+                }
                 for (const auto& arg : args) argv.push_back(toStr(arg));
                 Value result = execProcess(argv, "", 30);
                 const Value* code = dictField(result, "code");

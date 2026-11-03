@@ -1,0 +1,6 @@
+use from ruby:ruby_math import greet;
+
+fn main() -> none {
+    assert_eq(greet("kirn"), "hello kirn");
+    print(greet("kirn"));
+}

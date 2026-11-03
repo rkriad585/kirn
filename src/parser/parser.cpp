@@ -313,7 +313,17 @@ ast::StmtP Parser::parseTopOrStmt() {
     if (atOp("@") && !atIdent("comptime", 1)) {
         auto decs = parseDecorators();
         auto s = parseTopOrStmt();
-        for (auto& d : decs) s->decorators.push_back(std::move(d));
+        for (auto& d : decs) {
+            if (s->kind == ast::StKind::FuncDef && s->externDef && d.name == "extern") {
+                if (d.args.size() >= 1 && d.args[0].value &&
+                    d.args[0].value->kind == ast::ExKind::Str)
+                    s->externLibrary = d.args[0].value->text;
+                if (d.args.size() >= 2 && d.args[1].value &&
+                    d.args[1].value->kind == ast::ExKind::Str)
+                    s->externSymbol = d.args[1].value->text;
+            }
+            s->decorators.push_back(std::move(d));
+        }
         return s;
     }
     // labeled loop:  label: while ...  |  label: for ...
@@ -388,6 +398,15 @@ ast::StmtP Parser::parseTopOrStmt() {
         advance();
         auto s = parseFuncDef(false, false);
         s->externDef = true;
+        for (const auto& d : s->decorators) {
+            if (d.name != "extern") continue;
+            if (d.args.size() >= 1 && d.args[0].value &&
+                d.args[0].value->kind == ast::ExKind::Str)
+                s->externLibrary = d.args[0].value->text;
+            if (d.args.size() >= 2 && d.args[1].value &&
+                d.args[1].value->kind == ast::ExKind::Str)
+                s->externSymbol = d.args[1].value->text;
+        }
         expectPunct(";");                               // extern decls end with ';'
         return s;
     }

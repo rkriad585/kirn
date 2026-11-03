@@ -1,0 +1,12 @@
+use import c:array_util;
+
+@extern("array_util", "increment_array")
+extern fn bump(values: list[Int], len: i64) -> none;
+
+fn main() -> none {
+    var values = [4, 5];
+    bump(values, 2);
+    assert_eq(values[0], 5);
+    assert_eq(values[1], 6);
+    print(values);
+}

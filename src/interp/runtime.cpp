@@ -426,6 +426,8 @@ static ast::StmtP cloneStmt(const ast::Stmt* s) {
     c->name = s->name;
     c->pub = s->pub;
     c->externDef = s->externDef;
+    c->externLibrary = s->externLibrary;
+    c->externSymbol = s->externSymbol;
     c->baseName = s->baseName;
     c->catchParam = s->catchParam;
     c->ret = cloneType(s->ret.get());
@@ -2007,7 +2009,27 @@ void Interpreter::collectProgram(const Stmt& program) {
         const Stmt& s = *sp;
         switch (s.kind) {
             case ast::StKind::FuncDef:
-                if (!s.externDef) {
+                if (s.externDef && !s.externLibrary.empty()) {
+                    std::string key = s.externLibrary;
+                    if (key.find(':') == std::string::npos) key = "c:" + key;
+                    auto mod = ffiModules_.find(key);
+                    if (mod == ffiModules_.end())
+                        panicHere("KIRN-FFI-E0007: extern function '" + s.name +
+                                  "' requires an explicitly imported library '" + key + "'");
+                    std::string symbol = s.externSymbol.empty() ? s.name : s.externSymbol;
+                    auto fit = mod->second->functions.find(symbol);
+                    if (fit == mod->second->functions.end())
+                        panicHere("KIRN-FFI-E0007: symbol '" + symbol +
+                                  "' was not found in '" + key + "'");
+                    ffi::FfiFuncShim shim = fit->second;
+                    shim.name = s.name;
+                    shim.signature = ffi::signatureFor(s);
+                    globals_->vars[s.name] = Value{};
+                    globals_->vars[s.name].k = VK::Builtin;
+                    globals_->vars[s.name].bi = [shim](std::vector<Value>& args) {
+                        return shim.invoke(args);
+                    };
+                } else if (!s.externDef) {
                     funcs_[s.name] = &s;
                     // A user function shadows a prelude builtin of the same
                     // name (checker already allows the override).

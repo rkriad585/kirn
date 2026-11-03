@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–2 complete; Phases 3–16 remain planned. Living document.
+**Status:** Phases 1–3 complete; Phases 4–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -855,6 +855,11 @@ drop(h);                                   # finalizer runs exactly once
 ---
 
 ### Phase 3 — Real `extern fn` dynamic binding (replace hardcoded printf/strlen)
+
+> **Status: COMPLETE (2026-11-03).** Added `@extern("library", "symbol")` binding for
+> explicitly imported C modules, with typed FFI shims installed at declaration collection time;
+> unresolved libraries and symbols fail during binding, while the existing `printf`/`strlen`
+> fallbacks remain available.
 
 **Goal:** make `extern fn f(...) -> T;` genuinely bind to an arbitrary dynamically-loaded C
 symbol (not only the two hardcoded builtins), while keeping the existing `printf`/`strlen`

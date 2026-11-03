@@ -1,0 +1,6 @@
+use from python:python_math import echo;
+
+fn main() -> none {
+    assert_eq(echo("hello"), "hello");
+    print(echo("hello"));
+}

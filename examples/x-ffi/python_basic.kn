@@ -1,0 +1,6 @@
+use from python:python_math import add;
+
+fn main() -> none {
+    assert_eq(add(20, 22), 42);
+    print(add(20, 22));
+}

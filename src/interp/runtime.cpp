@@ -3991,11 +3991,143 @@ std::string ffiModuleRel(const std::string& module) {
 static Value execProcess(const std::vector<std::string>& argv,
                          const std::string& input, int64_t timeoutSeconds);
 
+struct PythonApi {
+    using Obj = void*;
+    ffi::DynamicLibrary library;
+    std::mutex mutex;
+    bool ready = false;
+    void (*initialize)() = nullptr;
+    int (*gilEnsure)() = nullptr;
+    void (*gilRelease)(int) = nullptr;
+    int (*runSimple)(const char*, void*) = nullptr;
+    Obj (*mainModule)(const char*) = nullptr;
+    Obj (*getAttr)(Obj, const char*) = nullptr;
+    Obj (*tupleNew)(size_t) = nullptr;
+    Obj (*longFrom)(long long) = nullptr;
+    Obj (*unicodeFrom)(const char*) = nullptr;
+    const char* (*unicodeAs)(Obj) = nullptr;
+    int (*tupleSet)(Obj, size_t, Obj) = nullptr;
+    Obj (*call)(Obj, Obj) = nullptr;
+    long long (*longAs)(Obj) = nullptr;
+    Obj (*errorOccurred)() = nullptr;
+    void (*errorPrint)() = nullptr;
+    void (*decRef)(Obj) = nullptr;
+};
+
+static PythonApi& pythonApi() {
+    static PythonApi api;
+    std::lock_guard<std::mutex> lock(api.mutex);
+    if (api.ready) return api;
+    std::string error;
+    const char* configured = std::getenv("KIRN_PYTHON_LIB");
+    std::vector<std::string> names;
+    if (configured && *configured) names.emplace_back(configured);
+    names.insert(names.end(), {"libpython3.14.so", "libpython3.13.so",
+                               "libpython3.12.so", "libpython3.so"});
+    for (const auto& name : names)
+        if (api.library.open(name, error)) break;
+    if (!api.library.loaded()) panicHere("KIRN-FFI-E0501: Python embed library not found; set KIRN_PYTHON_LIB");
+    auto load = [&](auto& slot, const char* name) {
+        void* p = api.library.symbol(name, error);
+        if (!p) panicHere("KIRN-FFI-E0502: Python API symbol '" + std::string(name) + "' is missing");
+        slot = reinterpret_cast<std::decay_t<decltype(slot)>>(p);
+    };
+    load(api.initialize, "Py_Initialize");
+    load(api.gilEnsure, "PyGILState_Ensure");
+    load(api.gilRelease, "PyGILState_Release");
+    load(api.runSimple, "PyRun_SimpleStringFlags");
+    load(api.mainModule, "PyImport_AddModule");
+    load(api.getAttr, "PyObject_GetAttrString");
+    load(api.tupleNew, "PyTuple_New");
+    load(api.longFrom, "PyLong_FromLongLong");
+    load(api.unicodeFrom, "PyUnicode_FromString");
+    load(api.unicodeAs, "PyUnicode_AsUTF8");
+    load(api.tupleSet, "PyTuple_SetItem");
+    load(api.call, "PyObject_CallObject");
+    load(api.longAs, "PyLong_AsLongLong");
+    load(api.errorOccurred, "PyErr_Occurred");
+    load(api.errorPrint, "PyErr_Print");
+    load(api.decRef, "Py_DecRef");
+    api.initialize();
+    api.ready = true;
+    return api;
+}
+
+static Value pythonInvoke(const std::string& source, const std::string& functionName,
+                          const std::vector<Value>& args, ffi::Kind retKind) {
+    PythonApi& api = pythonApi();
+    std::lock_guard<std::mutex> lock(api.mutex);
+    int state = api.gilEnsure();
+    std::string code = source;
+    size_t common = std::string::npos;
+    size_t lineStart = 0;
+    while (lineStart < code.size()) {
+        size_t lineEnd = code.find('\n', lineStart);
+        if (lineEnd == std::string::npos) lineEnd = code.size();
+        size_t spaces = lineStart;
+        while (spaces < lineEnd && (code[spaces] == ' ' || code[spaces] == '\t')) ++spaces;
+        if (spaces < lineEnd) common = common == std::string::npos
+            ? spaces - lineStart : std::min(common, spaces - lineStart);
+        if (lineEnd == code.size()) break;
+        lineStart = lineEnd + 1;
+    }
+    if (common != std::string::npos && common > 0) {
+        std::string dedented;
+        lineStart = 0;
+        while (lineStart < code.size()) {
+            size_t lineEnd = code.find('\n', lineStart);
+            bool last = lineEnd == std::string::npos;
+            if (last) lineEnd = code.size();
+            size_t remove = std::min(common, lineEnd - lineStart);
+            dedented.append(code, lineStart + remove, lineEnd - lineStart - remove);
+            if (!last) dedented.push_back('\n');
+            if (last) break;
+            lineStart = lineEnd + 1;
+        }
+        code = std::move(dedented);
+    }
+    if (api.runSimple(code.c_str(), nullptr) != 0) {
+        api.errorPrint(); api.gilRelease(state);
+        panicHere("KIRN-FFI-E0503: Python source evaluation failed");
+    }
+    PythonApi::Obj module = api.mainModule("__main__");
+    PythonApi::Obj function = api.getAttr(module, functionName.c_str());
+    if (!function) {
+        api.errorPrint(); api.gilRelease(state);
+        panicHere("KIRN-FFI-E0504: Python function '" + functionName + "' was not found");
+    }
+    PythonApi::Obj tuple = api.tupleNew(args.size());
+    for (size_t i = 0; i < args.size(); ++i) {
+        PythonApi::Obj item = args[i].k == VK::Str
+            ? api.unicodeFrom(args[i].s.c_str())
+            : api.longFrom(args[i].k == VK::Int ? args[i].i : 0);
+        api.tupleSet(tuple, i, item);
+    }
+    PythonApi::Obj result = api.call(function, tuple);
+    if (!result || api.errorOccurred()) {
+        api.errorPrint(); api.gilRelease(state);
+        panicHere("KIRN-FFI-E0505: Python call failed");
+    }
+    if (retKind == ffi::Kind::CString) {
+        const char* text = api.unicodeAs(result);
+        std::string out = text ? text : "";
+        api.decRef(result); api.decRef(function); api.decRef(tuple);
+        api.gilRelease(state);
+        return Value::str(std::move(out));
+    }
+    long long value = api.longAs(result);
+    api.decRef(result); api.decRef(function); api.decRef(tuple);
+    api.gilRelease(state);
+    if (retKind == ffi::Kind::Void) return Value::none();
+    if (retKind == ffi::Kind::Float) return Value::floating(static_cast<double>(value));
+    return Value::integer(static_cast<int64_t>(value));
+}
+
 } // namespace
 
 Value Interpreter::loadForeignModule(const std::string& language,
                                      const std::string& module) {
-    if (language != "c" && language != "cpp" && language != "rust" && language != "go")
+    if (language != "c" && language != "cpp" && language != "rust" && language != "go" && language != "python")
         panicHere("KIRN-FFI-E0001: unsupported foreign language '" + language + "'");
     const std::string key = language + ":" + module;
     auto loaded = loadedModules_.find(key);
@@ -4014,7 +4146,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
         fs::path base = fs::path(dir) / rel;
         fs::path c = base;
         c += (language == "cpp" ? ".cpp" : language == "rust" ? ".rs" :
-              language == "go" ? ".go" : ".c");
+              language == "go" ? ".go" : language == "python" ? ".py" : ".c");
         if (sourcePath.empty() && fs::is_regular_file(c)) sourcePath = c.string();
         for (const auto& candidate : {
 #ifdef _WIN32
@@ -4030,7 +4162,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
     if (sourcePath.empty() && libraryPath.empty())
         panicHere("KIRN-FFI-E0003: C module '" + module + "' was not found");
 
-    if (libraryPath.empty()) {
+    if (libraryPath.empty() && language != "python") {
         const char* configured = std::getenv(language == "go" ? "KIRN_GO" : language == "rust" ? "KIRN_RUSTC" :
                                              language == "cpp" ? "KIRN_CXX" : "KIRN_CC");
 #ifdef _WIN32
@@ -4095,7 +4227,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
     ffi->name = key;
     ffi->source = sourcePath;
     std::string error;
-    if (!ffi->library.open(libraryPath, error))
+    if (language != "python" && !ffi->library.open(libraryPath, error))
         panicHere("KIRN-FFI-E0005: cannot load '" + libraryPath + "': " + error);
 
     // A companion .kn file is the explicit typed ABI declaration. This keeps
@@ -4114,21 +4246,61 @@ Value Interpreter::loadForeignModule(const std::string& language,
         break;
     }
 
+    if (language == "python" && declarations.empty() && !sourcePath.empty()) {
+        std::string pythonSource;
+        readFileIfExists(sourcePath, pythonSource);
+        const std::regex definition(R"(\bdef\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\))");
+        for (auto it = std::sregex_iterator(pythonSource.begin(), pythonSource.end(), definition);
+             it != std::sregex_iterator(); ++it) {
+            const std::smatch& match = *it;
+            const std::string name = match[1].str();
+            ffi::FfiFuncShim shim;
+            shim.name = name;
+            shim.signature.ret = ffi::Kind::Int;
+            std::string params = match[2].str();
+            if (!params.empty()) {
+                shim.signature.args.resize(1, ffi::Kind::Int);
+                for (char c : params) if (c == ',') shim.signature.args.push_back(ffi::Kind::Int);
+            }
+            shim.callback = [pythonSource, name, signature = shim.signature]
+                            (std::vector<Value>& args) -> Value {
+                return pythonInvoke(pythonSource, name, args, signature.ret);
+            };
+            ffi->functions[name] = std::move(shim);
+        }
+    }
+
     for (const auto& decl : declarations) {
         if (decl->kind != ast::StKind::FuncDef || !decl->externDef) continue;
         bool subprocess = false;
+        bool embedPython = false;
         for (const auto& decorator : decl->decorators)
             if (decorator.name == "subprocess") subprocess = true;
-        if (subprocess && language == "go" && !sourcePath.empty()) {
+            else if (decorator.name == "embed") embedPython = true;
+        if (embedPython && language == "python" && !sourcePath.empty()) {
+            ffi::FfiFuncShim shim;
+            shim.name = decl->name;
+            shim.signature = ffi::signatureFor(*decl);
+            const std::string source = [&] { std::string text; readFileIfExists(sourcePath, text); return text; }();
+            const std::string functionName = decl->name;
+            shim.callback = [source, functionName, signature = shim.signature]
+                            (std::vector<Value>& args) -> Value {
+                return pythonInvoke(source, functionName, args, signature.ret);
+            };
+            ffi->functions[shim.name] = std::move(shim);
+            continue;
+        }
+        if (subprocess && (language == "go" || language == "python") && !sourcePath.empty()) {
             std::string subprocessSource;
             readFileIfExists(sourcePath, subprocessSource);
             auto hash = std::hash<std::string>{}(sourcePath + "\n" + subprocessSource + ":subprocess");
             fs::path exe = fs::temp_directory_path() / "kirn-ffi" /
-                           ("go-proc-" + std::to_string(hash));
+                           ((language == "go" ? std::string("go-proc-") :
+                             std::string("python-proc-")) + std::to_string(hash));
 #ifdef _WIN32
             exe += ".exe";
 #endif
-            if (!fs::is_regular_file(exe)) {
+            if (language == "go" && !fs::is_regular_file(exe)) {
                 const char* configured = std::getenv("KIRN_GO");
                 std::string go = configured ? configured : "go";
                 std::string command = "GO111MODULE=off " + ffiShellQuote(go) +
@@ -4138,12 +4310,17 @@ Value Interpreter::loadForeignModule(const std::string& language,
                     panicHere("KIRN-FFI-E0401: Go subprocess build failed for '" + module + "'");
             }
             const std::string functionName = decl->name;
+            const std::string interpreter = language == "python"
+                ? (std::getenv("KIRN_PYTHON") ? std::getenv("KIRN_PYTHON") : "python3") : "";
             ffi::FfiFuncShim shim;
             shim.name = decl->name;
             shim.signature = ffi::signatureFor(*decl);
-            shim.callback = [exe, functionName, shimSignature = shim.signature]
+            shim.callback = [exe, interpreter, language, sourcePath, functionName,
+                             shimSignature = shim.signature]
                             (std::vector<Value>& args) -> Value {
-                std::vector<std::string> argv{exe.string(), functionName};
+                std::vector<std::string> argv = language == "python"
+                    ? std::vector<std::string>{interpreter, sourcePath, functionName}
+                    : std::vector<std::string>{exe.string(), functionName};
                 for (const auto& arg : args) argv.push_back(toStr(arg));
                 Value result = execProcess(argv, "", 30);
                 const Value* code = dictField(result, "code");

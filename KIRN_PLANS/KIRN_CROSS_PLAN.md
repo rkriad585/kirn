@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–9 complete; Phases 10–16 remain planned. Living document.
+**Status:** Phases 1–10 complete; Phases 11–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1282,6 +1282,11 @@ print(r.stdout);   # "42\n"
 ---
 
 ### Phase 10 — Python support (embed + subprocess)
+
+> **Status: COMPLETE (2026-11-03).** Added Python module discovery and embedded blocks, dynamic
+> Python C-API loading with GIL serialization and error propagation (`@embed`), subprocess mode
+> through `@subprocess`, and integer/string marshalling fixtures. The subprocess fallback remains
+> available when the Python development library is absent.
 
 **Goal:** `use import python:main;`, `use from python:main import …;`, `use python { … }`, calling
 Python functions/classes and accessing constants/variables.

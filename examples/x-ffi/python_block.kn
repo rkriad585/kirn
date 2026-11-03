@@ -1,0 +1,9 @@
+use python {
+    def kirn_python_triple(value):
+        return int(value) * 3
+}
+
+fn main() -> none {
+    assert_eq(kirn_python_triple(14), 42);
+    print(kirn_python_triple(14));
+}

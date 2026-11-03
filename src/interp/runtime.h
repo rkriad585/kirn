@@ -277,6 +277,8 @@ private:
     std::map<std::string, std::string> ffiEmbeddedPaths_;
     std::mutex ffiLoadM_;
     ffi::FfiHandleRegistry ffiHandles_;
+    std::mutex callbackM_;
+    std::vector<void*> callbacks_;
     std::map<std::string, std::vector<ast::StmtP>> moduleAstCache_;
     Value loadModuleFile(const std::string& dotted);
     Value loadForeignModule(const std::string& language, const std::string& module);

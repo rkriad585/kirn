@@ -524,6 +524,7 @@ void Checker::predeclareBuiltins() {
     // Free builtins: print(...) len(x) Sqrt(x) range(...). User decls may shadow.
     makeBuiltinFunc("print", {unkTy()}, {"x"}, noneTy(), /*variadic*/ true, 0);
     makeBuiltinFunc("len", {unkTy()}, {"x"}, intTy(), false, 1);
+    makeBuiltinFunc("callback", {unkTy()}, {"fn"}, unkTy(), false, 1);
     makeBuiltinFunc("__Sqrt", {floatTy()}, {"x"}, floatTy(), false, 1);
     makeBuiltinFunc("range", {intTy(), intTy(), intTy()},
                     {"start", "end", "step"}, rangeTy(intTy()),

@@ -1,14 +1,20 @@
 #include "ffi/ffi.h"
 
 #include <cstdlib>
+#include <array>
+#include <mutex>
 #include <stdexcept>
 
 namespace kirn::ffi {
 
 Kind kindForType(const ast::TypeP& type) {
     if (!type) return Kind::Int;
+    if ((type->kind == ast::TyKind::Pointer || type->kind == ast::TyKind::Ref) &&
+        type->inner && type->inner->kind == ast::TyKind::Fn)
+        return Kind::Callback;
     if (type->kind == ast::TyKind::Pointer || type->kind == ast::TyKind::Ref)
         return Kind::CString;
+    if (type->kind == ast::TyKind::Fn) return Kind::Callback;
     if (type->kind != ast::TyKind::Name) return Kind::Int;
     const std::string& n = type->name;
     if ((n == "list" || n == "List" || n == "array" || n == "Array") &&
@@ -45,6 +51,7 @@ const char* kindName(Kind kind) {
         case Kind::Bytes: return "bytes";
         case Kind::Handle: return "handle";
         case Kind::IntArray: return "int-array";
+        case Kind::Callback: return "callback";
     }
     return "unknown";
 }
@@ -52,11 +59,78 @@ const char* kindName(Kind kind) {
 bool integerLike(Kind kind) {
     return kind == Kind::Int || kind == Kind::Bool || kind == Kind::Char ||
            kind == Kind::CString || kind == Kind::Bytes || kind == Kind::Handle ||
-           kind == Kind::IntArray;
+           kind == Kind::IntArray || kind == Kind::Callback;
 }
 
 bool pointerLike(Kind kind) {
     return kind == Kind::CString || kind == Kind::Bytes;
+}
+
+namespace {
+
+struct CallbackSlot {
+    std::function<interp::Value(int64_t, int64_t)> fn;
+    bool used = false;
+};
+std::array<CallbackSlot, 16> callbackSlots;
+std::mutex callbackM;
+thread_local int activeCallback = -1;
+
+template <size_t N>
+int64_t callbackThunk(int64_t a, int64_t b) {
+    std::function<interp::Value(int64_t, int64_t)> fn;
+    {
+        std::lock_guard<std::mutex> lock(callbackM);
+        if (!callbackSlots[N].used || !callbackSlots[N].fn ||
+            activeCallback == static_cast<int>(N)) return 0;
+        fn = callbackSlots[N].fn;
+    }
+    activeCallback = static_cast<int>(N);
+    try {
+        interp::Value v = fn(a, b);
+        activeCallback = -1;
+        if (v.k == interp::VK::Int) return v.i;
+        if (v.k == interp::VK::Bool) return v.b ? 1 : 0;
+    } catch (...) {
+        activeCallback = -1;
+    }
+    return 0;
+}
+
+using CallbackPtr = int64_t (*)(int64_t, int64_t);
+constexpr std::array<CallbackPtr, 16> callbackThunks = {
+    callbackThunk<0>, callbackThunk<1>, callbackThunk<2>, callbackThunk<3>,
+    callbackThunk<4>, callbackThunk<5>, callbackThunk<6>, callbackThunk<7>,
+    callbackThunk<8>, callbackThunk<9>, callbackThunk<10>, callbackThunk<11>,
+    callbackThunk<12>, callbackThunk<13>, callbackThunk<14>, callbackThunk<15>
+};
+
+} // namespace
+
+void* registerCallback(std::function<interp::Value(int64_t, int64_t)> fn,
+                       std::string& error) {
+    std::lock_guard<std::mutex> lock(callbackM);
+    for (size_t i = 0; i < callbackSlots.size(); ++i) {
+        if (!callbackSlots[i].used) {
+            callbackSlots[i].fn = std::move(fn);
+            callbackSlots[i].used = true;
+            return reinterpret_cast<void*>(callbackThunks[i]);
+        }
+    }
+    error = "callback registry is full (maximum 16 live callbacks)";
+    return nullptr;
+}
+
+void unregisterCallback(void* address) {
+    if (!address) return;
+    std::lock_guard<std::mutex> lock(callbackM);
+    for (size_t i = 0; i < callbackThunks.size(); ++i) {
+        if (reinterpret_cast<void*>(callbackThunks[i]) == address) {
+            callbackSlots[i].fn = {};
+            callbackSlots[i].used = false;
+            return;
+        }
+    }
 }
 
 namespace {

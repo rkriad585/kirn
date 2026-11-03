@@ -1,0 +1,13 @@
+use import c:callback_util;
+
+@extern("callback_util", "kirn_call_compare")
+extern fn invoke_compare(cb: *fn(i64, i64) -> i64, a: i64, b: i64) -> i64;
+
+fn compare(a: i64, b: i64) -> i64 {
+    return a - b;
+}
+
+fn main() -> none {
+    assert_eq(invoke_compare(callback(compare), 10, 3), 7);
+    print(invoke_compare(callback(compare), 42, 20));
+}

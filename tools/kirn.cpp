@@ -40,6 +40,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -243,6 +244,70 @@ int cmdDoctor() {
     probe("ruby", "KIRN_RUBY", "ruby", "--version", false);
     std::cout << (ok ? "doctor: ok\n" : "doctor: problems found\n");
     return ok ? 0 : 1;
+}
+
+// Phase 16 prototype: emit declarations for the portable C scalar/pointer
+// subset understood by Kirn's current FFI marshaller.
+int cmdBindgen(const std::string& header) {
+    std::string source;
+    if (!readFile(header, source) || source.empty()) {
+        std::cerr << "kirn bindgen: cannot read '" << header << "'\n";
+        return 1;
+    }
+    fs::path path(header);
+    std::string module = path.stem().string();
+    std::replace(module.begin(), module.end(), '-', '_');
+    std::regex proto(R"((?:^|\n)\s*(?:extern\s+)?([A-Za-z_][\w\s\*]*?)\s+([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*;)");
+    std::smatch match;
+    std::string::const_iterator begin = source.begin();
+    std::cout << "use import c:" << module << ";\n\n";
+    size_t count = 0;
+    while (std::regex_search(begin, source.cend(), match, proto)) {
+        // Function-pointer typedefs are deliberately outside this prototype.
+        if (match[1].str().find('(') != std::string::npos ||
+            match[2].str() == "int64_t") {
+            begin = match.suffix().first;
+            continue;
+        }
+        auto mapType = [](std::string t) {
+            t = std::regex_replace(t, std::regex(R"(^\s+|\s+$)"), "");
+            if (t.find('*') != std::string::npos) return std::string("*Str");
+            if (t == "void") return std::string("none");
+            if (t == "double" || t == "float") return std::string("f64");
+            if (t == "char") return std::string("char");
+            return std::string("i64");
+        };
+        std::string ret = mapType(match[1].str());
+        std::cout << "@extern(\"" << module << "\", \"" << match[2].str() << "\")\n";
+        std::cout << "extern fn " << match[2].str() << "(";
+        std::stringstream ps(match[3].str());
+        std::string item;
+        size_t index = 0;
+        bool first = true;
+        while (std::getline(ps, item, ',')) {
+            if (item.find("void") != std::string::npos && index == 0) break;
+            item = std::regex_replace(item, std::regex(R"(^\s+|\s+$)"), "");
+            std::smatch pm;
+            std::regex param(R"((.*?)([A-Za-z_]\w*)\s*$)");
+            std::string type = "i64", name = "arg" + std::to_string(index);
+            if (std::regex_match(item, pm, param)) {
+                type = mapType(pm[1].str());
+                name = pm[2].str();
+            }
+            if (!first) std::cout << ", ";
+            first = false;
+            std::cout << name << ": " << type;
+            ++index;
+        }
+        std::cout << ") -> " << ret << ";\n\n";
+        ++count;
+        begin = match.suffix().first;
+    }
+    if (!count) {
+        std::cerr << "kirn bindgen: no supported prototypes found in '" << header << "'\n";
+        return 1;
+    }
+    return 0;
 }
 
 // A tiny dependency-free SHA-256 writer for published artifacts. Keeping the
@@ -2301,6 +2366,13 @@ int main(int argc, char** argv) {
             return 64;
         }
         return cmdDoctor();
+    }
+    if (cmd == "bindgen") {
+        if (args.size() != 2) {
+            std::cerr << "usage: kirn bindgen <header.h>\n";
+            return 64;
+        }
+        return cmdBindgen(args[1]);
     }
 
     // The orchestrator keeps package/scaffold/test/doc operations, while the

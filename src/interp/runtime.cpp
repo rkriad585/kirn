@@ -1874,6 +1874,11 @@ Interpreter::Interpreter(const Stmt& program) {
 
 Interpreter::~Interpreter() {
     shutdownThreads();
+    {
+        std::lock_guard<std::mutex> lock(callbackM_);
+        for (void* callback : callbacks_) ffi::unregisterCallback(callback);
+        callbacks_.clear();
+    }
     collectGc();
     // Function and builtin values may close over the global environment.  The
     // environment in turn owns those values, so ordinary shared_ptr teardown
@@ -2457,6 +2462,27 @@ void Interpreter::installBuiltins() {
         }
         std::cout << out << '\n';
         return Value::none();
+    });
+
+    // Phase 16: register the currently supported C callback ABI. The callback
+    // receives two i64 values and returns i64/bool; the registry owns the
+    // trampoline until this interpreter is destroyed.
+    globals_->vars["callback"] = biFn({"fn"}, [this](std::vector<Value>& a) -> Value {
+        if (a.size() != 1 || (a[0].k != VK::Fn && a[0].k != VK::Builtin))
+            panicHere("callback() expects a function value");
+        Value target = a[0];
+        std::string error;
+        void* address = ffi::registerCallback(
+            [this, target](int64_t x, int64_t y) mutable -> Value {
+                std::lock_guard<std::mutex> lock(callbackM_);
+                return callValue(target, {Value::integer(x), Value::integer(y)}, 0, 0);
+            }, error);
+        if (!address) panicHere(error);
+        {
+            std::lock_guard<std::mutex> lock(callbackM_);
+            callbacks_.push_back(address);
+        }
+        return Value::ffiPointer(address);
     });
 
     // keyword/named constants used as plain identifiers

@@ -32,7 +32,7 @@ private:
     std::string path_;
 };
 
-enum class Kind { Void, Int, Float, Bool, Char, CString, Bytes, Handle, IntArray };
+enum class Kind { Void, Int, Float, Bool, Char, CString, Bytes, Handle, IntArray, Callback };
 
 struct Signature {
     std::vector<Kind> args;
@@ -44,6 +44,10 @@ Signature signatureFor(const ast::Stmt& fn);
 const char* kindName(Kind kind);
 bool integerLike(Kind kind);
 bool pointerLike(Kind kind);
+
+void* registerCallback(std::function<interp::Value(int64_t, int64_t)> fn,
+                       std::string& error);
+void unregisterCallback(void* address);
 
 struct FfiFuncShim {
     std::string name;

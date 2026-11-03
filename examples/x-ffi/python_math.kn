@@ -1,4 +1,4 @@
 @[subprocess(python)]
 extern fn add(a: i64, b: i64) -> i64;
-@embed
+@[embed(python)]
 extern fn echo(value: Str) -> Str;

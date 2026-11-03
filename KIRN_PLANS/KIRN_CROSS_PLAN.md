@@ -1289,7 +1289,7 @@ print(r.stdout);   # "42\n"
 ### Phase 10 — Python support (embed + subprocess)
 
 > **Status: COMPLETE (2026-11-03).** Added Python module discovery and embedded blocks, dynamic
-> Python C-API loading with GIL serialization and error propagation (`@embed`), subprocess mode
+> Python C-API loading with GIL serialization and error propagation (`@[embed(python)]`), subprocess mode
 > through `@subprocess`, and integer/string marshalling fixtures. The subprocess fallback remains
 > available when the Python development library is absent.
 

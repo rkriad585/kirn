@@ -11,6 +11,8 @@ Kind cKind(std::string text) {
         text.find("double") != std::string::npos) return Kind::Float;
     if (text.find("char") != std::string::npos && text.find('*') != std::string::npos)
         return Kind::CString;
+    if (text.find('*') != std::string::npos)
+        return Kind::IntArray;
     return Kind::Int;
 }
 

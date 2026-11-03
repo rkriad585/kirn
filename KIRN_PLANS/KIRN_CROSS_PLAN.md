@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–14 complete; Phases 15–16 remain planned. Living document.
+**Status:** Phases 1–15 complete; Phase 16 remains planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1579,6 +1579,12 @@ a wrong arg count flagged.
 ---
 
 ### Phase 15 — Parallel builds, platform polish & error UX
+
+> **Status: COMPLETE (2026-11-03).** Added `kirn doctor`/`kirn ffi --doctor` probes for the
+> native and six foreign toolchains, a guarded parallel preload scheduler for independent
+> compiled-language modules, serialized Python/Ruby VM handling, and unified `KIRN-FFI-E07xx`
+> discovery mismatch diagnostics. The integration matrix and subprocess/OS fixtures pass on the
+> host platform.
 
 **Goal:** harden build performance, diagnostics, and cross-platform robustness across all six
 languages.

@@ -24,6 +24,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <regex>
 #include <sstream>
@@ -2010,6 +2011,32 @@ void Interpreter::registerDerivedSerdeTraits(const Stmt& s, Env env) {
 }
 
 void Interpreter::collectProgram(const Stmt& program) {
+    // Independent top-level foreign imports can compile in parallel. The
+    // loader protects its shared module maps; the expensive compiler/cache
+    // work remains outside that lock, so C/C++/Rust/Go modules do not serialize
+    // merely because Kirn discovers them in source order.
+    std::vector<std::future<void>> foreignLoads;
+    std::set<std::string> scheduledForeign;
+    for (const auto& sp : program.body) {
+        const Stmt& import = *sp;
+        if (import.kind != ast::StKind::Import || !import.foreignImport || import.foreignEmbed)
+            continue;
+        // Embedded interpreters own thread/GIL lifecycle state. Keep Python
+        // and Ruby on Kirn's execution thread; compiled foreign toolchains can
+        // safely build independently in workers.
+        if (import.foreignLang != "c" && import.foreignLang != "cpp" &&
+            import.foreignLang != "rust" && import.foreignLang != "go")
+            continue;
+        const std::string key = import.foreignLang + ":" + import.moduleName;
+        if (!scheduledForeign.insert(key).second) continue;
+        const std::string language = import.foreignLang;
+        const std::string module = import.moduleName;
+        foreignLoads.push_back(std::async(std::launch::async, [this, language, module] {
+            loadForeignModule(language, module);
+        }));
+    }
+    for (auto& load : foreignLoads) load.get();
+
     for (const auto& sp : program.body) {
         const Stmt& s = *sp;
         switch (s.kind) {
@@ -2017,6 +2044,7 @@ void Interpreter::collectProgram(const Stmt& program) {
                 if (s.externDef && !s.externLibrary.empty()) {
                     std::string key = s.externLibrary;
                     if (key.find(':') == std::string::npos) key = "c:" + key;
+                    std::lock_guard<std::mutex> lock(ffiLoadM_);
                     auto mod = ffiModules_.find(key);
                     if (mod == ffiModules_.end())
                         panicHere("KIRN-FFI-E0007: extern function '" + s.name +
@@ -4272,11 +4300,14 @@ Value Interpreter::loadForeignModule(const std::string& language,
         language != "python" && language != "ruby")
         panicHere("KIRN-FFI-E0001: unsupported foreign language '" + language + "'");
     const std::string key = language + ":" + module;
-    auto loaded = loadedModules_.find(key);
-    if (loaded != loadedModules_.end()) {
-        Value m = Value::module(key);
-        m.typeName = "__loaded__:" + key;
-        return m;
+    {
+        std::lock_guard<std::mutex> lock(ffiLoadM_);
+        auto loaded = loadedModules_.find(key);
+        if (loaded != loadedModules_.end()) {
+            Value m = Value::module(key);
+            m.typeName = "__loaded__:" + key;
+            return m;
+        }
     }
 
     std::string rel = ffiModuleRel(module);
@@ -4747,9 +4778,19 @@ Value Interpreter::loadForeignModule(const std::string& language,
             }
         }
     }
-    ffiModules_[key] = ffi;
     auto env = makeChild(globals_);
-    loadedModules_[key] = env;
+    {
+        std::lock_guard<std::mutex> lock(ffiLoadM_);
+        // Another caller may have completed the same module while this one
+        // was compiling; retain the first fully built module.
+        if (ffiModules_.count(key)) {
+            Value m = Value::module(key);
+            m.typeName = "__loaded__:" + key;
+            return m;
+        }
+        ffiModules_[key] = ffi;
+        loadedModules_[key] = env;
+    }
     for (const auto& [name, shim] : ffi->functions) {
         Value fn;
         fn.k = VK::Builtin;

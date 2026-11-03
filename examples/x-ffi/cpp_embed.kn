@@ -1,0 +1,9 @@
+use cpp {
+    #include <cstdint>
+    extern "C" int64_t kirn_cpp_triple(int64_t value) { return value * 3; }
+}
+
+fn main() -> none {
+    assert_eq(kirn_cpp_triple(14), 42);
+    print(kirn_cpp_triple(14));
+}

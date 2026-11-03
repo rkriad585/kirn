@@ -3989,7 +3989,7 @@ std::string ffiModuleRel(const std::string& module) {
 
 Value Interpreter::loadForeignModule(const std::string& language,
                                      const std::string& module) {
-    if (language != "c")
+    if (language != "c" && language != "cpp")
         panicHere("KIRN-FFI-E0001: unsupported foreign language '" + language + "'");
     const std::string key = language + ":" + module;
     auto loaded = loadedModules_.find(key);
@@ -4006,7 +4006,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
     if (embedded != ffiEmbeddedPaths_.end()) sourcePath = embedded->second;
     for (const auto& dir : stdlibDirs_) {
         fs::path base = fs::path(dir) / rel;
-        fs::path c = base; c += ".c";
+        fs::path c = base; c += (language == "cpp" ? ".cpp" : ".c");
         if (sourcePath.empty() && fs::is_regular_file(c)) sourcePath = c.string();
         for (const auto& candidate : {
 #ifdef _WIN32
@@ -4023,12 +4023,12 @@ Value Interpreter::loadForeignModule(const std::string& language,
         panicHere("KIRN-FFI-E0003: C module '" + module + "' was not found");
 
     if (libraryPath.empty()) {
-        const char* configured = std::getenv("KIRN_CC");
+        const char* configured = std::getenv(language == "cpp" ? "KIRN_CXX" : "KIRN_CC");
 #ifdef _WIN32
-        std::string cc = configured ? configured : "cc";
+        std::string cc = configured ? configured : (language == "cpp" ? "c++" : "cc");
         std::string suffix = ".dll";
 #else
-        std::string cc = configured ? configured : "cc";
+        std::string cc = configured ? configured : (language == "cpp" ? "c++" : "cc");
 #ifdef __APPLE__
         std::string suffix = ".dylib";
 #else
@@ -4062,8 +4062,9 @@ Value Interpreter::loadForeignModule(const std::string& language,
 #endif
             command += "-o " + ffiShellQuote(out.string()) + " " + ffiShellQuote(sourcePath);
             if (std::system(command.c_str()) != 0)
-                panicHere("KIRN-FFI-E0004: C compiler failed for module '" + module +
-                          "' (set KIRN_CC to select a compiler)");
+                panicHere("KIRN-FFI-E0004: foreign compiler failed for module '" + module +
+                          "' (set " + std::string(language == "cpp" ? "KIRN_CXX" : "KIRN_CC") +
+                          " to select a compiler)");
         }
         libraryPath = out.string();
     }
@@ -4096,7 +4097,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
         void* address = ffi->library.symbol(decl->name, error);
         if (!address)
             panicHere("KIRN-FFI-E0007: symbol '" + decl->name + "' was not found in '" +
-                      libraryPath + "'");
+                      libraryPath + "'" + (language == "cpp" ?
+                      "; export it with extern \"C\" (or KIRN_EXPORT)" : ""));
         ffi::FfiFuncShim shim;
         shim.name = decl->name;
         shim.address = address;

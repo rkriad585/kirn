@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–5 complete; Phases 6–16 remain planned. Living document.
+**Status:** Phases 1–6 complete; Phases 7–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1025,6 +1025,10 @@ print(kirn_add(20, 22));           # 42 in the native binary
 ---
 
 ### Phase 6 — C++ support
+
+> **Status: COMPLETE (2026-11-03).** Added `cpp` dynamic and embedded-source loading through
+> the C ABI path, `KIRN_CXX`/`c++` compilation, `.cpp` discovery, and a diagnostic hint when an
+> exported symbol is missing because a C++ function was not declared `extern "C"`.
 
 **Goal:** `use import cpp:main;` and `use cpp { … }`.
 

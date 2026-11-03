@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–6 complete; Phases 7–16 remain planned. Living document.
+**Status:** Phases 1–7 complete; Phases 8–16 remain planned. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1085,6 +1085,10 @@ print(kirn_factorial(5));   # 120
 ---
 
 ### Phase 7 — Rust support
+
+> **Status: COMPLETE (2026-11-03).** Added Rust module and embedded-block compilation with
+> `rustc --crate-type cdylib`, `KIRN_RUSTC`, C-ABI symbol discovery for `#[no_mangle] pub extern
+> "C" fn`, and missing-symbol diagnostics that identify the required Rust export attributes.
 
 **Goal:** `use import rust:main;` and `use rust { … }`.
 

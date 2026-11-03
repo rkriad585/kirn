@@ -1,0 +1,11 @@
+use rust {
+    #[no_mangle]
+    pub extern "C" fn kirn_rust_triple(value: i64) -> i64 {
+        value * 3
+    }
+}
+
+fn main() -> none {
+    assert_eq(kirn_rust_triple(14), 42);
+    print(kirn_rust_triple(14));
+}

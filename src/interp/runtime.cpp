@@ -2079,7 +2079,8 @@ void Interpreter::collectProgram(const Stmt& program) {
                         fs::path dir = fs::temp_directory_path() / "kirn-ffi" / "embedded";
                         std::error_code ec;
                         fs::create_directories(dir, ec);
-                        fs::path path = dir / (module + (s.foreignLang == "cpp" ? ".cpp" : ".c"));
+                        fs::path path = dir / (module + (s.foreignLang == "cpp" ? ".cpp" :
+                                                         s.foreignLang == "rust" ? ".rs" : ".c"));
                         if (!fs::is_regular_file(path)) {
                             std::ofstream out(path, std::ios::binary | std::ios::trunc);
                             out << s.foreignSource;
@@ -3989,7 +3990,7 @@ std::string ffiModuleRel(const std::string& module) {
 
 Value Interpreter::loadForeignModule(const std::string& language,
                                      const std::string& module) {
-    if (language != "c" && language != "cpp")
+    if (language != "c" && language != "cpp" && language != "rust")
         panicHere("KIRN-FFI-E0001: unsupported foreign language '" + language + "'");
     const std::string key = language + ":" + module;
     auto loaded = loadedModules_.find(key);
@@ -4006,7 +4007,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
     if (embedded != ffiEmbeddedPaths_.end()) sourcePath = embedded->second;
     for (const auto& dir : stdlibDirs_) {
         fs::path base = fs::path(dir) / rel;
-        fs::path c = base; c += (language == "cpp" ? ".cpp" : ".c");
+        fs::path c = base;
+        c += (language == "cpp" ? ".cpp" : language == "rust" ? ".rs" : ".c");
         if (sourcePath.empty() && fs::is_regular_file(c)) sourcePath = c.string();
         for (const auto& candidate : {
 #ifdef _WIN32
@@ -4023,12 +4025,15 @@ Value Interpreter::loadForeignModule(const std::string& language,
         panicHere("KIRN-FFI-E0003: C module '" + module + "' was not found");
 
     if (libraryPath.empty()) {
-        const char* configured = std::getenv(language == "cpp" ? "KIRN_CXX" : "KIRN_CC");
+        const char* configured = std::getenv(language == "rust" ? "KIRN_RUSTC" :
+                                             language == "cpp" ? "KIRN_CXX" : "KIRN_CC");
 #ifdef _WIN32
-        std::string cc = configured ? configured : (language == "cpp" ? "c++" : "cc");
+        std::string cc = configured ? configured : (language == "rust" ? "rustc" :
+                                                     language == "cpp" ? "c++" : "cc");
         std::string suffix = ".dll";
 #else
-        std::string cc = configured ? configured : (language == "cpp" ? "c++" : "cc");
+        std::string cc = configured ? configured : (language == "rust" ? "rustc" :
+                                                     language == "cpp" ? "c++" : "cc");
 #ifdef __APPLE__
         std::string suffix = ".dylib";
 #else
@@ -4054,16 +4059,21 @@ Value Interpreter::loadForeignModule(const std::string& language,
                             "/dev/null"
 #endif
                             " 2>&1").c_str()) != 0)
-                panicHere("KIRN-FFI-E0002: C compiler '" + cc +
-                          "' was not found; set KIRN_CC or install a C compiler");
-            std::string command = ffiShellQuote(cc) + " -shared -O2 ";
+                panicHere("KIRN-FFI-E0002: foreign compiler '" + cc +
+                          "' was not found; set the language toolchain environment variable");
+            std::string command = language == "rust"
+                ? ffiShellQuote(cc) + " --crate-type cdylib -O -o " +
+                  ffiShellQuote(out.string()) + " " + ffiShellQuote(sourcePath)
+                : ffiShellQuote(cc) + " -shared -O2 ";
 #ifndef _WIN32
-            command += "-fPIC ";
+            if (language != "rust") command += "-fPIC ";
 #endif
-            command += "-o " + ffiShellQuote(out.string()) + " " + ffiShellQuote(sourcePath);
+            if (language != "rust")
+                command += "-o " + ffiShellQuote(out.string()) + " " + ffiShellQuote(sourcePath);
             if (std::system(command.c_str()) != 0)
                 panicHere("KIRN-FFI-E0004: foreign compiler failed for module '" + module +
-                          "' (set " + std::string(language == "cpp" ? "KIRN_CXX" : "KIRN_CC") +
+                          "' (set " + std::string(language == "rust" ? "KIRN_RUSTC" :
+                                                     language == "cpp" ? "KIRN_CXX" : "KIRN_CC") +
                           " to select a compiler)");
         }
         libraryPath = out.string();
@@ -4098,7 +4108,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
         if (!address)
             panicHere("KIRN-FFI-E0007: symbol '" + decl->name + "' was not found in '" +
                       libraryPath + "'" + (language == "cpp" ?
-                      "; export it with extern \"C\" (or KIRN_EXPORT)" : ""));
+                      "; export it with extern \"C\" (or KIRN_EXPORT)" : language == "rust" ?
+                      "; export it with #[no_mangle] pub extern \"C\" fn" : ""));
         ffi::FfiFuncShim shim;
         shim.name = decl->name;
         shim.address = address;
@@ -4112,6 +4123,34 @@ Value Interpreter::loadForeignModule(const std::string& language,
     if (!sourcePath.empty()) {
         std::string ctext;
         if (readFileIfExists(sourcePath, ctext)) {
+            if (language == "rust") {
+                const std::regex rustDefinition(
+                    R"(\#\s*\[\s*no_mangle\s*\][\s\S]*?pub\s+extern\s+"C"\s+fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*(?:->\s*([^\s\{]+))?)");
+                for (auto it = std::sregex_iterator(ctext.begin(), ctext.end(), rustDefinition);
+                     it != std::sregex_iterator(); ++it) {
+                    const std::smatch& match = *it;
+                    const std::string name = match[1].str();
+                    if (ffi->functions.count(name)) continue;
+                    void* address = ffi->library.symbol(name, error);
+                    if (!address) continue;
+                    ffi::FfiFuncShim shim;
+                    shim.name = name;
+                    shim.address = address;
+                    shim.handles = &ffiHandles_;
+                    shim.signature.ret = match[3].str() == "()" ? ffi::Kind::Void : ffi::Kind::Int;
+                    std::string argsText = match[2].str();
+                    if (!argsText.empty()) {
+                        size_t start = 0;
+                        while (start <= argsText.size()) {
+                            size_t comma = argsText.find(',', start);
+                            shim.signature.args.push_back(ffi::Kind::Int);
+                            if (comma == std::string::npos) break;
+                            start = comma + 1;
+                        }
+                    }
+                    ffi->functions[name] = std::move(shim);
+                }
+            }
             const std::regex definition(
                 R"((int64_t|uint64_t|int32_t|uint32_t|long|int|float|double|const[ \t]+char[ \t]*\*)[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(([^)]*)\)[ \t]*\{)");
             auto cKind = [](std::string text) {

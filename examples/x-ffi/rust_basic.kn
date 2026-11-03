@@ -1,0 +1,6 @@
+use from rust:rust_math import kirn_rust_add;
+
+fn main() -> none {
+    assert_eq(kirn_rust_add(20, 22), 42);
+    print(kirn_rust_add(20, 22));
+}

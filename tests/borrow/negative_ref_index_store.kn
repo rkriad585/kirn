@@ -1,0 +1,11 @@
+# Storing a reference parameter into an indexed aggregate is an escape.
+fn stash(p: &Int) -> none {
+    items = [0];
+    items[0] = p;
+}
+
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    stash(p);
+}

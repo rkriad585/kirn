@@ -866,6 +866,9 @@ Indexed places follow the same rule: list/tuple/dict mutation lowers to `IndexSt
 The MIR verifier now computes reachable-block dominator sets and validates ordinary SSA uses and
 phi operands on predecessor edges; its self-test includes a value defined on one branch and used
 on the other. This makes the dominance invariant real rather than only documented in `mir.h`.
+Reference-parameter escape summaries also treat `FieldStore`, `IndexStore`, and dereference stores
+as capture edges; `negative_ref_field_store.kn` and `negative_ref_index_store.kn` prevent a callee
+from hiding a caller's local borrow in an aggregate place.
 
 ---
 

@@ -1,0 +1,15 @@
+# Storing a reference parameter into a field is an interprocedural escape.
+struct Holder {
+    value: Int;
+}
+
+fn stash(p: &Int) -> none {
+    h = Holder(value: 0);
+    h.value = p;
+}
+
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    stash(p);
+}

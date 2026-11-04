@@ -144,6 +144,16 @@ struct Checker {
                         taintedLocals.erase(local);
                     }
                 }
+                if (in.op == Op::FieldStore || in.op == Op::IndexStore) {
+                    // The final operand is the value being written. Storing a
+                    // reference parameter into any aggregate place lets it
+                    // outlive this call frame, regardless of whether the
+                    // destination is a field, list, tuple, or map slot.
+                    if (!in.args.empty() && tainted(in.args.back())) return false;
+                }
+                if (in.op == Op::DerefStore && in.args.size() >= 2 &&
+                    tainted(in.args[1]))
+                    return false;
                 if (in.op == Op::Ret) {
                     for (Value arg : in.args)
                         if (tainted(arg)) return false;

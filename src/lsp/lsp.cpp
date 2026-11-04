@@ -721,11 +721,12 @@ std::string workspaceDefinition(const std::string& uri, const std::string& sourc
     if (local != "null") return local;
     std::string name = identifierAt(source, line, character);
     for (const auto& [otherUri, otherSource] : documents) {
-        std::regex decl("\\b(?:pub\\s+)?(?:fn|var|const|struct|enum|trait|class)\\s+" + name + "\\b");
-        std::smatch m;
-        if (!std::regex_search(otherSource, m, decl)) continue;
-        size_t offset = static_cast<size_t>(m.position()) + m.str().size() - name.size();
-        int dl = 0, dc = 0; for (size_t i = 0; i < offset; ++i) { if (otherSource[i] == '\n') { ++dl; dc = 0; } else ++dc; }
+        auto decls = declarations(otherSource, otherUri);
+        auto it = std::find_if(decls.begin(), decls.end(), [&](const Declaration& decl) {
+            return decl.name == name;
+        });
+        if (it == decls.end()) continue;
+        int dl = it->line, dc = it->character;
         return "{\"uri\":" + Json{otherUri}.dump() + ",\"range\":{\"start\":{\"line\":" + std::to_string(dl) + ",\"character\":" + std::to_string(dc) + "},\"end\":{\"line\":" + std::to_string(dl) + ",\"character\":" + std::to_string(dc + static_cast<int>(name.size())) + "}}}";
     }
     return "null";

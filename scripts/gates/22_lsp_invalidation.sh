@@ -26,5 +26,6 @@ while data:
     n = int(next(x.split(b":",1)[1] for x in h.split(b"\r\n") if x.lower().startswith(b"content-length:")))
     messages.append(json.loads(data[:n])); data = data[n:]
 assert sum(m.get("method") == "textDocument/publishDiagnostics" and m["params"]["uri"] == main_uri for m in messages) >= 2
+assert any(m.get("method") == "textDocument/publishDiagnostics" and m["params"]["uri"] == helper_uri and m["params"]["diagnostics"] for m in messages)
 print("lsp phase 8: dependent invalidation passed")
 PY

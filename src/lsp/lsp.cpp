@@ -731,6 +731,8 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string path, text;
             if (!kirn::driver::resolveSource(name, dirs, path, text)) continue;
             std::string importedUri = "file://" + path;
+            auto openIt = open.find(importedUri);
+            if (openIt != open.end()) text = openIt->second;
             reverseDeps[importedUri].insert(uri);
             publishTree(importedUri, text, visited);
         }

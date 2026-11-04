@@ -717,6 +717,23 @@ std::vector<Occurrence> qualifiedOccurrences(const std::string& source,
     return out;
 }
 
+std::string directImportModule(const std::string& source, const std::string& name) {
+    kirn::DiagEngine diags;
+    auto tokens = kirn::Lexer(source, "<lsp>", diags).lexAll();
+    auto body = kirn::Parser(tokens, diags).parseProgram();
+    for (const auto& stmt : body) {
+        if (!stmt || !stmt->fromImport) continue;
+        std::string module = stmt->moduleName;
+        auto dot = module.rfind('.');
+        if (dot != std::string::npos) module = module.substr(dot + 1);
+        for (const auto& item : stmt->importItems) {
+            if ((item.alias.empty() ? item.name : item.alias) == name)
+                return module;
+        }
+    }
+    return {};
+}
+
 std::string definitionResult(const std::string& uri, const std::string& source, int line, int character) {
     std::string name = identifierAt(source, line, character);
     if (name.empty()) return "null";
@@ -857,6 +874,7 @@ std::string workspaceDefinition(const std::string& uri, const std::string& sourc
     std::string local = definitionResult(uri, source, line, character);
     std::string name = identifierAt(source, line, character);
     std::string module = qualifiedModuleAt(source, line, character, name);
+    if (module.empty()) module = directImportModule(source, name);
     if (!module.empty()) {
         for (const auto& [otherUri, otherSource] : documents) {
             if (std::filesystem::path(uriToPath(otherUri)).stem().string() != module)
@@ -889,6 +907,8 @@ std::string workspaceReferences(const std::string& source, int line, int charact
                                const std::map<std::string, std::string>& documents) {
     std::string name = identifierAt(source, line, character); if (name.empty()) return "[]";
     std::string module = qualifiedModuleAt(source, line, character, name);
+    bool direct = module.empty();
+    if (direct) module = directImportModule(source, name);
     std::string out = "["; bool first = true;
     for (const auto& [uri, text] : documents) {
         std::vector<Occurrence> hits;
@@ -897,6 +917,10 @@ std::string workspaceReferences(const std::string& source, int line, int charact
                 for (const auto& decl : declarations(text, uri))
                     if (decl.name == name)
                         hits.push_back({0, name.size(), decl.line, decl.character});
+            if (direct && directImportModule(text, name) == module) {
+                auto imported = occurrences(text, name);
+                hits.insert(hits.end(), imported.begin(), imported.end());
+            }
             auto qualified = qualifiedOccurrences(text, module, name);
             hits.insert(hits.end(), qualified.begin(), qualified.end());
         } else {
@@ -917,6 +941,8 @@ std::string workspaceRename(const std::string& source, int line, int character,
     std::string name = identifierAt(source, line, character);
     if (name.empty() || !std::regex_match(newName, std::regex("[A-Za-z_][A-Za-z0-9_]*"))) return "null";
     std::string module = qualifiedModuleAt(source, line, character, name);
+    bool direct = module.empty();
+    if (direct) module = directImportModule(source, name);
     std::string changes = "{"; bool firstUri = true;
     for (const auto& [uri, text] : documents) {
         std::vector<Occurrence> hits;
@@ -925,6 +951,10 @@ std::string workspaceRename(const std::string& source, int line, int character,
                 for (const auto& decl : declarations(text, uri))
                     if (decl.name == name)
                         hits.push_back({0, name.size(), decl.line, decl.character});
+            if (direct && directImportModule(text, name) == module) {
+                auto imported = occurrences(text, name);
+                hits.insert(hits.end(), imported.begin(), imported.end());
+            }
             auto qualified = qualifiedOccurrences(text, module, name);
             hits.insert(hits.end(), qualified.begin(), qualified.end());
         } else {

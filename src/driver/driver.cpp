@@ -3867,7 +3867,11 @@ int buildProgram(const std::string& name, const std::string& version,
         const std::string hostCl = resolveHostCl();
         const bool useMsvcForeign = crossCxx.empty() && !hostCl.empty();
         for (const auto& source : nativeForeignSources) {
-            const std::string stem = std::to_string(std::hash<std::string>{}(source.string()));
+            std::string sourceText;
+            readFile(source.string(), sourceText);
+            const std::string compilerKey = useMsvcForeign ? hostCl : crossCxx;
+            const std::string stem = std::to_string(std::hash<std::string>{}(
+                source.string() + "\n" + sourceText + "\n" + compilerKey));
             fs::path artifact = outDir / "ffi" / "native" / stem;
             std::string command;
             if (source.extension() == ".c" || source.extension() == ".cpp") {
@@ -3904,6 +3908,10 @@ int buildProgram(const std::string& name, const std::string& version,
                           fs::absolute(source).generic_string() + "\"";
             }
             fs::create_directories(artifact.parent_path(), ec);
+            if (fs::is_regular_file(artifact)) {
+                nativeForeignArtifacts.push_back(std::move(artifact));
+                continue;
+            }
             if (std::getenv("KIRN_VERBOSE")) std::cerr << "[cmd] " << command << "\n";
             if (std::system(command.c_str()) != 0) {
                 std::cerr << "kirn build: native foreign artifact failed for "

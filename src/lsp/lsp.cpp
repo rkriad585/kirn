@@ -620,6 +620,7 @@ std::map<std::string, std::vector<std::string>> buildModuleIndex(const std::stri
 }
 
 std::string workspaceSymbolsResult(const std::map<std::string, std::vector<std::string>>& modules,
+                                   const std::map<std::string, std::string>& open,
                                    const std::string& query) {
     std::string out = "["; bool first = true;
     for (const auto& [module, names] : modules) for (const auto& name : names) {
@@ -627,6 +628,20 @@ std::string workspaceSymbolsResult(const std::map<std::string, std::vector<std::
         if (!first) out += ",";
         first = false;
         out += "{\"name\":" + Json{name}.dump() + ",\"kind\":12,\"containerName\":" + Json{module}.dump() + "}";
+    }
+    for (const auto& [uri, source] : open) {
+        for (const auto& decl : declarations(source, uri)) {
+            if (!query.empty() && decl.name.find(query) == std::string::npos) continue;
+            if (!first) out += ",";
+            first = false;
+            out += "{\"name\":" + Json{decl.name}.dump() +
+                   ",\"kind\":" + std::to_string(decl.kind) +
+                   ",\"location\":{\"uri\":" + Json{uri}.dump() +
+                   ",\"range\":{\"start\":{\"line\":" + std::to_string(decl.line) +
+                   ",\"character\":" + std::to_string(decl.character) +
+                   "},\"end\":{\"line\":" + std::to_string(decl.line) +
+                   ",\"character\":" + std::to_string(decl.character + static_cast<int>(decl.name.size())) + "}}}}";
+        }
     }
     return out + "]";
 }
@@ -985,7 +1000,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             reply(documentSymbols(open[uri]));
         } else if (name == "workspace/symbol" && params) {
-            reply(workspaceSymbolsResult(modules, stringValue(params->get("query"))));
+            reply(workspaceSymbolsResult(modules, open, stringValue(params->get("query"))));
         } else if (name == "textDocument/semanticTokens/full" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};

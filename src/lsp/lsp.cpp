@@ -451,10 +451,14 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
     std::string root;
     kirn::sema::LintConfig lint;
     std::map<std::string, std::vector<std::string>> modules;
+    std::map<std::string, std::string> analysisCache;
     std::function<void(const std::string&, const std::string&, std::set<std::string>&)> publishTree;
     publishTree = [&](const std::string& uri, const std::string& source,
                       std::set<std::string>& visited) {
         if (!visited.insert(uri).second) return;
+        auto cached = analysisCache.find(uri);
+        if (cached != analysisCache.end() && cached->second == source) return;
+        analysisCache[uri] = source;
         publishDiagnostics(out, uri, source, lint);
         std::vector<std::string> imports;
         kirn::driver::collectImports(uri, source, imports);
@@ -587,6 +591,14 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             writeFrame(out, "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":" + Json{uri}.dump() + ",\"diagnostics\":[]}}");
         } else if (name == "workspace/didChangeConfiguration") {
             lint = readLintConfig(root);
+            analysisCache.clear();
+            for (const auto& [uri, source] : open) {
+                std::set<std::string> visited;
+                publishTree(uri, source, visited);
+            }
+        } else if (name == "workspace/didChangeWatchedFiles") {
+            modules = buildModuleIndex(root);
+            analysisCache.clear();
             for (const auto& [uri, source] : open) {
                 std::set<std::string> visited;
                 publishTree(uri, source, visited);

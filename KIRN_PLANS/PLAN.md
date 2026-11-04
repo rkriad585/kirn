@@ -909,6 +909,8 @@ Constant propagation now reaches a fixed point across block order and folds triv
 PHIs; `tests/mir/optimizer_phi.kn` covers the merge case.
 Direct zero-argument calls to pure constant-returning functions are also folded conservatively;
 `tests/mir/optimizer_call.kn` covers the interprocedural case.
+The same evaluator now handles scalar arguments flowing through local stores and loads, with
+`tests/mir/optimizer_call_args.kn` covering constant-call specialization.
 Known conditional edges now prune unreachable blocks and reduce one-edge PHIs to same-typed
 casts before DCE; the branch fixture verifies that dead-arm instructions are absent.
 `scripts/bench_linux.sh --runs 3` also passes and records a reference scalar AOT run in

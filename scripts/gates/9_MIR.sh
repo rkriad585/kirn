@@ -123,6 +123,19 @@ else
     report FAIL "MIR direct-call constant folding" "expected a default direct call and an optimized int:42 constant"
 fi
 
+CALL_ARGS_OPT="$ROOT/tests/mir/optimizer_call_args.kn"
+call_args_unopt="$TMP/optimizer-call-args-unopt.mir"
+call_args_opt="$TMP/optimizer-call-args-opt.mir"
+if "$KN" rt "$CALL_ARGS_OPT" >"$call_args_unopt" 2>&1 &&
+   "$KN" rt --opt "$CALL_ARGS_OPT" >"$call_args_opt" 2>&1 &&
+   grep -q 'call : Int64' "$call_args_unopt" &&
+   ! grep -q 'call : Int64' "$call_args_opt" &&
+   grep -q 'int:42' "$call_args_opt"; then
+    report PASS "MIR constant-call specialization" "--opt evaluates pure direct calls with constant arguments"
+else
+    report FAIL "MIR constant-call specialization" "expected parameterized direct call to fold to int:42"
+fi
+
 BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
 branch_unopt="$TMP/optimizer-branch-unopt.mir"
 branch_opt="$TMP/optimizer-branch-opt.mir"

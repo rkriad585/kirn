@@ -1,0 +1,9 @@
+# Phase 13 optimizer specialization fixture: constant arguments flow through
+# parameter stores/loads in a pure direct function.
+fn add(a: Int, b: Int) -> Int {
+    return a + b;
+}
+
+fn main() -> none {
+    print(add(20, 22));
+}

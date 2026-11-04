@@ -119,14 +119,40 @@ std::optional<Constant> binary(const std::string& op, const Constant& a,
     return std::nullopt;
 }
 
-std::optional<Constant> constantReturn(const Func& f) {
+std::optional<Constant> evaluatePureFunction(const Func& f,
+                                             const std::vector<Constant>& arguments) {
     if (f.blocks.size() != 1) return std::nullopt;
     std::vector<std::optional<Constant>> values(f.valueTypes.size());
+    if (arguments.size() != f.paramValues.size()) return std::nullopt;
+    for (size_t i = 0; i < arguments.size(); ++i) {
+        Value parameter = f.paramValues[i];
+        if (parameter >= values.size()) return std::nullopt;
+        values[parameter] = arguments[i];
+    }
+    std::unordered_map<uint32_t, Constant> locals;
     for (const Inst& in : f.blocks.front().insts) {
         if (in.op == Op::Ret) {
             if (in.args.size() != 1 || in.args[0] >= values.size() || !values[in.args[0]])
                 return std::nullopt;
             return values[in.args[0]];
+        }
+        if (in.op == Op::Alloca) continue;
+        if (in.op == Op::Store && in.args.size() == 1 && in.args[0] < values.size() &&
+            values[in.args[0]]) {
+            char* end = nullptr;
+            const unsigned long local = std::strtoul(in.opName.c_str(), &end, 10);
+            if (!end || *end != '\0' || local >= f.localTypes.size()) return std::nullopt;
+            locals[static_cast<uint32_t>(local)] = *values[in.args[0]];
+            continue;
+        }
+        if (in.op == Op::Load && in.result != NO_VALUE) {
+            char* end = nullptr;
+            const unsigned long local = std::strtoul(in.opName.c_str(), &end, 10);
+            auto it = (end && *end == '\0' && local < f.localTypes.size())
+                    ? locals.find(static_cast<uint32_t>(local)) : locals.end();
+            if (it == locals.end() || in.result >= values.size()) return std::nullopt;
+            values[in.result] = it->second;
+            continue;
         }
         std::optional<Constant> result;
         if (in.op == Op::Const) {
@@ -319,10 +345,9 @@ size_t eliminateDeadScalarCode(Func& f) {
 
 size_t optimizeConstants(Program& p) {
     size_t changed = 0;
-    std::unordered_map<hir::DeclId, Constant> constantFunctions;
+    std::unordered_map<hir::DeclId, const Func*> functions;
     for (const Func& f : p.funcs) {
-        if (f.decl == hir::NO_DECL) continue;
-        if (auto result = constantReturn(f)) constantFunctions.emplace(f.decl, *result);
+        if (f.decl != hir::NO_DECL) functions.emplace(f.decl, &f);
     }
     for (Func& f : p.funcs) {
         std::vector<std::optional<Constant>> values(f.valueTypes.size());
@@ -368,10 +393,23 @@ size_t optimizeConstants(Program& p) {
                                in.args[0] < values.size() && in.args[1] < values.size() &&
                                values[in.args[0]] && values[in.args[1]]) {
                         result = binary(in.opName, *values[in.args[0]], *values[in.args[1]]);
-                    } else if (in.op == Op::Call && in.args.size() == 1 &&
-                               in.calleeDecl != hir::NO_DECL) {
-                        auto it = constantFunctions.find(in.calleeDecl);
-                        if (it != constantFunctions.end()) result = it->second;
+                    } else if (in.op == Op::Call && in.calleeDecl != hir::NO_DECL) {
+                        auto fit = functions.find(in.calleeDecl);
+                        if (fit != functions.end() &&
+                            in.args.size() == fit->second->paramValues.size() + 1) {
+                            std::vector<Constant> arguments;
+                            arguments.reserve(in.args.size() - 1);
+                            bool known = true;
+                            for (size_t i = 1; i < in.args.size(); ++i) {
+                                if (in.args[i] >= values.size() || !values[in.args[i]]) {
+                                    known = false;
+                                    break;
+                                }
+                                arguments.push_back(*values[in.args[i]]);
+                            }
+                            if (known)
+                                result = evaluatePureFunction(*fit->second, arguments);
+                        }
                     }
                     if (!result || in.result == NO_VALUE || in.result >= values.size()) continue;
                     values[in.result] = result;

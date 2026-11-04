@@ -233,7 +233,7 @@ struct Verifier {
 
                 // Alloca/Load/Store/Phi carry a local index as an immediate.
                 if ((in.op == Op::Alloca || in.op == Op::Load || in.op == Op::Store ||
-                     in.op == Op::DerefStore || in.op == Op::FieldStore ||
+                     in.op == Op::DerefStore ||
                      in.op == Op::CaptureRef || in.op == Op::EnvRef ||
                      in.op == Op::EnvLoad ||
                      in.op == Op::EnvStore || in.op == Op::Phi) &&

@@ -44,6 +44,12 @@ foreach ($fixture in $fixtures) {
     Write-Host ("PASS  {0,-20} {1}" -f $fixture.file, ($output -split "`r?`n")[-1])
 }
 
+$collision = (& $Kirn run (Join-Path $root "examples\x-ffi\go_embed_collision.kn") 2>&1 | Out-String)
+if ($collision -notmatch "KIRN-FFI-E0410") {
+    throw "Go embed collision did not report KIRN-FFI-E0410`n$collision"
+}
+Write-Host ("PASS  {0,-20} {1}" -f "go embed collision", "KIRN-FFI-E0410")
+
 $bench = (& $Kirn bench (Join-Path $root "examples\x-ffi\bench_matrix.kn") 1 2>&1 | Out-String).Trim()
 if ($LASTEXITCODE -ne 0) { throw "FFI benchmark failed`n$bench" }
 Write-Host ("PASS  {0,-20} {1}" -f "bench_matrix.kn", ($bench -split "`r?`n")[-1])

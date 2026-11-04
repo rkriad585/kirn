@@ -1,0 +1,24 @@
+# Phase 16 negative fixture: a process may not load two distinct Go runtimes.
+use go {
+    package main
+    /*
+    #include <stdint.h>
+    */
+    import "C"
+    //export kirn_go_collision_one
+    func kirn_go_collision_one(value C.longlong) C.longlong { return value }
+    func main() {}
+}
+
+use go {
+    package main
+    /*
+    #include <stdint.h>
+    */
+    import "C"
+    //export kirn_go_collision_two
+    func kirn_go_collision_two(value C.longlong) C.longlong { return value }
+    func main() {}
+}
+
+fn main() -> none {}

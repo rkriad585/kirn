@@ -44,6 +44,14 @@ for item in "${fixtures[@]}"; do
   fi
 done
 
+collision_output="$($RUNNER run examples/x-ffi/go_embed_collision.kn 2>&1 || true)"
+if ! printf '%s\n' "$collision_output" | grep -Fq 'KIRN-FFI-E0410'; then
+  echo "FAIL  go_embed_collision.kn: expected KIRN-FFI-E0410" >&2
+  printf '%s\n' "$collision_output" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s\n' 'go embed collision' 'KIRN-FFI-E0410'
+
 benchmark=$("$RUNNER" bench examples/x-ffi/bench_add.kn 2)
 printf 'PASS  %-20s %s\n' 'bench_add.kn' "$benchmark"
 grep -Fq 'bench examples/x-ffi/bench_add.kn runs=2' <<< "$benchmark"

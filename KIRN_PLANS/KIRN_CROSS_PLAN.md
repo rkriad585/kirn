@@ -1740,7 +1740,8 @@ one/two 64-bit scalar by-value struct ABI and rejects layouts outside that safe 
 uses the existing c-shared/cgo artifact path as the thin host module and rejects a second distinct
 embedded Go guest in one process. `kirn bindgen <header.h>` emits scalar/pointer `extern fn`
 sidecars; callback typedefs remain explicitly declared because source-only regex discovery cannot
-infer their ABI safely.
+infer their ABI safely. The cross-language gates also verify that two distinct embedded Go guests
+fail with `KIRN-FFI-E0410`, enforcing the single-Go-runtime rule.
 
 ---
 

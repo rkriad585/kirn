@@ -526,6 +526,8 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("len", {unkTy()}, {"x"}, intTy(), false, 1);
     makeBuiltinFunc("callback", {unkTy()}, {"fn"}, unkTy(), false, 1);
     makeBuiltinFunc("bench", {unkTy(), intTy()}, {"fn", "iterations"}, unkTy(), false, 2);
+    makeBuiltinFunc("bench_call", {unkTy(), unkTy(), intTy()},
+                    {"fn", "args", "iterations"}, unkTy(), false, 3);
     makeBuiltinFunc("__Sqrt", {floatTy()}, {"x"}, floatTy(), false, 1);
     makeBuiltinFunc("range", {intTy(), intTy(), intTy()},
                     {"start", "end", "step"}, rangeTy(intTy()),

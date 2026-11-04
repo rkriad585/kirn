@@ -128,6 +128,7 @@ add_library(kirn_ffi STATIC
     src/ffi/discover.cpp
     src/ffi/handle.cpp
     src/ffi/marshal.cpp
+    src/ffi/policy.cpp
 )
 target_link_libraries(kirn_ffi PUBLIC kirn_support)
 

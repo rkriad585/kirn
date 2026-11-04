@@ -670,15 +670,16 @@ contract between build and load.
 
 **Goal:** make the trust boundary explicit and give untrusted scenarios the subprocess fallback.
 
-**Must Follow:** no implicit/arbitrary `dlopen` — require an explicit `use import`/`@extern` and an
+**Must Follow:** no implicit/arbitrary `dlopen` — require an explicit `use import`/`@[extern(...)]` and an
 allow-listed origin; pass argv (never shell metacharacters) to subprocesses.
 
 **Important Note:** imported/embedded native code is full process trust by default — this is ratified
 and must be documented, with `--ffi-sandbox`/`@allow ffi` as the opt-in gate.
 
 - **Trust boundary:** importing foreign code executes arbitrary native code — treat it as full
-  process trust by default. Provide `--ffi-sandbox` (or `@allow ffi`) gates.
-- **No arbitrary `dlopen` from untrusted source** without an explicit `@extern`/`use` directive and
+  process trust by default. Provide `--ffi-sandbox` gates; subprocess declarations remain available
+  for Python/Ruby/Go isolation.
+- **No arbitrary `dlopen` from untrusted source** without an explicit `@[extern(...)]`/`use` directive and
   (optionally) allow-listed library origin (path under `kirn_libs/` or `$KIRN_LIBS`).
 - **Subprocess fallback isolation:** for `python`/`ruby`/`go` in subprocess mode, run in a child
   process with: no inherited dangerous env if requested, rlimit/pipe-limits, and a timeout; never
@@ -687,6 +688,12 @@ and must be documented, with `--ffi-sandbox`/`@allow ffi` as the opt-in gate.
   foreign `handle` values are tracked and freed by registered destructors (no double-free).
 - **Version pinning:** record toolchain versions in the build cache key so a rebuilt/runtime-
   mismatched ABI is detected.
+
+**N10 implementation note:** `src/ffi/policy.*` enforces `--ffi-sandbox` through the
+`KIRN_FFI_SANDBOX` environment gate, rejects native loads while sandboxed, and supports optional
+`KIRN_LIBS` canonical-path allow-listing. Python/Ruby/Go declarations must use
+`@[subprocess(language)]` in sandbox mode; native code remains trusted by default when sandboxing
+is not enabled.
 
 ---
 
@@ -861,7 +868,7 @@ drop(h);                                   # finalizer runs exactly once
 
 ### Phase 3 — Real `extern fn` dynamic binding (replace hardcoded printf/strlen)
 
-> **Status: COMPLETE (2026-11-03).** Added `@extern("library", "symbol")` binding for
+> **Status: COMPLETE (2026-11-03).** Added `@[extern("library", "symbol")]` binding for
 > explicitly imported C modules, with typed FFI shims installed at declaration collection time;
 > unresolved libraries and symbols fail during binding, while the existing `printf`/`strlen`
 > fallbacks remain available.

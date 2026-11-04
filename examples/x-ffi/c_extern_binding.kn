@@ -1,6 +1,6 @@
 use import c:array_util;
 
-@extern("array_util", "increment_array")
+@[extern("array_util", "increment_array")]
 extern fn bump(values: list[Int], len: i64) -> none;
 
 fn main() -> none {

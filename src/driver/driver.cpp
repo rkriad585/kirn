@@ -4371,6 +4371,7 @@ void usage() {
         << "kirn - the Kirn language driver\n\n"
         << "usage:\n"
         << "  kirn run .|<file.kn>|<dir>       run a project (requires kirn.toml) or a single .kn file\n"
+        << "      FFI: --ffi-sandbox disables in-process native/embed loading\n"
         << "  kirn new <name>                  scaffold an application\n"
         << "  kirn new pat <name>              scaffold a package (pat)\n"
         << "  kirn test [.|file|dir ...]       run *_test.kn files\n"

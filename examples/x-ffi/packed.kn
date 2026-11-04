@@ -7,7 +7,7 @@ struct Pair {
     b: i64;
 }
 
-@extern("packed_util", "sum_pair")
+@[extern("packed_util", "sum_pair")]
 extern fn direct_pair(p: Pair) -> i64;
 
 fn main() -> none {

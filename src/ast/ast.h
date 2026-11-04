@@ -262,7 +262,7 @@ struct Stmt {
     bool pub = false;
     bool privateDecl = false;         // `pr` modifier: explicit module-private
     bool externDef = false;           // `extern fn f(...) -> T` (no body)
-    std::string externLibrary;        // `@extern("lib", "symbol")`
+    std::string externLibrary;        // `@[extern("lib", "symbol")]`
     std::string externSymbol;
     bool isGenerator = false;         // body contains a `yield` statement
     bool isConstFn = false;           // `const fn f(...)` — pure, const-evaluable

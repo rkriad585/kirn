@@ -9,6 +9,7 @@
 #include "interp/wide.h"
 #include "ffi/ffi.h"
 #include "ffi/discover.h"
+#include "ffi/policy.h"
 #include "lex/lexer.h"
 #include "parser/parser.h"
 #include "sema/checker.h"
@@ -4449,6 +4450,26 @@ Value Interpreter::loadForeignModule(const std::string& language,
     if (sourcePath.empty() && libraryPath.empty())
         panicHere("KIRN-FFI-E0003: C module '" + module + "' was not found");
 
+    // Go's subprocess adapter still has a compile step, but must not fall
+    // through to the native shared-library loader while sandboxed.  The
+    // sidecar is inspected before any Go artifact is built or opened.
+    bool goSubprocessDeclared = false;
+    if (language == "go" && ffi::sandboxEnabled()) {
+        for (const auto& dir : stdlibDirs_) {
+            fs::path sidecar = fs::path(dir) / rel;
+            sidecar += ".kn";
+            std::string text;
+            if (fs::is_regular_file(sidecar) && readFileIfExists(sidecar.string(), text) &&
+                text.find("@[subprocess(go)]") != std::string::npos) {
+                goSubprocessDeclared = true;
+                break;
+            }
+        }
+        if (!goSubprocessDeclared)
+            panicHere("KIRN-FFI-E0800: embedded go is disabled by --ffi-sandbox; "
+                      "mark declarations @[subprocess(go)] or disable sandbox mode");
+    }
+
     if (libraryPath.empty() && language != "python" && language != "ruby") {
         const char* configured = std::getenv(language == "go" ? "KIRN_GO" : language == "rust" ? "KIRN_RUSTC" :
                                              language == "cpp" ? "KIRN_CXX" : "KIRN_CC");
@@ -4539,8 +4560,12 @@ Value Interpreter::loadForeignModule(const std::string& language,
     ffi->name = key;
     ffi->source = sourcePath;
     std::string error;
-    if (language != "python" && language != "ruby" && !ffi->library.open(libraryPath, error))
-        panicHere("KIRN-FFI-E0005: cannot load '" + libraryPath + "': " + error);
+    if (language != "python" && language != "ruby" && !goSubprocessDeclared) {
+        if (!ffi::checkNativeLoad(libraryPath, error))
+            panicHere("KIRN-FFI-E0801: " + error);
+        if (!ffi->library.open(libraryPath, error))
+            panicHere("KIRN-FFI-E0005: cannot load '" + libraryPath + "': " + error);
+    }
 
     // A companion .kn file is the explicit typed ABI declaration. This keeps
     // the C source ordinary C while preserving Rust/Nim-style typed externs.
@@ -4556,6 +4581,23 @@ Value Interpreter::loadForeignModule(const std::string& language,
     if (diags.errorCount() != 0) panicHere("KIRN-FFI-E0006: ABI declaration '" +
                                                sidecar.string() + "' is invalid");
         break;
+    }
+
+    if (ffi::sandboxEnabled() && (language == "python" || language == "ruby")) {
+        bool subprocess = false;
+        for (const auto& decl : declarations) {
+            for (const auto& decorator : decl->decorators) {
+                if (decorator.bracket && decorator.name == "subprocess") {
+                    subprocess = true;
+                    break;
+                }
+            }
+            if (subprocess) break;
+        }
+        if (!subprocess)
+            panicHere("KIRN-FFI-E0800: embedded " + language +
+                      " is disabled by --ffi-sandbox; mark declarations @[subprocess(" +
+                      language + ")] or disable sandbox mode");
     }
 
     auto applyPackedLayouts = [&](ffi::Signature& signature, const ast::Stmt& decl) {

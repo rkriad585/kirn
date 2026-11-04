@@ -1,8 +1,8 @@
 use import c:callback_util;
 
-@extern("callback_util", "kirn_call_compare")
+@[extern("callback_util", "kirn_call_compare")]
 extern fn invoke_compare(cb: *fn(i64, i64) -> i64, a: i64, b: i64) -> i64;
-@extern("callback_util", "kirn_qsort_i64")
+@[extern("callback_util", "kirn_qsort_i64")]
 extern fn qsort_i64(values: list[Int], count: i64, cb: *fn(i64, i64) -> i64) -> none;
 
 @[cb]

@@ -241,10 +241,21 @@ Packages may be installed into `./pats/` or `~/.kirn/pats`. A
 `kirn.lock` file records resolved sources and commit information for
 reproducible builds; commit it with your project.
 
-Kirn currently has no sandbox or code-signing layer for third-party source.
-Dependencies run with the privileges of the calling process. Review packages
-before installing them, especially code using files, external processes,
-networking, or `extern__/FFI. Prefer pinned tags or commit SHAs and inspect
+Kirn's native FFI is trusted by default: imported C/C++/Rust/Go code and embedded
+Python/Ruby code run with the privileges of the calling process. For a process-wide
+FFI safety gate, use:
+
+~~~bash
+kirn run --ffi-sandbox app.kn
+~~~
+
+Sandbox mode rejects in-process native/embed loading. Python, Ruby, and Go calls
+can remain available through explicit declarations such as
+`@[subprocess(python)]`, `@[subprocess(ruby)]`, or `@[subprocess(go)]`. Set
+`KIRN_LIBS` to a platform-separated list of trusted library roots when native
+loading should also be restricted to an allow-list. Review packages before
+installing them, especially code using files, external processes, networking,
+or `@[extern(...)]`/FFI. Prefer pinned tags or commit SHAs and inspect
 lockfile changes during updates.
 
 Read the [Pats publishing guide](https://pats-regestry.github.io/pats/) to

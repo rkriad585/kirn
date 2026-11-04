@@ -1,0 +1,3 @@
+# expect: legacy '@extern' syntax was removed
+@extern("callback_util", "kirn_call_compare")
+extern fn compare(a: i64, b: i64) -> i64;

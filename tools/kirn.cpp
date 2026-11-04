@@ -279,7 +279,7 @@ int cmdBindgen(const std::string& header) {
             return std::string("i64");
         };
         std::string ret = mapType(match[1].str());
-        std::cout << "@extern(\"" << module << "\", \"" << match[2].str() << "\")\n";
+        std::cout << "@[extern(\"" << module << "\", \"" << match[2].str() << "\")]\n";
         std::cout << "extern fn " << match[2].str() << "(";
         std::stringstream ps(match[3].str());
         std::string item;
@@ -2403,6 +2403,15 @@ int main(int argc, char** argv) {
         ::setenv("KIRN_VERBOSE", "1", 1);
 #endif
         args.erase(args.begin());
+    }
+    auto sandbox = std::find(args.begin() + 1, args.end(), "--ffi-sandbox");
+    if (sandbox != args.end()) {
+#ifdef _WIN32
+        _putenv_s("KIRN_FFI_SANDBOX", "1");
+#else
+        ::setenv("KIRN_FFI_SANDBOX", "1", 1);
+#endif
+        args.erase(sandbox);
     }
     const std::string& cmd = args[0];
     auto rest = [&](size_t i) {

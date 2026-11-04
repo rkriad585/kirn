@@ -37,6 +37,7 @@ struct Program;
 }  // namespace mir
 
 namespace sema {
+struct LintConfig;
 // Only ever held behind a std::unique_ptr reference parameter, so an incomplete
 // type is enough here; the pointee is complete in driver.cpp, which is the only
 // place the unique_ptr is destroyed.
@@ -140,6 +141,12 @@ std::string resourceRoot();
 std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
                                        const std::string& src,
                                        kirn::DiagEngine& diags,
+                                       const std::vector<kirn::prepro::CommandLineDefine>&
+                                           defines = {});
+std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
+                                       const std::string& src,
+                                       kirn::DiagEngine& diags,
+                                       const kirn::sema::LintConfig& lint,
                                        const std::vector<kirn::prepro::CommandLineDefine>&
                                            defines = {});
 // Same pipeline, but returns the Checker that produced the types. The Checker

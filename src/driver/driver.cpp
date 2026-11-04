@@ -594,6 +594,23 @@ std::vector<kirn::ast::StmtP> frontEnd(
     return frontEnd(path, src, diags, chk, defines);
 }
 
+std::vector<kirn::ast::StmtP> frontEnd(
+    const std::string& path, const std::string& src, kirn::DiagEngine& diags,
+    const kirn::sema::LintConfig& lint,
+    const std::vector<kirn::prepro::CommandLineDefine>& defines) {
+    auto toks = kirn::Lexer(src, path, diags).lexAll();
+    if (diags.errorCount()) return {};
+    kirn::prepro::Preprocessor pp(path, diags);
+    kirn::prepro::applyCommandLineDefines(pp, defines);
+    toks = pp.run(std::move(toks));
+    if (diags.errorCount()) return {};
+    auto body = kirn::Parser(toks, diags).parseProgram();
+    if (diags.errorCount()) return {};
+    kirn::sema::Checker chk(diags, &lint);
+    chk.checkModule(body);
+    return body;
+}
+
 // Same pipeline, but hands back the Checker.
 //
 // The Checker was previously a local that died with the function, so anything
@@ -4661,6 +4678,13 @@ std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
     const std::string& src, kirn::DiagEngine& diags,
     const std::vector<kirn::prepro::CommandLineDefine>& defines) {
     return ::frontEnd(path, src, diags, defines);
+}
+
+std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
+    const std::string& src, kirn::DiagEngine& diags,
+    const kirn::sema::LintConfig& lint,
+    const std::vector<kirn::prepro::CommandLineDefine>& defines) {
+    return ::frontEnd(path, src, diags, lint, defines);
 }
 
 void printDiags(const std::string& path, const kirn::DiagEngine& diags) {

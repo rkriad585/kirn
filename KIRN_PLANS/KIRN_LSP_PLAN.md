@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-1 complete; Phases 2-9 remain (active implementation roadmap)
+- **Status:** Phases 0-2 complete; Phases 3-9 remain (active implementation roadmap)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -630,6 +630,8 @@ Ranges on multi-line (f-string) tokens are approximate until Phase 2.
 ---
 
 ### Phase 2 â€” Diagnostic fidelity, lint config, workspace diagnostics
+
+**Implementation status:** Complete — diagnostics now honor `kirn.toml` lint allow/deny settings, preserve related notes, refresh on configuration changes, and recursively publish imported-module diagnostics; see `scripts/gates/14_lsp_lint.sh` and `scripts/gates/15_lsp_dependencies.sh`.
 
 **Goal:** make editor diagnostics match the CLI **exactly**, support lint allow/deny, and surface dependency diagnostics.
 

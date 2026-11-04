@@ -2,6 +2,8 @@
 #include "ast/ast.h"
 #include "driver/driver.h"
 #include "support/diag.h"
+#include "sema/checker.h"
+#include "util/tomlmini.h"
 
 #include <cctype>
 #include <cstring>
@@ -13,6 +15,9 @@
 #include <variant>
 #include <vector>
 #include <map>
+#include <set>
+#include <filesystem>
+#include <functional>
 
 namespace kirn::lsp {
 namespace {
@@ -112,10 +117,37 @@ std::string stringValue(const Json* value) {
         ? std::get<std::string>(value->value) : std::string{};
 }
 
+kirn::sema::LintConfig readLintConfig(const std::string& root) {
+    kirn::sema::LintConfig cfg;
+    if (root.empty()) return cfg;
+    std::ifstream file(std::filesystem::path(root) / "kirn.toml");
+    if (!file) return cfg;
+    std::stringstream text;
+    text << file.rdbuf();
+    auto doc = kirn::tomlmini::parse(text.str());
+    auto readCodes = [&](const std::string& key, std::set<std::string>& dst) {
+        auto it = doc.kv.find("lint." + key);
+        if (it == doc.kv.end()) return;
+        const std::string& raw = it->second;
+        for (size_t p = 0; p < raw.size();) {
+            size_t q = raw.find('"', p);
+            if (q == std::string::npos) break;
+            size_t e = raw.find('"', q + 1);
+            if (e == std::string::npos) break;
+            dst.insert(raw.substr(q + 1, e - q - 1));
+            p = e + 1;
+        }
+    };
+    readCodes("allow", cfg.allow);
+    readCodes("deny", cfg.deny);
+    return cfg;
+}
+
 void publishDiagnostics(std::ostream& out, const std::string& uri,
-                        const std::string& source) {
+                        const std::string& source,
+                        const kirn::sema::LintConfig& lint) {
     kirn::DiagEngine diags;
-    kirn::driver::frontEnd(uri, source, diags);
+    kirn::driver::frontEnd(uri, source, diags, lint);
     std::string items = "[";
     for (size_t i = 0; i < diags.diags().size(); ++i) {
         const auto& d = diags.diags()[i];
@@ -131,7 +163,24 @@ void publishDiagnostics(std::ostream& out, const std::string& uri,
                  ",\"character\":" + std::to_string(span.endCol ? span.endCol - 1 : 0) +
                  "}},\"severity\":" + std::to_string(severity) +
                  ",\"code\":" + Json{d.code}.dump() +
-                 ",\"source\":\"kirn\",\"message\":" + Json{d.message}.dump() + "}";
+                 ",\"source\":\"kirn\",\"message\":" + Json{d.message}.dump();
+        if (!d.notes.empty()) {
+            items += ",\"relatedInformation\":[";
+            for (size_t n = 0; n < d.notes.size(); ++n) {
+                if (n) items += ",";
+                const auto& note = d.notes[n];
+                items += "{\"location\":{\"uri\":" + Json{uri}.dump() +
+                         ",\"range\":{\"start\":{\"line\":" +
+                         std::to_string(note.span.line ? note.span.line - 1 : 0) +
+                         ",\"character\":" + std::to_string(note.span.col ? note.span.col - 1 : 0) +
+                         "},\"end\":{\"line\":" +
+                         std::to_string(note.span.endLine ? note.span.endLine - 1 : 0) +
+                         ",\"character\":" + std::to_string(note.span.endCol ? note.span.endCol - 1 : 0) +
+                         "}}},\"message\":" + Json{note.message}.dump() + "}";
+            }
+            items += "]";
+        }
+        items += "}";
     }
     items += "]";
     writeFrame(out, "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":" +
@@ -145,6 +194,23 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
     if (!logPath.empty()) log.open(logPath, std::ios::app);
     bool shutdown = false;
     std::map<std::string, std::string> open;
+    std::string root;
+    kirn::sema::LintConfig lint;
+    std::function<void(const std::string&, const std::string&, std::set<std::string>&)> publishTree;
+    publishTree = [&](const std::string& uri, const std::string& source,
+                      std::set<std::string>& visited) {
+        if (!visited.insert(uri).second) return;
+        publishDiagnostics(out, uri, source, lint);
+        std::vector<std::string> imports;
+        kirn::driver::collectImports(uri, source, imports);
+        std::vector<std::string> dirs = kirn::driver::libDirsFor(root.empty() ? uri : root);
+        for (const auto& name : imports) {
+            std::string path, text;
+            if (!kirn::driver::resolveSource(name, dirs, path, text)) continue;
+            std::string importedUri = "file://" + path;
+            publishTree(importedUri, text, visited);
+        }
+    };
     std::string body;
     while (readFrame(in, body)) {
         if (log) log << "<- " << body << '\n';
@@ -161,6 +227,12 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             writeFrame(out, response);
         };
         if (name == "initialize") {
+            const Json* rootUri = params ? params->get("rootUri") : nullptr;
+            std::string rootUriText = stringValue(rootUri);
+            if (rootUriText.rfind("file://", 0) == 0) {
+                root = rootUriText.substr(7);
+                lint = readLintConfig(root);
+            }
             reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2}}}");
         } else if (name == "initialized" || name == "$/cancelRequest") {
             continue;
@@ -169,7 +241,8 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             if (doc) {
                 std::string uri = stringValue(doc->get("uri"));
                 open[uri] = stringValue(doc->get("text"));
-                publishDiagnostics(out, uri, open[uri]);
+                std::set<std::string> visited;
+                publishTree(uri, open[uri], visited);
             }
         } else if (name == "textDocument/didChange" && params) {
             const Json* doc = params->get("textDocument");
@@ -178,13 +251,20 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
                 std::string uri = stringValue(doc->get("uri"));
                 const auto& array = std::get<Json::Array>(changes->value);
                 if (!array.empty()) open[uri] = stringValue(array.front().get("text"));
-                publishDiagnostics(out, uri, open[uri]);
+                std::set<std::string> visited;
+                publishTree(uri, open[uri], visited);
             }
         } else if (name == "textDocument/didClose" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             open.erase(uri);
             writeFrame(out, "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":" + Json{uri}.dump() + ",\"diagnostics\":[]}}");
+        } else if (name == "workspace/didChangeConfiguration") {
+            lint = readLintConfig(root);
+            for (const auto& [uri, source] : open) {
+                std::set<std::string> visited;
+                publishTree(uri, source, visited);
+            }
         } else if (name == "shutdown") {
             shutdown = true; reply("null");
         } else if (name == "exit") {

@@ -26,6 +26,6 @@ while data:
 diag = next(x for x in messages if x.get("method") == "textDocument/publishDiagnostics")
 assert diag["params"]["uri"] == "file:///phase1.kn"
 assert diag["params"]["diagnostics"], diag
-assert all("range" in d and "message" in d and d["source"] == "kirn" for d in diag["params"]["diagnostics"])
+assert all("range" in d and "message" in d and d["source"] == "kirnc" for d in diag["params"]["diagnostics"])
 print("lsp phase 1: diagnostics passed")
 PY

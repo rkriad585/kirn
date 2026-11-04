@@ -240,7 +240,8 @@ void publishDiagnostics(std::ostream& out, const std::string& uri,
                  ",\"character\":" + std::to_string(span.endCol ? span.endCol - 1 : 0) +
                  "}},\"severity\":" + std::to_string(severity) +
                  ",\"code\":" + Json{d.code}.dump() +
-                 ",\"source\":\"kirn\",\"message\":" + Json{d.message}.dump();
+                 ",\"source\":\"kirnc\",\"message\":" + Json{d.message}.dump();
+        if (d.code == "W0110") items += ",\"tags\":[2]";
         if (!d.notes.empty()) {
             items += ",\"relatedInformation\":[";
             for (size_t n = 0; n < d.notes.size(); ++n) {

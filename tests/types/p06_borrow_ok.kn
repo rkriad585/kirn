@@ -1,7 +1,7 @@
 # 5.5 — conservative borrow pass accepts borrows that do not escape. Taking
 # an address of a local and *not* returning/storing/passing it is fine; only an
 # escaping `&local` (return || store || call-arg) is flagged E-BORROW-ESCAPE.
-fn read_local(p: *Int) -> Int {
+fn read_local(p: &Int) -> Int {
     return *p;
 }
 fn main() -> none {

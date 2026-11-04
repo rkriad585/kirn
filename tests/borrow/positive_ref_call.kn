@@ -2,8 +2,13 @@
 fn read_ref(p: &mut Int) -> Int {
     return *p;
 }
+fn read_shared(p: &Int) -> Int {
+    return *p;
+}
 fn main() -> none {
     var x = 1;
     p = &mut x;
     print(read_ref(p));
+    q = &x;
+    print(read_shared(q));
 }

@@ -1,9 +1,11 @@
-# Strict MIR borrow checking rejects a borrow loaded from a local and passed on.
-fn read_local(p: *Int) -> Int {
-    return *p;
+# A non-escaping shared-reference call is valid; the negative case is the
+# reference-returning function below, which can propagate the caller's region.
+fn keep_shared(p: &Int) -> &Int {
+    return p;
 }
 fn main() -> none {
     x = 42;
     p = &x;
-    print(read_local(p));
+    q = keep_shared(p);
+    print(*q);
 }

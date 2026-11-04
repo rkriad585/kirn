@@ -845,6 +845,9 @@ the interpreter executes the same lvalue operation.
 Borrow regions now use CFG-aware local and SSA-value liveness: an owner is released after its
 last derived-value use, while live aliases keep the region active. The borrow corpus distinguishes
 valid post-last-use mutation from genuine overlapping shared/mutable borrows.
+Expression `&x` now resolves to a shared `&T` reference, while `*T` remains the raw-pointer
+surface; the call corpus covers non-escaping shared and mutable reference parameters separately
+from escaping reference-returning calls.
 
 ---
 

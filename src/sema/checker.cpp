@@ -4339,7 +4339,7 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                           "'~' requires an integer operand");
                 return intTy();
             }
-            if (op == "&") return ptrTy(t);
+            if (op == "&") return Ty::ref(t, false);
             if (op == "&mut") return Ty::ref(t, true);
             if (op == "*") {
                 if (t && (t->is(TyK::Ptr) || t->is(TyK::Ref))) return t->inner;

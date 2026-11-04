@@ -1,0 +1,9 @@
+# Deleting the owner ends its local borrow region. A later mutation is valid.
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    print(*p);
+    del p;
+    x = 2;
+    print(x);
+}

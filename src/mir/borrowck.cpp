@@ -71,6 +71,29 @@ struct Checker {
         return nullptr;
     }
 
+    static void releaseBorrowOwner(FunctionBorrowState& state, uint32_t local) {
+        if (local >= state.localBorrows.size() || !state.localBorrows[local].active)
+            return;
+        const auto owned = state.localBorrows[local];
+        state.localBorrows[local] = {};
+
+        // Keep the SSA values alive when another local owns the same borrow;
+        // otherwise an overwrite or `del` would leave a stale region forever.
+        for (size_t i = 0; i < state.localBorrows.size(); ++i) {
+            if (state.localBorrows[i].active &&
+                state.localBorrows[i].sourceLocal == owned.sourceLocal &&
+                state.localBorrows[i].origin.line == owned.origin.line &&
+                state.localBorrows[i].origin.col == owned.origin.col)
+                return;
+        }
+        for (auto& value : state.valueBorrows) {
+            if (value.active && value.sourceLocal == owned.sourceLocal &&
+                value.origin.line == owned.origin.line &&
+                value.origin.col == owned.origin.col)
+                value = {};
+        }
+    }
+
     void run() {
         for (const Func& f : program.funcs) runFunction(f);
     }
@@ -159,7 +182,7 @@ struct Checker {
                             bad(in, "cannot move a local while it is borrowed",
                                 &borrow->origin, "borrow created here");
                         state.localMoved[local] = true;
-                        state.localBorrows[local] = {};
+                        releaseBorrowOwner(state, local);
                     }
                 }
                 if (in.op == Op::Load) {
@@ -178,6 +201,7 @@ struct Checker {
                         if (const auto* borrow = borrowedLocal(state, local))
                             bad(in, "cannot mutate a local while it is borrowed",
                                 &borrow->origin, "borrow created here");
+                        releaseBorrowOwner(state, local);
                         state.localBorrows[local] = state.borrow(in.args[0]);
                     }
                     if (isLocalStore && local < state.localMoved.size())

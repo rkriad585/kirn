@@ -10313,44 +10313,59 @@ Value Interpreter::invokeMethod(Value obj, const std::string& name,
         }
         const Stmt* method = nullptr;
         Env menv = globals_;
-        auto candidates = magicMethodCandidates(name);
-        auto si = structs_.find(tn);
-        if (si != structs_.end()) {
-            for (const auto& m : si->second->body)
-                if (m->kind == ast::StKind::FuncDef &&
-                    std::find(candidates.begin(), candidates.end(), m->name) != candidates.end()) {
-                    method = m.get(); break;
-                }
-            if (method) {
-                auto se = structEnv_.find(tn);
-                if (se != structEnv_.end() && se->second) menv = se->second;
+        const std::string cacheKey = tn + '\0' + name;
+        {
+            std::lock_guard<std::mutex> lock(methodCacheM_);
+            auto cached = methodCache_.find(cacheKey);
+            if (cached != methodCache_.end()) {
+                method = cached->second.method;
+                if (cached->second.env) menv = cached->second.env;
             }
         }
         if (!method) {
-            for (auto it = impls_.rbegin(); it != impls_.rend(); ++it) {
-                if (it->typeName != tn) continue;
-                for (const auto& candidate : candidates) {
-                    auto mi = it->methods.find(candidate);
-                    if (mi == it->methods.end()) continue;
-                    method = mi->second;
-                    if (it->env) menv = it->env;
-                    break;
+            auto candidates = magicMethodCandidates(name);
+            auto si = structs_.find(tn);
+            if (si != structs_.end()) {
+                for (const auto& m : si->second->body)
+                    if (m->kind == ast::StKind::FuncDef &&
+                        std::find(candidates.begin(), candidates.end(), m->name) != candidates.end()) {
+                        method = m.get(); break;
+                    }
+                if (method) {
+                    auto se = structEnv_.find(tn);
+                    if (se != structEnv_.end() && se->second) menv = se->second;
                 }
-                if (method) break;
-                // A derived serde impl may be marker-only. In that case use
-                // the default method supplied by the Serialize/Deserialize
-                // trait declaration, just as a generated impl would.
-                auto ti = traits_.find(it->traitName);
-                if (ti != traits_.end() && ti->second) {
-                    for (const auto& m : ti->second->body)
-                        if (m->kind == ast::StKind::FuncDef &&
-                            std::find(candidates.begin(), candidates.end(), m->name) != candidates.end()) {
-                            method = m.get();
-                            if (it->env) menv = it->env;
-                            break;
-                        }
+            }
+            if (!method) {
+                for (auto it = impls_.rbegin(); it != impls_.rend(); ++it) {
+                    if (it->typeName != tn) continue;
+                    for (const auto& candidate : candidates) {
+                        auto mi = it->methods.find(candidate);
+                        if (mi == it->methods.end()) continue;
+                        method = mi->second;
+                        if (it->env) menv = it->env;
+                        break;
+                    }
+                    if (method) break;
+                    // A derived serde impl may be marker-only. In that case use
+                    // the default method supplied by the Serialize/Deserialize
+                    // trait declaration, just as a generated impl would.
+                    auto ti = traits_.find(it->traitName);
+                    if (ti != traits_.end() && ti->second) {
+                        for (const auto& m : ti->second->body)
+                            if (m->kind == ast::StKind::FuncDef &&
+                                std::find(candidates.begin(), candidates.end(), m->name) != candidates.end()) {
+                                method = m.get();
+                                if (it->env) menv = it->env;
+                                break;
+                            }
+                    }
+                    if (method) break;
                 }
-                if (method) break;
+            }
+            if (method) {
+                std::lock_guard<std::mutex> lock(methodCacheM_);
+                methodCache_[cacheKey] = MethodCacheEntry{method, menv};
             }
         }
         if (!method) {

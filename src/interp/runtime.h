@@ -156,6 +156,12 @@ private:
     // Runtime Tier-2 decorators applied to methods.  Keep the wrapped value
     // per declaration so recursive calls do not re-apply the decorator.
     std::unordered_map<const Stmt*, Value> methodDecorators_;
+    struct MethodCacheEntry {
+        const Stmt* method = nullptr;
+        Env env;
+    };
+    mutable std::mutex methodCacheM_;
+    std::unordered_map<std::string, MethodCacheEntry> methodCache_;
     struct ImplEntry {
         std::string traitName, typeName;
         std::unordered_map<std::string, const Stmt*> methods;

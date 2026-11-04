@@ -899,9 +899,10 @@ validated only under `--release`.
 
 **Progress checkpoint (2026-11-04):** `kirnc rt --opt` now runs an opt-in MIR constant-folding
 pass for safe integer, floating-point, boolean, comparison, bitwise, and shift expressions. The
-pass preserves value IDs, spans, and CFG shape, skips overflow and undefined divisions, and
-re-verifies optimized MIR before dumping it. `tests/mir/optimizer.kn` and `scripts/gates/9_MIR.sh`
-verify that default MIR remains unchanged while `--opt` removes the foldable scalar operations.
+pass preserves source spans and CFG shape, compacts dense SSA value IDs after eliminating unused
+side-effect-free scalar instructions, skips overflow and undefined divisions, and re-verifies
+optimized MIR before dumping it. `tests/mir/optimizer.kn` and `scripts/gates/9_MIR.sh` verify that
+default MIR remains unchanged while `--opt` folds constants and removes dead scalar operations.
 JIT compilation, broader optimization passes, and the benchmark exit criterion remain open.
 
 ---

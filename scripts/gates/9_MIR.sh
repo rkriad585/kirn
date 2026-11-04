@@ -91,7 +91,7 @@ if "$KN" rt "$OPT" >"$unopt" 2>&1 && "$KN" rt --opt "$OPT" >"$opt" 2>&1 \
    && [ "$(grep -c ' binary ' "$unopt")" -ge 2 ] \
    && [ "$(grep -c ' binary ' "$opt")" -eq 0 ] \
    && grep -q 'bool:true' "$opt" \
-   && grep -q 'OK (1 function(s), 1 block(s), 13 instruction(s))' "$opt"; then
+   && grep -q 'OK (1 function(s), 1 block(s), 7 instruction(s))' "$opt"; then
     report PASS "MIR constant folding" "--opt folds scalar constants; default MIR remains unoptimized"
 else
     report FAIL "MIR constant folding" "expected binary operations only in default mode and constants in --opt mode"

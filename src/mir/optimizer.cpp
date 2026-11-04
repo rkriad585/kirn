@@ -7,6 +7,8 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <unordered_set>
+#include <vector>
 
 namespace kirn::mir {
 namespace {
@@ -114,6 +116,109 @@ std::string spelling(const Constant& c) {
     return "float:" + std::to_string(c.d);
 }
 
+bool deadCodeEligible(Op op) {
+    return op == Op::Const || op == Op::Unary || op == Op::Binary ||
+           op == Op::Cast || op == Op::Phi;
+}
+
+size_t eliminateDeadScalarCode(Func& f) {
+    std::vector<std::vector<bool>> removed(f.blocks.size());
+    std::vector<size_t> uses(f.valueTypes.size(), 0);
+    for (size_t bi = 0; bi < f.blocks.size(); ++bi) {
+        removed[bi].assign(f.blocks[bi].insts.size(), false);
+        for (const Inst& in : f.blocks[bi].insts) {
+            for (Value arg : in.args)
+                if (arg < uses.size()) ++uses[arg];
+            for (const auto& inc : in.incoming)
+                if (inc.val < uses.size()) ++uses[inc.val];
+        }
+    }
+
+    std::vector<std::pair<size_t, size_t>> queue;
+    for (size_t bi = 0; bi < f.blocks.size(); ++bi)
+        for (size_t ii = 0; ii < f.blocks[bi].insts.size(); ++ii) {
+            const Inst& in = f.blocks[bi].insts[ii];
+            if (in.result != NO_VALUE && in.result < uses.size() &&
+                uses[in.result] == 0 && deadCodeEligible(in.op))
+                queue.emplace_back(bi, ii);
+        }
+
+    size_t removedCount = 0;
+    while (!queue.empty()) {
+        auto [bi, ii] = queue.back();
+        queue.pop_back();
+        if (removed[bi][ii]) continue;
+        Inst& in = f.blocks[bi].insts[ii];
+        if (in.result == NO_VALUE || in.result >= uses.size() ||
+            uses[in.result] != 0 || !deadCodeEligible(in.op)) continue;
+        removed[bi][ii] = true;
+        ++removedCount;
+        for (Value arg : in.args) {
+            if (arg >= uses.size() || uses[arg] == 0) continue;
+            if (--uses[arg] == 0) {
+                for (size_t db = 0; db < f.blocks.size(); ++db)
+                    for (size_t di = 0; di < f.blocks[db].insts.size(); ++di)
+                        if (f.blocks[db].insts[di].result == arg)
+                            queue.emplace_back(db, di);
+            }
+        }
+        for (const auto& inc : in.incoming) {
+            if (inc.val >= uses.size() || uses[inc.val] == 0) continue;
+            if (--uses[inc.val] == 0) {
+                for (size_t db = 0; db < f.blocks.size(); ++db)
+                    for (size_t di = 0; di < f.blocks[db].insts.size(); ++di)
+                        if (f.blocks[db].insts[di].result == inc.val)
+                            queue.emplace_back(db, di);
+            }
+        }
+    }
+
+    if (removedCount == 0) return 0;
+
+    std::vector<Value> remap(f.valueTypes.size(), NO_VALUE);
+    std::vector<bool> isParameter(f.valueTypes.size(), false);
+    for (Value value : f.paramValues)
+        if (value < isParameter.size()) isParameter[value] = true;
+    std::vector<bool> retainedDef(f.valueTypes.size(), false);
+    for (size_t bi = 0; bi < f.blocks.size(); ++bi)
+        for (size_t ii = 0; ii < f.blocks[bi].insts.size(); ++ii) {
+            const Inst& in = f.blocks[bi].insts[ii];
+            if (!removed[bi][ii] && in.result != NO_VALUE &&
+                in.result < retainedDef.size()) retainedDef[in.result] = true;
+        }
+
+    std::vector<Type> newTypes;
+    std::vector<ast::Span> newSpans;
+    for (Value old = 0; old < f.valueTypes.size(); ++old) {
+        if (!isParameter[old] && !retainedDef[old]) continue;
+        remap[old] = static_cast<Value>(newTypes.size());
+        newTypes.push_back(f.valueTypes[old]);
+        if (old < f.valueSpans.size()) newSpans.push_back(f.valueSpans[old]);
+        else newSpans.push_back({});
+    }
+
+    auto rewrite = [&](Value old) -> Value {
+        return old < remap.size() ? remap[old] : NO_VALUE;
+    };
+    for (size_t bi = 0; bi < f.blocks.size(); ++bi) {
+        std::vector<Inst> kept;
+        kept.reserve(f.blocks[bi].insts.size());
+        for (size_t ii = 0; ii < f.blocks[bi].insts.size(); ++ii) {
+            if (removed[bi][ii]) continue;
+            Inst in = std::move(f.blocks[bi].insts[ii]);
+            if (in.result != NO_VALUE) in.result = rewrite(in.result);
+            for (Value& arg : in.args) arg = rewrite(arg);
+            for (auto& inc : in.incoming) inc.val = rewrite(inc.val);
+            kept.push_back(std::move(in));
+        }
+        f.blocks[bi].insts = std::move(kept);
+    }
+    for (Value& value : f.paramValues) value = rewrite(value);
+    f.valueTypes = std::move(newTypes);
+    f.valueSpans = std::move(newSpans);
+    return removedCount;
+}
+
 }  // namespace
 
 size_t optimizeConstants(Program& p) {
@@ -144,6 +249,7 @@ size_t optimizeConstants(Program& p) {
                 ++changed;
             }
         }
+        changed += eliminateDeadScalarCode(f);
     }
     return changed;
 }

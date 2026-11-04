@@ -243,7 +243,8 @@ struct MirOutcome {
 };
 MirOutcome produceMir(const std::string& file, const char* toolName,
                       bool strict = false,
-                      const std::vector<kirn::prepro::CommandLineDefine>& defines = {});
+                      const std::vector<kirn::prepro::CommandLineDefine>& defines = {},
+                      bool optimize = false);
 
 // --- source graph / embedding ---------------------------------------------
 bool resolveSource(const std::string& dotted,

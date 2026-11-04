@@ -25,6 +25,7 @@
 #include "hir/hir.h"
 #include "mir/mir.h"
 #include "mir/borrowck.h"
+#include "mir/optimizer.h"
 #include "sema/checker.h"
 #include "util/tomlmini.h"
 
@@ -1234,7 +1235,8 @@ int cmdPreprocess(const std::vector<std::string>& args, const char* toolName) {
   // match exactly what `cmdRt` produced historically -- goldens pin that text.
   MirOutcome produceMir(
       const std::string& file, const char* toolName, bool strict,
-      const std::vector<kirn::prepro::CommandLineDefine>& defines) {
+      const std::vector<kirn::prepro::CommandLineDefine>& defines,
+      bool optimize) {
       MirOutcome o;
       if (!readSourceVerbatim(file, o.src)) {
           o.rc = 66;
@@ -1300,6 +1302,18 @@ int cmdPreprocess(const std::vector<std::string>& args, const char* toolName) {
           return o;
       }
 
+      if (optimize) {
+          kirn::mir::optimizeConstants(mp);
+          mv = kirn::mir::verify(mp);
+          if (!mv.empty()) {
+              std::vector<kirn::ast::Span> sp;
+              std::vector<std::string> ms;
+              for (const auto& v : mv) { sp.push_back(v.span); ms.push_back(v.message); }
+              bail("optimized MIR verification failure(s)", sp, ms);
+              return o;
+          }
+      }
+
       if (strict) {
           auto bv = kirn::mir::borrowCheck(mp);
           if (!bv.empty()) {
@@ -1322,14 +1336,17 @@ int cmdPreprocess(const std::vector<std::string>& args, const char* toolName) {
             const std::vector<kirn::prepro::CommandLineDefine>& defines) {
       std::vector<std::string> files;
       bool strict = false;
+      bool optimize = false;
       for (const auto& a : args) {
           if (a == "-h" || a == "--help") {
-              std::cout << "usage: " << toolName << " rt [--strict] <file.kn>\n"
+              std::cout << "usage: " << toolName << " rt [--strict] [--opt] <file.kn>\n"
                         << "  lower through HIR to MIR, verify the CFG, print the dump\n"
-                        << "  --strict also runs the MIR borrow checker\n";
+                        << "  --strict also runs the MIR borrow checker\n"
+                        << "  --opt folds safe scalar constants in MIR\n";
               return 0;
           }
           if (a == "--strict") { strict = true; continue; }
+          if (a == "--opt") { optimize = true; continue; }
           if (!a.empty() && a[0] == '-') continue;
           files.push_back(a);
       }
@@ -1342,7 +1359,7 @@ int cmdPreprocess(const std::vector<std::string>& args, const char* toolName) {
           return 2;
       }
       const std::string& file = files[0];
-      MirOutcome m = produceMir(file, toolName, strict, defines);
+      MirOutcome m = produceMir(file, toolName, strict, defines, optimize);
       if (m.rc == 66) {
           std::cerr << m.err;
           return m.rc;
@@ -4880,8 +4897,9 @@ int cmdRt(const std::vector<std::string>& args, const char* toolName,
 
 MirOutcome produceMir(
     const std::string& file, const char* toolName, bool strict,
-    const std::vector<kirn::prepro::CommandLineDefine>& defines) {
-    return ::produceMir(file, toolName, strict, defines);
+    const std::vector<kirn::prepro::CommandLineDefine>& defines,
+    bool optimize) {
+    return ::produceMir(file, toolName, strict, defines, optimize);
 }
 
 MirOutcome::~MirOutcome() = default;

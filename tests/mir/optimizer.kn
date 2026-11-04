@@ -1,0 +1,6 @@
+# Phase 13 optimizer smoke fixture: --opt folds scalar constants while the
+# default MIR dump remains unchanged.
+fn main() -> none {
+    print(1 + 2);
+    print(2 * 3 == 6);
+}

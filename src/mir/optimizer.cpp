@@ -1,0 +1,151 @@
+#include "mir/optimizer.h"
+
+#include <cerrno>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <limits>
+#include <optional>
+#include <string>
+
+namespace kirn::mir {
+namespace {
+
+struct Constant {
+    enum class Kind { Int, Float, Bool } kind;
+    int64_t i = 0;
+    double d = 0.0;
+    bool b = false;
+};
+
+std::optional<Constant> parseConstant(const Inst& in) {
+    if (in.op != Op::Const) return std::nullopt;
+    if (in.opName == "bool:true") return Constant{Constant::Kind::Bool, 0, 0.0, true};
+    if (in.opName == "bool:false") return Constant{Constant::Kind::Bool, 0, 0.0, false};
+    if (in.opName.rfind("int:", 0) == 0) {
+        const std::string text = in.opName.substr(4);
+        char* end = nullptr;
+        errno = 0;
+        const long long value = std::strtoll(text.c_str(), &end, 10);
+        if (errno == 0 && end && *end == '\0')
+            return Constant{Constant::Kind::Int, static_cast<int64_t>(value), 0.0, false};
+    }
+    if (in.opName.rfind("float:", 0) == 0) {
+        const std::string text = in.opName.substr(6);
+        char* end = nullptr;
+        errno = 0;
+        const double value = std::strtod(text.c_str(), &end);
+        if (errno == 0 && end && *end == '\0' && std::isfinite(value))
+            return Constant{Constant::Kind::Float, 0, value, false};
+    }
+    return std::nullopt;
+}
+
+bool add(int64_t a, int64_t b, int64_t& out) { return !__builtin_add_overflow(a, b, &out); }
+bool sub(int64_t a, int64_t b, int64_t& out) { return !__builtin_sub_overflow(a, b, &out); }
+bool mul(int64_t a, int64_t b, int64_t& out) { return !__builtin_mul_overflow(a, b, &out); }
+
+std::optional<Constant> unary(const std::string& op, const Constant& a) {
+    if (op == "+") return a;
+    if (op == "-") {
+        if (a.kind == Constant::Kind::Int && a.i != std::numeric_limits<int64_t>::min())
+            return Constant{Constant::Kind::Int, -a.i, 0.0, false};
+        if (a.kind == Constant::Kind::Float) return Constant{Constant::Kind::Float, 0, -a.d, false};
+    }
+    if (op == "not" && a.kind == Constant::Kind::Bool)
+        return Constant{Constant::Kind::Bool, 0, 0.0, !a.b};
+    if (op == "~" && a.kind == Constant::Kind::Int)
+        return Constant{Constant::Kind::Int, ~a.i, 0.0, false};
+    return std::nullopt;
+}
+
+std::optional<Constant> binary(const std::string& op, const Constant& a,
+                               const Constant& b) {
+    if (a.kind == Constant::Kind::Int && b.kind == Constant::Kind::Int) {
+        int64_t value = 0;
+        if (op == "+" && add(a.i, b.i, value)) return Constant{Constant::Kind::Int, value, 0.0, false};
+        if (op == "-" && sub(a.i, b.i, value)) return Constant{Constant::Kind::Int, value, 0.0, false};
+        if (op == "*" && mul(a.i, b.i, value)) return Constant{Constant::Kind::Int, value, 0.0, false};
+        if (op == "/" && b.i != 0 && !(a.i == std::numeric_limits<int64_t>::min() && b.i == -1))
+            return Constant{Constant::Kind::Int, a.i / b.i, 0.0, false};
+        if (op == "%" && b.i != 0 && !(a.i == std::numeric_limits<int64_t>::min() && b.i == -1))
+            return Constant{Constant::Kind::Int, a.i % b.i, 0.0, false};
+        if ((op == "<<" || op == ">>") && b.i >= 0 && b.i < 63) {
+            value = op == "<<" ? static_cast<int64_t>(static_cast<uint64_t>(a.i) << b.i) : a.i >> b.i;
+            return Constant{Constant::Kind::Int, value, 0.0, false};
+        }
+        if (op == "&") return Constant{Constant::Kind::Int, a.i & b.i, 0.0, false};
+        if (op == "|") return Constant{Constant::Kind::Int, a.i | b.i, 0.0, false};
+        if (op == "^") return Constant{Constant::Kind::Int, a.i ^ b.i, 0.0, false};
+        if (op == "==" || op == "!=" || op == "<" || op == "<=" || op == ">" || op == ">=") {
+            bool result = op == "==" ? a.i == b.i : op == "!=" ? a.i != b.i
+                         : op == "<" ? a.i < b.i : op == "<=" ? a.i <= b.i
+                         : op == ">" ? a.i > b.i : a.i >= b.i;
+            return Constant{Constant::Kind::Bool, 0, 0.0, result};
+        }
+    }
+    if (a.kind == Constant::Kind::Float && b.kind == Constant::Kind::Float) {
+        if (op == "/" && b.d == 0.0) return std::nullopt;
+        double value = 0.0;
+        if (op == "+") value = a.d + b.d;
+        else if (op == "-") value = a.d - b.d;
+        else if (op == "*") value = a.d * b.d;
+        else if (op == "/") value = a.d / b.d;
+        else if (op == "==" || op == "!=" || op == "<" || op == "<=" || op == ">" || op == ">=") {
+            bool result = op == "==" ? a.d == b.d : op == "!=" ? a.d != b.d
+                         : op == "<" ? a.d < b.d : op == "<=" ? a.d <= b.d
+                         : op == ">" ? a.d > b.d : a.d >= b.d;
+            return Constant{Constant::Kind::Bool, 0, 0.0, result};
+        } else return std::nullopt;
+        if (std::isfinite(value)) return Constant{Constant::Kind::Float, 0, value, false};
+    }
+    if (a.kind == Constant::Kind::Bool && b.kind == Constant::Kind::Bool) {
+        if (op == "and" || op == "&&") return Constant{Constant::Kind::Bool, 0, 0.0, a.b && b.b};
+        if (op == "or" || op == "||") return Constant{Constant::Kind::Bool, 0, 0.0, a.b || b.b};
+        if (op == "==") return Constant{Constant::Kind::Bool, 0, 0.0, a.b == b.b};
+        if (op == "!=") return Constant{Constant::Kind::Bool, 0, 0.0, a.b != b.b};
+    }
+    return std::nullopt;
+}
+
+std::string spelling(const Constant& c) {
+    if (c.kind == Constant::Kind::Bool) return c.b ? "bool:true" : "bool:false";
+    if (c.kind == Constant::Kind::Int) return "int:" + std::to_string(c.i);
+    return "float:" + std::to_string(c.d);
+}
+
+}  // namespace
+
+size_t optimizeConstants(Program& p) {
+    size_t changed = 0;
+    for (Func& f : p.funcs) {
+        std::vector<std::optional<Constant>> values(f.valueTypes.size());
+        for (Block& block : f.blocks) {
+            for (Inst& in : block.insts) {
+                std::optional<Constant> result;
+                if (in.op == Op::Const) {
+                    result = parseConstant(in);
+                } else if (in.op == Op::Unary && in.args.size() == 1 &&
+                           in.args[0] < values.size() && values[in.args[0]]) {
+                    result = unary(in.opName, *values[in.args[0]]);
+                } else if (in.op == Op::Binary && in.args.size() == 2 &&
+                           in.args[0] < values.size() && in.args[1] < values.size() &&
+                           values[in.args[0]] && values[in.args[1]]) {
+                    result = binary(in.opName, *values[in.args[0]], *values[in.args[1]]);
+                }
+                if (!result || in.result == NO_VALUE || in.result >= values.size()) continue;
+                values[in.result] = result;
+                if (in.op == Op::Const) continue;
+                in.op = Op::Const;
+                in.args.clear();
+                in.argTypes.clear();
+                in.incoming.clear();
+                in.opName = spelling(*result);
+                ++changed;
+            }
+        }
+    }
+    return changed;
+}
+
+}  // namespace kirn::mir

@@ -80,6 +80,22 @@ if [ "$le" -ge 2 ] && [ "$lt" -ge 1 ]; then
 else
     report FAIL "MIR picks the right range comparison" "got $le '<=' and $lt '<'; expected at least 2 and 1"
 fi
+
+# Phase 13's first optimizer pass is explicitly opt-in: the ordinary MIR dump
+# must retain its source-level operations, while --opt folds safe scalar
+# constants without changing value numbering or CFG shape.
+OPT="$ROOT/tests/mir/optimizer.kn"
+unopt="$TMP/optimizer-unopt.mir"
+opt="$TMP/optimizer-opt.mir"
+if "$KN" rt "$OPT" >"$unopt" 2>&1 && "$KN" rt --opt "$OPT" >"$opt" 2>&1 \
+   && [ "$(grep -c ' binary ' "$unopt")" -ge 2 ] \
+   && [ "$(grep -c ' binary ' "$opt")" -eq 0 ] \
+   && grep -q 'bool:true' "$opt" \
+   && grep -q 'OK (1 function(s), 1 block(s), 13 instruction(s))' "$opt"; then
+    report PASS "MIR constant folding" "--opt folds scalar constants; default MIR remains unoptimized"
+else
+    report FAIL "MIR constant folding" "expected binary operations only in default mode and constants in --opt mode"
+fi
 # `goto` must lower to a real branch, not to `unreachable`. It used to, and the
 # corpus uses forward AND backward goto (examples/42_control_goto_gather.kn), so
 # that was a real gap rather than a hypothetical. A goto is an unconditional Br to

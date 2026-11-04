@@ -1625,6 +1625,9 @@ a wrong arg count flagged.
 > protection setup, but Go c-shared and script-bytecode calls remain above the raw C-API
 > reference numbers because their guest-runtime/protection costs are intrinsic to those safe
 > modes; the literal all-six-language “below every reference” target remains open.
+> `examples/x-ffi/go_bench.kn` isolates the dynamic Go boundary for future tuning; repeated
+> host runs currently measure roughly 290–450 ns/call versus 106–146 ns for the corrected C→Go
+> reference harness.
 
 > Native-link verification now covers the compiled-language path end to end. The existing standalone
 > C fixture proves bundled foreign discovery through the runtime loader; native-linked C, C++, Rust,

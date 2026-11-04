@@ -66,6 +66,14 @@ if ! printf '%s\n' "$collision_output" | grep -Fq 'KIRN-FFI-E0410'; then
 fi
 printf 'PASS  %-20s %s\n' 'go embed collision' 'KIRN-FFI-E0410'
 
+go_benchmark="$($RUNNER run examples/x-ffi/go_bench.kn)"
+if ! printf '%s\n' "$go_benchmark" | grep -Eq '^[0-9]+(\.[0-9]+)?$'; then
+  echo "FAIL  go_bench.kn: expected numeric per-call measurement" >&2
+  printf '%s\n' "$go_benchmark" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s ns/call\n' 'go_bench.kn' "$go_benchmark"
+
 benchmark=$("$RUNNER" bench examples/x-ffi/bench_add.kn 2)
 printf 'PASS  %-20s %s\n' 'bench_add.kn' "$benchmark"
 grep -Fq 'bench examples/x-ffi/bench_add.kn runs=2' <<< "$benchmark"

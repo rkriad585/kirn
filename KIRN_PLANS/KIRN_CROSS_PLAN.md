@@ -1749,6 +1749,11 @@ tests for Phase 3 and must pass unchanged.
 - **Scripts:** `scripts/runall.ps1` style runner extended to build foreign examples; a new
   `scripts/ffi_all.ps1` that runs `kirn ffi --doctor`, then each language example.
 
+> The named testing artifacts are now present: `tests/ffi/marshal_test.kn` covers scalar and
+> C-string marshalling with a sibling C fixture, and `scripts/ffi_all.ps1` runs the Windows FFI
+> matrix and benchmark. `kirn test` includes each test file's directory when resolving sibling
+> foreign modules.
+
 ---
 
 ## 12. Glossary / dependency summary

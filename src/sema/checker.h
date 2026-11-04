@@ -147,6 +147,11 @@ public:
         return resolvedIdentifiers_;
     }
 
+    TyP forBindingType(const ast::Stmt& stmt) const {
+        auto it = forBindingTypes_.find(&stmt);
+        return it == forBindingTypes_.end() ? unkTy() : it->second;
+    }
+
 private:
     // ---- infrastructure ----
     void error(uint32_t line, uint32_t col, const std::string& msg);
@@ -361,6 +366,7 @@ private:
     // expr node -> resolved TyP, populated by the checkExpr wrapper. Keyed by
     // node address; safe because AST nodes are stable unique_ptrs.
     std::unordered_map<const ast::Expr*, TyP> typeCache_;
+    std::unordered_map<const ast::Stmt*, TyP> forBindingTypes_;
     // M1 pipe topic: type of `%` inside each enclosing `|>` body, innermost
     // last. Empty outside a pipe (a `%` there is E-PIPE-TOPIC).
     std::vector<TyP> topicStack_;

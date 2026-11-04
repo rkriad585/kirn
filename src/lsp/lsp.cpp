@@ -895,7 +895,19 @@ std::string checkerInlayHintsResult(const std::string& uri, const std::string& s
                     out += "{\"position\":{\"line\":" + std::to_string(span.endLine ? span.endLine - 1 : 0) + ",\"character\":" + std::to_string(span.endCol ? span.endCol - 1 : 0) + "},\"label\":" + Json{": " + kirn::sema::toString(*type)}.dump() + ",\"kind\":1}";
                 }
             }
+            if (stmt->kind == kirn::ast::StKind::For && stmt->pat &&
+                stmt->pat->kind == kirn::ast::PatKind::Bind &&
+                !stmt->exprs.empty()) {
+                auto type = checker->forBindingType(*stmt);
+                if (type && !type->isUnknown() && !type->isError()) {
+                    const auto& span = stmt->pat->span;
+                    if (!first) out += ",";
+                    first = false;
+                    out += "{\"position\":{\"line\":" + std::to_string(span.endLine ? span.endLine - 1 : 0) + ",\"character\":" + std::to_string(span.endCol ? span.endCol - 1 : 0) + "},\"label\":" + Json{": " + kirn::sema::toString(*type)}.dump() + ",\"kind\":1}";
+                }
+            }
             if (!stmt->body.empty()) walk(stmt->body);
+            if (!stmt->elseBody.empty()) walk(stmt->elseBody);
         }
     };
     walk(body);

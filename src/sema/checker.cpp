@@ -3800,6 +3800,7 @@ void Checker::checkStmt(const ast::Stmt& s) {
             if (!s.pat || s.exprs.empty()) break;
             TyP subj = checkExpr(*s.exprs[0]);
             TyP elem = iterableElem(subj);
+            forBindingTypes_[&s] = elem;
             push();
             if (elem && elem->isError() && subj && !subj->isError())
                 error(s.span,

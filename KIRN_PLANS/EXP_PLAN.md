@@ -564,9 +564,11 @@ fn main() {
 `__CapCase` protocol spelling as an alias through the existing trait/method
 dispatcher. For example, `__Add` resolves through `Add`/`add`, `__Eq` through
 `Eq`/`eq`, and direct calls such as `value.__Add(other)` use the same checked
-impl signature and runtime target as the operator form. Lowercase protocol
-names and the existing `__lowercase__` forms remain compatible. The regression
-fixture is `tests/vm_parity/dunder_capcase.kn`, with focused validation in
+impl signature and runtime target as the operator form. The protocol hooks for
+`__Len`, `__Contains`, and `__Call` now also work through `len(value)`,
+`needle in value`, and `value(args)`. Lowercase protocol names and the existing
+`__lowercase__` forms remain compatible. The regression fixture is
+`tests/vm_parity/dunder_capcase.kn`, with focused validation in
 `scripts/gates/48_dunder_capcase.sh`.
 
 ---

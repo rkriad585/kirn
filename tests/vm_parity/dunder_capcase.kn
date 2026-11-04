@@ -15,10 +15,27 @@ impl Eq for Pair {
     }
 }
 
+struct Bag {
+    items: list[Int];
+    fn __Len(self) -> Int { return self.items.len(); }
+    fn __Contains(self, value: Int) -> Bool {
+        return self.items.contains(value);
+    }
+}
+
+struct Greeter {}
+
+impl Call for Greeter {
+    fn __Call(self, value: Int) -> Int { return value + 1; }
+}
+
 fn main() -> none {
     a = Pair(value: 2);
     b = Pair(value: 3);
     print((a + b).value);
     print(a.__Add(b).value);
     print(a == Pair(value: 2));
+    print(len(Bag(items: [1, 2, 3])));
+    print(2 in Bag(items: [1, 2, 3]));
+    print(Greeter()(4));
 }

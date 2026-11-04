@@ -6,6 +6,6 @@ source="$root/tests/vm_parity/dunder_capcase.kn"
 tree="$($runner --no-vm "$source")"
 vm="$($runner --vm "$source")"
 test "$tree" = "$vm"
-test "$tree" = $'5\n5\ntrue'
+test "$tree" = $'5\n5\ntrue\n3\ntrue\n5'
 echo "dunder protocol: __CapCase aliases pass tree/VM parity"
 PYTHONHASHSEED=0 true

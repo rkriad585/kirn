@@ -1777,7 +1777,9 @@ bool Checker::typeHasMethod(const TyP& recv, const std::string& name) const {
     if (methodLookup(recv, name)) return true;
     if (recv->is(TyK::Struct)) {
         auto it = implMethods_.find(recv->name);
-        if (it != implMethods_.end() && it->second.count(name)) return true;
+        if (it != implMethods_.end())
+            for (const auto& candidate : magicMethodCandidates(name))
+                if (it->second.count(candidate)) return true;
     }
     return false;
 }
@@ -4379,6 +4381,7 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                                   toString(*rt));
                     return boolTy();
                 }
+                if (typeHasMethod(rt, "contains")) return boolTy();
                 TyP elem = iterableElem(rt);
                 if (elem && elem->isError() && rt && !rt->isError())
                     error(e.span,
@@ -5615,7 +5618,8 @@ TyP Checker::checkCall(const ast::Expr& e) {
                     TyP at = checkExpr(*e.args[0].value);
                     if (!at || !(at->is(TyK::List) || at->is(TyK::Dict) ||
                                  at->is(TyK::Set) || at->is(TyK::Str) ||
-                                 at->isUnknown() || at->isError()))
+                                 at->isUnknown() || at->isError() ||
+                                 typeHasMethod(at, "len")))
                         error(e.args[0].value->span.line,
                               e.args[0].value->span.col,
                               "len() expects list, dict, set or string, got " +
@@ -5687,6 +5691,10 @@ TyP Checker::checkCall(const ast::Expr& e) {
 
     // generic callee value (lambda / fn-typed / trait-object fn)
     TyP ct = checkExpr(*callee);
+    if (ct && ct->is(TyK::Struct) &&
+        methodLookup(ct, "call"))
+        return checkMemberCall(ct, "call", e.args, e.span.line, e.span.col);
+
     // enum variant constructed through a member callee: Enum.bad(h: x)
     if (ct && ct->is(TyK::EnumVal)) {
         std::map<std::string, TyP> payloads;

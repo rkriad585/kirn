@@ -2636,8 +2636,10 @@ void Interpreter::installBuiltins() {
     globals_->vars["NaN"] = Value::floating(NAN);
     globals_->vars["inf"] = Value::floating(INFINITY);
 
-    globals_->vars["len"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
+    globals_->vars["len"] = biFn({"x"}, [this](std::vector<Value>& a) -> Value {
         const Value& v = a[0];
+        if ((v.k == VK::Struct || v.k == VK::Heap) && hasStructMethod(v, "len"))
+            return invokeMethod(v, "len", {}, {}, globals_, 0, 0, nullptr);
         switch (v.k) {
             case VK::Str:
             case VK::Bytes:
@@ -8931,6 +8933,10 @@ Value Interpreter::eval(const Expr& e, Env env) {
             Value r = eval(*e.rhs, env);
 
             if (op == "in") {
+                if ((r.k == VK::Struct || r.k == VK::Heap) &&
+                    hasStructMethod(r, "contains"))
+                    return Value::boolean(truthy(invokeMethod(r, "contains", {l}, {}, env,
+                                                               e.span.line, e.span.col, nullptr)));
                 switch (r.k) {
                     case VK::List:
                     case VK::Set:
@@ -9164,6 +9170,11 @@ Value cv = eval(*e.lhs, env);
                 return runFunc(cv.fn, std::move(pos), std::move(named),
                                cv.env ? cv.env : globals_);
             }
+            if ((cv.k == VK::Struct || cv.k == VK::Heap) &&
+                hasStructMethod(cv, "call"))
+                return invokeMethod(std::move(cv), "call", std::move(pos),
+                                    std::move(named), env, e.span.line,
+                                    e.span.col, nullptr);
             if (!named.empty() && cv.k == VK::Builtin && !cv.biParams.empty()) {
                 mapNamedIntoPos(cv.biParams, pos, named);
             }

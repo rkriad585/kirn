@@ -6,8 +6,12 @@ struct Pair {
     b: i64;
 }
 
+@extern("packed_util", "sum_pair")
+extern fn direct_pair(p: Pair) -> i64;
+
 fn main() -> none {
     p = Pair(a: 20, b: 22);
     assert_eq(packed_util.sum_pair(p), 42);
+    assert_eq(direct_pair(p), 42);
     print(packed_util.sum_pair(p));
 }

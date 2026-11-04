@@ -2071,6 +2071,14 @@ void Interpreter::collectProgram(const Stmt& program) {
                     ffi::FfiFuncShim shim = fit->second;
                     shim.name = s.name;
                     shim.signature = ffi::signatureFor(s);
+                    // Preserve the loader's ABI kinds and packed-layout
+                    // descriptors when an importing declaration aliases a
+                    // sidecar symbol; rebuilding from the alias alone would
+                    // erase the aggregate's layout metadata.
+                    if (fit->second.signature.args.size() == shim.signature.args.size()) {
+                        shim.signature.args = fit->second.signature.args;
+                        shim.signature.packedArgs = fit->second.signature.packedArgs;
+                    }
                     globals_->vars[s.name] = Value{};
                     globals_->vars[s.name].k = VK::Builtin;
                     globals_->vars[s.name].bi = [shim](std::vector<Value>& args) {

@@ -81,6 +81,71 @@ struct Checker {
         return nullptr;
     }
 
+    static bool nonEscapingReferenceParameter(const Func& f, size_t paramIndex) {
+        if (paramIndex >= f.sig.params.size() || paramIndex >= f.paramLocals.size())
+            return false;
+        const auto& param = f.sig.params[paramIndex];
+        if (!param || !param->is(sema::TyK::Ref)) return false;
+        if (f.sig.ret && f.sig.ret->is(sema::TyK::Ref)) return false;
+
+        const uint32_t paramLocal = f.paramLocals[paramIndex];
+        std::unordered_set<Value> taintedValues;
+        std::unordered_set<uint32_t> taintedLocals;
+        auto tainted = [&](Value v) { return taintedValues.count(v) != 0; };
+        auto markResultFromArgs = [&](const Inst& in) {
+            if (in.result == NO_VALUE) return;
+            for (Value arg : in.args) {
+                if (tainted(arg)) {
+                    taintedValues.insert(in.result);
+                    return;
+                }
+            }
+        };
+
+        // A small intraprocedural escape summary: values derived from this
+        // reference parameter may be copied and dereferenced, but not returned,
+        // sent to another call, or written outside a local slot. This mirrors
+        // Go's parameter tags while keeping the state explicit in MIR.
+        for (const Block& block : f.blocks) {
+            for (const Inst& in : block.insts) {
+                if (in.op == Op::Load && in.result != NO_VALUE) {
+                    uint32_t local = 0;
+                    if (localIndex(in, local) &&
+                        (local == paramLocal || taintedLocals.count(local)))
+                        taintedValues.insert(in.result);
+                }
+                if (in.op == Op::Store && !in.args.empty()) {
+                    uint32_t local = 0;
+                    if (tainted(in.args[0])) {
+                        if (!localIndex(in, local)) return false;
+                        taintedLocals.insert(local);
+                    } else if (localIndex(in, local)) {
+                        taintedLocals.erase(local);
+                    }
+                }
+                if (in.op == Op::Ret) {
+                    for (Value arg : in.args)
+                        if (tainted(arg)) return false;
+                }
+                if (in.op == Op::Call || in.op == Op::CallIndirect) {
+                    for (Value arg : in.args)
+                        if (tainted(arg)) return false;
+                }
+                if (in.op == Op::EnvStore) {
+                    for (Value arg : in.args)
+                        if (tainted(arg)) return false;
+                }
+                if (in.op == Op::Phi || in.op == Op::Cast || in.op == Op::Aggregate)
+                    markResultFromArgs(in);
+                // Dereferencing a reference produces its pointee, not another
+                // reference, so Unary `*` deliberately does not propagate taint.
+                if (in.op == Op::Unary && in.opName != "*")
+                    markResultFromArgs(in);
+            }
+        }
+        return true;
+    }
+
     static void releaseBorrowOwner(FunctionBorrowState& state, uint32_t local) {
         if (local >= state.localBorrows.size() || !state.localBorrows[local].active)
             return;
@@ -278,7 +343,9 @@ struct Checker {
                             const bool returnsReference =
                                 callee->sig.ret && callee->sig.ret->is(sema::TyK::Ref);
                             referenceParameter = param && param->is(sema::TyK::Ref) &&
-                                                 !returnsReference;
+                                                 !returnsReference &&
+                                                 nonEscapingReferenceParameter(
+                                                     *callee, paramIndex);
                         }
                         // A raw/reference-typed parameter is not automatically
                         // an escaping local borrow: it may be owned by the

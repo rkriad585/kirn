@@ -50,6 +50,7 @@ for spec in \
     "negative_shared_during_mut.kn:cannot create a shared borrow while the local is mutably borrowed" \
     "negative_mut_alias.kn:cannot create a mutable borrow while the local is borrowed" \
     "negative_ref_return_call.kn:borrow passed to a call" \
+    "negative_ref_forward_call.kn:borrow passed to a call" \
     "negative_move_after_del.kn:use of moved local after del" \
     "negative_mutate_borrow.kn:cannot mutate a local while it is borrowed" \
     "negative_return.kn:escape:"; do

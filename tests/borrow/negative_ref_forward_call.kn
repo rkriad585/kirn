@@ -1,0 +1,14 @@
+# Even with a non-reference return type, forwarding the reference to another
+# call is conservatively treated as an escape until interprocedural summaries
+# are composed.
+fn forward_ref(p: &mut Int) -> Int {
+    return *keep_ref(p);
+}
+fn keep_ref(p: &mut Int) -> &mut Int {
+    return p;
+}
+fn main() -> none {
+    var x = 1;
+    p = &mut x;
+    print(forward_ref(p));
+}

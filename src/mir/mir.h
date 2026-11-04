@@ -204,6 +204,7 @@ struct Func {
     std::vector<hir::DeclId> params;
     std::vector<hir::DeclId> captureDecls;
     std::vector<Type> captureTypes;
+    std::vector<uint32_t> paramLocals; // parameter index -> local slot
     // Parameter Values, in order. A parameter is at once a Value (its entry
     // value, defined by the signature rather than by an instruction) and a
     // Binding: buildFunc gives every param an alloca and stores its entry

@@ -836,6 +836,9 @@ shared-over-mutable and mutable-over-any-active-borrow aliasing with origin note
 Direct MIR calls now retain their resolved callee declaration, so a non-reference-returning
 function with a declared `&mut` parameter can receive a scoped borrow; raw-pointer, indirect,
 and reference-returning calls remain conservative escape points.
+Direct reference parameters now receive a MIR escape summary: returning, forwarding to another
+call, environment storage, and non-local storage mark the parameter as escaping, while local
+copies and dereference-only bodies remain callable with a scoped borrow.
 
 ---
 

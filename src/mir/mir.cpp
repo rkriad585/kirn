@@ -1518,6 +1518,7 @@ struct Builder {
                 b.decl = p;
                 b.name = d->name;
                 b.local = allocLocal(d->name, t, hf.span);
+                f.paramLocals.push_back(b.local);
                 binds[p] = b;
                 write(p, v, hf.span);
             }

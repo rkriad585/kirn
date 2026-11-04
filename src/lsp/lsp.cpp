@@ -259,6 +259,78 @@ std::string signatureResult(const std::string& source, int line, int character) 
     return "{\"signatures\":[{\"label\":" + Json{label}.dump() + "}],\"activeSignature\":0,\"activeParameter\":" + std::to_string(active) + "}";
 }
 
+struct Occurrence { size_t offset; size_t length; int line; int character; };
+
+std::vector<Occurrence> occurrences(const std::string& source, const std::string& name) {
+    std::vector<Occurrence> out;
+    std::regex word("\\b" + name + "\\b");
+    for (std::sregex_iterator it(source.begin(), source.end(), word), end; it != end; ++it) {
+        size_t offset = static_cast<size_t>(it->position());
+        int line = 0, col = 0;
+        for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++line; col = 0; } else ++col; }
+        out.push_back({offset, name.size(), line, col});
+    }
+    return out;
+}
+
+std::string identifierAt(const std::string& source, int line, int character) {
+    return wordAt(source, line, character);
+}
+
+std::string definitionResult(const std::string& uri, const std::string& source, int line, int character) {
+    std::string name = identifierAt(source, line, character);
+    if (name.empty()) return "null";
+    std::regex decl("\\b(?:fn|var|const|struct|enum|trait|class)\\s+" + name + "\\b");
+    std::smatch m;
+    if (!std::regex_search(source, m, decl)) return "null";
+    size_t offset = static_cast<size_t>(m.position()) + m.str().size() - name.size();
+    int dl = 0, dc = 0;
+    for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++dl; dc = 0; } else ++dc; }
+    return "{\"uri\":" + Json{uri}.dump() + ",\"range\":{\"start\":{\"line\":" +
+           std::to_string(dl) + ",\"character\":" + std::to_string(dc) +
+           "},\"end\":{\"line\":" + std::to_string(dl) + ",\"character\":" + std::to_string(dc + static_cast<int>(name.size())) + "}}}";
+}
+
+std::string referencesResult(const std::string& uri, const std::string& source, int line, int character) {
+    std::string name = identifierAt(source, line, character);
+    if (name.empty()) return "[]";
+    std::string out = "["; bool first = true;
+    for (const auto& hit : occurrences(source, name)) {
+        if (!first) out += ",";
+        first = false;
+        out += "{\"uri\":" + Json{uri}.dump() + ",\"range\":{\"start\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character) + "},\"end\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character + static_cast<int>(hit.length)) + "}}}";
+    }
+    return out + "]";
+}
+
+std::string documentSymbols(const std::string& source) {
+    std::regex decl("\\b(fn|var|const|struct|enum|trait|class)\\s+([A-Za-z_][A-Za-z0-9_]*)");
+    std::string out = "["; bool first = true;
+    for (std::sregex_iterator it(source.begin(), source.end(), decl), end; it != end; ++it) {
+        if (!first) out += ",";
+        first = false;
+        int line = 0, col = 0; size_t offset = static_cast<size_t>(it->position()) + it->str().size() - (*it)[2].str().size();
+        for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++line; col = 0; } else ++col; }
+        int kind = (*it)[1] == "fn" ? 12 : (*it)[1] == "struct" ? 23 : 13;
+        out += "{\"name\":" + Json{(*it)[2].str()}.dump() + ",\"kind\":" + std::to_string(kind) + ",\"range\":{\"start\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col) + "},\"end\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col + static_cast<int>((*it)[2].str().size())) + "}},\"selectionRange\":{\"start\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col) + "},\"end\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col + static_cast<int>((*it)[2].str().size())) + "}}}";
+    }
+    return out + "]";
+}
+
+std::string renameResult(const std::string& uri, const std::string& source,
+                        int line, int character, const std::string& newName) {
+    static const std::set<std::string> reserved = {"fn","var","const","if","else","while","for","in","match","return","struct","enum","trait","impl","import","pub","true","false","none","self"};
+    std::string name = identifierAt(source, line, character);
+    if (name.empty() || reserved.count(name) || reserved.count(newName) || !std::regex_match(newName, std::regex("[A-Za-z_][A-Za-z0-9_]*"))) return "null";
+    std::string edits = "["; bool first = true;
+    for (const auto& hit : occurrences(source, name)) {
+        if (!first) edits += ",";
+        first = false;
+        edits += "{\"range\":{\"start\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character) + "},\"end\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character + static_cast<int>(hit.length)) + "}},\"newText\":" + Json{newName}.dump() + "}";
+    }
+    return "{\"changes\":{" + Json{uri}.dump() + ":" + edits + "]}}";
+}
+
 }  // namespace
 
 int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
@@ -329,6 +401,36 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
             reply(signatureResult(open[uri], line, character));
+        } else if (name == "textDocument/definition" && params) {
+            const Json* doc = params->get("textDocument"); const Json* pos = params->get("position");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
+            int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
+            reply(definitionResult(uri, open[uri], line, character));
+        } else if (name == "textDocument/references" && params) {
+            const Json* doc = params->get("textDocument"); const Json* pos = params->get("position");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
+            int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
+            reply(referencesResult(uri, open[uri], line, character));
+        } else if (name == "textDocument/prepareRename" && params) {
+            const Json* doc = params->get("textDocument"); const Json* pos = params->get("position");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
+            int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
+            std::string name = identifierAt(open[uri], line, character);
+            reply(name.empty() ? "null" : "{\"range\":{\"start\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(character - static_cast<int>(name.size())) + "},\"end\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(character) + "}}}");
+        } else if (name == "textDocument/rename" && params) {
+            const Json* doc = params->get("textDocument"); const Json* pos = params->get("position");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            std::string newName = stringValue(params->get("newName"));
+            int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
+            int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
+            reply(renameResult(uri, open[uri], line, character, newName));
+        } else if (name == "textDocument/documentSymbol" && params) {
+            const Json* doc = params->get("textDocument");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            reply(documentSymbols(open[uri]));
         } else if (name == "textDocument/didOpen" && params) {
             const Json* doc = params->get("textDocument");
             if (doc) {

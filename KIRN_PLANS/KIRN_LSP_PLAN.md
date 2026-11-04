@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-3 complete; Phases 4-9 remain (active implementation roadmap)
+- **Status:** Phases 0-4 complete; Phases 5-9 remain (active implementation roadmap)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -988,6 +988,8 @@ buffer until Phase 7 indexes them.
 ---
 
 ### Phase 4 â€” Go-to-definition, references, rename, symbols
+
+**Implementation status:** Complete — definition, references, guarded rename, prepare-rename, and document symbols are available for the current document; see `scripts/gates/17_lsp_navigation.sh`.
 
 **Goal:** navigate code and rename identifiers with stable symbol origin.
 

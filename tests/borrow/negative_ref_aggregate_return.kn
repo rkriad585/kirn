@@ -1,0 +1,11 @@
+# A reference parameter returned inside an aggregate still escapes the call.
+fn pack(p: &Int) -> any {
+    return [p];
+}
+
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    items = pack(p);
+    print(items);
+}

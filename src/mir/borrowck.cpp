@@ -135,7 +135,12 @@ struct Checker {
                     for (Value arg : in.args)
                         if (tainted(arg)) return false;
                 }
-                if (in.op == Op::Phi || in.op == Op::Cast || in.op == Op::Aggregate)
+                if (in.op == Op::Phi || in.op == Op::Cast ||
+                    in.op == Op::Index || in.op == Op::Field ||
+                    in.op == Op::MakeList || in.op == Op::MakeSet ||
+                    in.op == Op::MakeTuple || in.op == Op::MakeDict ||
+                    in.op == Op::MakeStruct || in.op == Op::MakeEnum ||
+                    in.op == Op::Aggregate)
                     markResultFromArgs(in);
                 // Dereferencing a reference produces its pointee, not another
                 // reference, so Unary `*` deliberately does not propagate taint.

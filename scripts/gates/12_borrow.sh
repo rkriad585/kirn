@@ -63,6 +63,7 @@ for spec in \
     "negative_mut_alias.kn:cannot create a mutable borrow while the local is borrowed" \
     "negative_ref_return_call.kn:borrow passed to a call" \
     "negative_ref_forward_call.kn:borrow passed to a call" \
+    "negative_ref_aggregate_return.kn:borrow passed to a call" \
     "negative_mut_write_shared.kn:cannot assign through an immutable reference" \
     "negative_aggregate_escape.kn:borrow passed to a call" \
     "negative_weak_heap.kn:borrow cannot escape into a heap allocation" \

@@ -22,6 +22,19 @@ Write-Host "=== cross-language FFI matrix ==="
 & $Kirn ffi --doctor
 if ($LASTEXITCODE -ne 0) { throw "kirn ffi --doctor failed ($LASTEXITCODE)" }
 
+$bindgen = (& $Kirn bindgen (Join-Path $root "examples\x-ffi\bindgen.h") 2>&1 | Out-String)
+foreach ($expected in @(
+    "use import c:bindgen;",
+    "extern fn kirn_bindgen_add(a: i64, b: i64) -> i64;",
+    "extern fn kirn_bindgen_greet(who: *Char) -> *Char;",
+    "extern fn kirn_bindgen_ping() -> none;"
+)) {
+    if ($bindgen -notmatch [regex]::Escape($expected)) {
+        throw "bindgen output is missing '$expected'`n$bindgen"
+    }
+}
+Write-Host ("PASS  {0,-20} {1}" -f "bindgen", "scalar/pointer declarations")
+
 $fixtures = @(
     @{ file = "c_basic.kn"; expected = "42" },
     @{ file = "c_array.kn"; expected = "[2, 3, 4]" },

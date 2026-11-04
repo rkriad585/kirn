@@ -440,14 +440,67 @@ std::string checkerSignatureResult(const std::string& uri, const std::string& so
 
 struct Occurrence { size_t offset; size_t length; int line; int character; };
 
+std::vector<kirn::Token> syntaxTokens(const std::string& source, const std::string& uri) {
+    kirn::DiagEngine diags;
+    return kirn::Lexer(source, uri, diags).lexAll();
+}
+
 std::vector<Occurrence> occurrences(const std::string& source, const std::string& name) {
     std::vector<Occurrence> out;
-    std::regex word("\\b" + name + "\\b");
-    for (std::sregex_iterator it(source.begin(), source.end(), word), end; it != end; ++it) {
-        size_t offset = static_cast<size_t>(it->position());
-        int line = 0, col = 0;
-        for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++line; col = 0; } else ++col; }
-        out.push_back({offset, name.size(), line, col});
+    for (const auto& token : syntaxTokens(source, "<lsp>")) {
+        if (token.kind != kirn::Tok::Ident || token.text != name) continue;
+        out.push_back({0, token.text.size(), static_cast<int>(token.line) - 1,
+                       static_cast<int>(token.col) - 1});
+    }
+    return out;
+}
+
+struct Declaration {
+    std::string name;
+    int line = 0;
+    int character = 0;
+    int kind = 13;
+};
+
+std::vector<Declaration> declarations(const std::string& source, const std::string& uri) {
+    auto tokens = syntaxTokens(source, uri);
+    std::vector<Declaration> out;
+    for (size_t i = 0; i + 1 < tokens.size(); ++i) {
+        if (tokens[i].kind != kirn::Tok::Ident || tokens[i + 1].kind != kirn::Tok::Ident)
+            continue;
+        const std::string& keyword = tokens[i].text;
+        int kind = keyword == "fn" ? 12 : keyword == "struct" ? 23 :
+                   keyword == "enum" ? 10 : keyword == "trait" ? 11 : 13;
+        if (keyword != "fn" && keyword != "var" && keyword != "const" &&
+            keyword != "struct" && keyword != "enum" && keyword != "trait" &&
+            keyword != "class") continue;
+        out.push_back({tokens[i + 1].text, static_cast<int>(tokens[i + 1].line) - 1,
+                       static_cast<int>(tokens[i + 1].col) - 1, kind});
+    }
+    // The parser is authoritative for declaration names, including forms whose
+    // modifier sequence is more elaborate than the simple token pattern above.
+    kirn::DiagEngine diags;
+    std::unique_ptr<kirn::sema::Checker> checker;
+    auto body = kirn::driver::frontEnd(uri, source, diags, checker);
+    for (const auto& stmt : body) {
+        if (!stmt || stmt->name.empty()) continue;
+        auto hit = std::find_if(out.begin(), out.end(), [&](const Declaration& d) {
+            return d.name == stmt->name && d.line >= static_cast<int>(stmt->span.line) - 1;
+        });
+        if (hit != out.end()) continue;
+        int kind = stmt->kind == kirn::ast::StKind::FuncDef ? 12 :
+                   stmt->kind == kirn::ast::StKind::StructDef ? 23 :
+                   stmt->kind == kirn::ast::StKind::EnumDef ? 10 :
+                   stmt->kind == kirn::ast::StKind::TraitDef ? 11 : 13;
+        for (const auto& token : tokens) {
+            if (token.kind == kirn::Tok::Ident && token.text == stmt->name &&
+                token.line >= stmt->span.line &&
+                (stmt->span.endLine == 0 || token.line <= stmt->span.endLine)) {
+                out.push_back({stmt->name, static_cast<int>(token.line) - 1,
+                               static_cast<int>(token.col) - 1, kind});
+                break;
+            }
+        }
     }
     return out;
 }
@@ -459,12 +512,10 @@ std::string identifierAt(const std::string& source, int line, int character) {
 std::string definitionResult(const std::string& uri, const std::string& source, int line, int character) {
     std::string name = identifierAt(source, line, character);
     if (name.empty()) return "null";
-    std::regex decl("\\b(?:fn|var|const|struct|enum|trait|class)\\s+" + name + "\\b");
-    std::smatch m;
-    if (!std::regex_search(source, m, decl)) return "null";
-    size_t offset = static_cast<size_t>(m.position()) + m.str().size() - name.size();
-    int dl = 0, dc = 0;
-    for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++dl; dc = 0; } else ++dc; }
+    auto decls = declarations(source, uri);
+    auto it = std::find_if(decls.begin(), decls.end(), [&](const Declaration& d) { return d.name == name; });
+    if (it == decls.end()) return "null";
+    int dl = it->line, dc = it->character;
     return "{\"uri\":" + Json{uri}.dump() + ",\"range\":{\"start\":{\"line\":" +
            std::to_string(dl) + ",\"character\":" + std::to_string(dc) +
            "},\"end\":{\"line\":" + std::to_string(dl) + ",\"character\":" + std::to_string(dc + static_cast<int>(name.size())) + "}}}";
@@ -483,15 +534,12 @@ std::string definitionResult(const std::string& uri, const std::string& source, 
 }
 
 std::string documentSymbols(const std::string& source) {
-    std::regex decl("\\b(fn|var|const|struct|enum|trait|class)\\s+([A-Za-z_][A-Za-z0-9_]*)");
+    auto decls = declarations(source, "<lsp>");
     std::string out = "["; bool first = true;
-    for (std::sregex_iterator it(source.begin(), source.end(), decl), end; it != end; ++it) {
+    for (const auto& decl : decls) {
         if (!first) out += ",";
         first = false;
-        int line = 0, col = 0; size_t offset = static_cast<size_t>(it->position()) + it->str().size() - (*it)[2].str().size();
-        for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++line; col = 0; } else ++col; }
-        int kind = (*it)[1] == "fn" ? 12 : (*it)[1] == "struct" ? 23 : 13;
-        out += "{\"name\":" + Json{(*it)[2].str()}.dump() + ",\"kind\":" + std::to_string(kind) + ",\"range\":{\"start\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col) + "},\"end\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col + static_cast<int>((*it)[2].str().size())) + "}},\"selectionRange\":{\"start\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col) + "},\"end\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col + static_cast<int>((*it)[2].str().size())) + "}}}";
+        out += "{\"name\":" + Json{decl.name}.dump() + ",\"kind\":" + std::to_string(decl.kind) + ",\"range\":{\"start\":{\"line\":" + std::to_string(decl.line) + ",\"character\":" + std::to_string(decl.character) + "},\"end\":{\"line\":" + std::to_string(decl.line) + ",\"character\":" + std::to_string(decl.character + static_cast<int>(decl.name.size())) + "}},\"selectionRange\":{\"start\":{\"line\":" + std::to_string(decl.line) + ",\"character\":" + std::to_string(decl.character) + "},\"end\":{\"line\":" + std::to_string(decl.line) + ",\"character\":" + std::to_string(decl.character + static_cast<int>(decl.name.size())) + "}}}";
     }
     return out + "]";
 }

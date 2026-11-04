@@ -1371,6 +1371,10 @@ safety under `spawn`.
 > cache keyed by language, compiler, source, module path, and host target. Each artifact has a
 > matching `.d` record; missing, corrupted, or mismatched records force a clean rebuild. The
 > attribute spelling `@[embed(lang)] { ... }` is also supported for all foreign block languages.
+>
+> Cache validation is additionally keyed by the compiler version output and a recursive fingerprint
+> of local `#include` dependencies; quoted `.d` records preserve source paths containing spaces.
+> The independent-module parallel build scheduler remains a separate open optimization task.
 
 **Goal:** only recompile foreign code when its source (or a dependency) changes; enable
 incremental, parallel builds.

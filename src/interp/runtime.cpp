@@ -26,6 +26,7 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <iomanip>
 #include <iostream>
 #include <regex>
 #include <sstream>
@@ -4117,6 +4118,36 @@ std::string ffiModuleRel(const std::string& module) {
     return rel;
 }
 
+void ffiDependencyFingerprint(const fs::path& path, std::set<std::string>& seen,
+                              std::string& out) {
+    std::error_code ec;
+    const fs::path canonical = fs::weakly_canonical(path, ec);
+    const std::string key = ec ? path.generic_string() : canonical.generic_string();
+    if (!seen.insert(key).second) return;
+    std::string text;
+    if (!readFileIfExists(key, text)) return;
+    out += "\n--dep " + key + "\n" + text;
+    static const std::regex include(R"(^\s*#\s*include\s*[\"<]([^\">]+)[\">])",
+                                    std::regex::ECMAScript | std::regex::multiline);
+    for (auto it = std::sregex_iterator(text.begin(), text.end(), include);
+         it != std::sregex_iterator(); ++it) {
+        fs::path child = fs::path(key).parent_path() / (*it)[1].str();
+        if (fs::is_regular_file(child)) ffiDependencyFingerprint(child, seen, out);
+    }
+}
+
+std::string ffiCompilerStamp(const std::string& compiler, const std::string& versionCommand) {
+    std::string stamp = compiler + versionCommand;
+#ifndef _WIN32
+    FILE* pipe = ::popen((ffiShellQuote(compiler) + versionCommand + " 2>/dev/null").c_str(), "r");
+    if (!pipe) return stamp;
+    char buffer[256] = {};
+    if (std::fgets(buffer, sizeof(buffer), pipe)) stamp += std::string("\n") + buffer;
+    ::pclose(pipe);
+#endif
+    return stamp;
+}
+
 static Value execProcess(const std::vector<std::string>& argv,
                          const std::string& input, int64_t timeoutSeconds);
 
@@ -4529,8 +4560,9 @@ Value Interpreter::loadForeignModule(const std::string& language,
         std::string suffix = ".so";
 #endif
 #endif
+        std::set<std::string> dependencyPaths;
         std::string sourceContents;
-        readFileIfExists(sourcePath, sourceContents);
+        ffiDependencyFingerprint(sourcePath, dependencyPaths, sourceContents);
         const std::string targetTriple =
 #ifdef _WIN32
             "windows";
@@ -4539,7 +4571,9 @@ Value Interpreter::loadForeignModule(const std::string& language,
 #else
             "unix";
 #endif
-        auto hash = std::hash<std::string>{}(language + "\n" + cc + "\n" +
+        const std::string versionCommand = language == "go" ? " version" : " --version";
+        const std::string compilerStamp = ffiCompilerStamp(cc, versionCommand);
+        auto hash = std::hash<std::string>{}(language + "\n" + compilerStamp + "\n" +
                                              rel + "\n" + sourceContents + "\n" +
                                              targetTriple);
         fs::path outDir = fs::current_path() / ".kirn-ffi-cache" / language /
@@ -4560,13 +4594,12 @@ Value Interpreter::loadForeignModule(const std::string& language,
             std::ifstream dependency(dep, std::ios::binary);
             std::string storedPath;
             size_t storedHash = 0;
-            dependency >> storedPath >> storedHash;
+            dependency >> std::quoted(storedPath) >> storedHash;
             cacheValid = dependency.good() && storedPath == sourcePath && storedHash == hash;
         }
         if (!cacheValid) {
             std::error_code removeError;
             fs::remove(out, removeError);
-            const std::string versionCommand = language == "go" ? " version" : " --version";
             if (std::system((ffiShellQuote(cc) + versionCommand + " >" +
 #ifdef _WIN32
                             "NUL"
@@ -4594,7 +4627,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
                                                      language == "cpp" ? "KIRN_CXX" : "KIRN_CC") +
                           " to select a compiler)");
             std::ofstream dependency(dep, std::ios::binary | std::ios::trunc);
-            dependency << sourcePath << "\n" << hash << "\n";
+            dependency << std::quoted(sourcePath) << "\n" << hash << "\n";
         }
         libraryPath = out.string();
     }

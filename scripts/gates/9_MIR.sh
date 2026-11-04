@@ -96,6 +96,19 @@ if "$KN" rt "$OPT" >"$unopt" 2>&1 && "$KN" rt --opt "$OPT" >"$opt" 2>&1 \
 else
     report FAIL "MIR constant folding" "expected binary operations only in default mode and constants in --opt mode"
 fi
+
+BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
+branch_unopt="$TMP/optimizer-branch-unopt.mir"
+branch_opt="$TMP/optimizer-branch-opt.mir"
+if "$KN" rt "$BRANCH_OPT" >"$branch_unopt" 2>&1 &&
+   "$KN" rt --opt "$BRANCH_OPT" >"$branch_opt" 2>&1 &&
+   grep -q 'condbr' "$branch_unopt" &&
+   ! grep -q 'condbr' "$branch_opt" &&
+   grep -q '^    br  ; -> b' "$branch_opt"; then
+    report PASS "MIR constant branch folding" "--opt replaces a known conditional edge with an unconditional branch"
+else
+    report FAIL "MIR constant branch folding" "expected condbr in default MIR and br-only control flow in --opt MIR"
+fi
 # `goto` must lower to a real branch, not to `unreachable`. It used to, and the
 # corpus uses forward AND backward goto (examples/42_control_goto_gather.kn), so
 # that was a real gap rather than a hypothetical. A goto is an unconditional Br to

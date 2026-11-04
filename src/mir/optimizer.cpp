@@ -227,6 +227,19 @@ size_t optimizeConstants(Program& p) {
         std::vector<std::optional<Constant>> values(f.valueTypes.size());
         for (Block& block : f.blocks) {
             for (Inst& in : block.insts) {
+                if (in.op == Op::CondBr && in.args.size() == 1 &&
+                    in.args[0] < values.size() && values[in.args[0]] &&
+                    values[in.args[0]]->kind == Constant::Kind::Bool) {
+                    const bool takeThen = values[in.args[0]]->b;
+                    in.op = Op::Br;
+                    in.succ = takeThen ? in.succ : in.elseSucc;
+                    in.elseSucc = NO_BLOCK;
+                    in.condBlock = NO_BLOCK;
+                    in.args.clear();
+                    in.argTypes.clear();
+                    ++changed;
+                    continue;
+                }
                 std::optional<Constant> result;
                 if (in.op == Op::Const) {
                     result = parseConstant(in);
@@ -249,6 +262,7 @@ size_t optimizeConstants(Program& p) {
                 ++changed;
             }
         }
+        f.rebuildSuccs();
         changed += eliminateDeadScalarCode(f);
     }
     return changed;

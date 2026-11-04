@@ -1,0 +1,9 @@
+# Phase 13 optimizer CFG fixture: --opt folds a condition whose value is known
+# at compile time and leaves the ordinary MIR conditional branch untouched.
+fn main() -> none {
+    if 1 == 1 {
+        print(1);
+    } else {
+        print(2);
+    }
+}

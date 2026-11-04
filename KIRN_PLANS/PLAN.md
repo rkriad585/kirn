@@ -903,6 +903,8 @@ pass preserves source spans and CFG shape, compacts dense SSA value IDs after el
 side-effect-free scalar instructions, skips overflow and undefined divisions, and re-verifies
 optimized MIR before dumping it. `tests/mir/optimizer.kn` and `scripts/gates/9_MIR.sh` verify that
 default MIR remains unchanged while `--opt` folds constants and removes dead scalar operations.
+The pass also folds conditional branches whose boolean condition is known, rebuilds successor
+caches, and re-verifies the rewritten CFG; `tests/mir/optimizer_branch.kn` covers that path.
 JIT compilation, broader optimization passes, and the benchmark exit criterion remain open.
 
 ---

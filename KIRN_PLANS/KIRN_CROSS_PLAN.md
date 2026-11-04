@@ -1589,6 +1589,10 @@ a wrong arg count flagged.
 > CI now runs the foreign matrix on Ubuntu, macOS, and Windows, including explicit Python and
 > Ruby embedding-library paths. The local `scripts/gates/9_ffi.sh` is Bash 3.x-compatible and
 > validates the same ten fixtures where the toolchains are installed.
+>
+> `kirn bench <file.kn> [runs]` and the in-process `bench(callable, iterations)` builtin now
+> provide repeatable FFI timing without process-start noise; `examples/x-ffi/bench_add.kn` is the
+> checked-in scalar call benchmark used by the integration gate.
 
 **Goal:** harden build performance, diagnostics, and cross-platform robustness across all six
 languages.

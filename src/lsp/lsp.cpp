@@ -557,8 +557,13 @@ std::map<std::string, std::vector<std::string>> buildModuleIndex(const std::stri
             std::ifstream file(it->path()); std::stringstream text; text << file.rdbuf();
             std::string source = text.str();
             std::vector<std::string> names;
-            std::regex pubFn("\\bpub\\s+fn\\s+([A-Za-z_][A-Za-z0-9_]*)");
-            for (std::sregex_iterator match(source.begin(), source.end(), pubFn), end; match != end; ++match) names.push_back((*match)[1].str());
+            kirn::DiagEngine diags;
+            std::unique_ptr<kirn::sema::Checker> checker;
+            auto body = kirn::driver::frontEnd(it->path().string(), source, diags, checker);
+            for (const auto& stmt : body) {
+                if (stmt && stmt->pub && stmt->kind == kirn::ast::StKind::FuncDef &&
+                    !stmt->name.empty()) names.push_back(stmt->name);
+            }
             if (!names.empty()) index[it->path().stem().string()] = std::move(names);
         }
     }

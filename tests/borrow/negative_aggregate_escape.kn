@@ -1,0 +1,8 @@
+# Aggregate construction must preserve the borrow provenance into the local
+# container so a later call cannot silently smuggle the reference out.
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    items = [p];
+    print(items);
+}

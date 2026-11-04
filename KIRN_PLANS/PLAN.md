@@ -848,6 +848,10 @@ valid post-last-use mutation from genuine overlapping shared/mutable borrows.
 Expression `&x` now resolves to a shared `&T` reference, while `*T` remains the raw-pointer
 surface; the call corpus covers non-escaping shared and mutable reference parameters separately
 from escaping reference-returning calls.
+Borrow provenance now also propagates through MIR aggregates, indexing, fields, casts, and phis,
+so a container such as `[p]` cannot erase a local reference before a later escape check. Existing
+runtime weak-field locking/refcount behavior remains covered by the earlier heap/weak tests; its
+strict borrow integration is still an open part of this phase.
 
 ---
 

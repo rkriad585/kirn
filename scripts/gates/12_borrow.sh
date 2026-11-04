@@ -64,6 +64,7 @@ for spec in \
     "negative_ref_return_call.kn:borrow passed to a call" \
     "negative_ref_forward_call.kn:borrow passed to a call" \
     "negative_mut_write_shared.kn:cannot assign through an immutable reference" \
+    "negative_aggregate_escape.kn:borrow passed to a call" \
     "negative_move_after_del.kn:use of moved local after del" \
     "negative_mutate_borrow.kn:cannot mutate a local while it is borrowed" \
     "negative_return.kn:escape:"; do

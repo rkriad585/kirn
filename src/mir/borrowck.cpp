@@ -322,6 +322,33 @@ struct Checker {
                                    ? state.localBorrows[local]
                                    : State::Borrow{};
                     }
+                    const bool carriesBorrow =
+                        in.op == Op::Cast || in.op == Op::Index || in.op == Op::Field ||
+                        in.op == Op::MakeList || in.op == Op::MakeSet ||
+                        in.op == Op::MakeTuple || in.op == Op::MakeDict ||
+                        in.op == Op::MakeStruct || in.op == Op::MakeEnum ||
+                        in.op == Op::Aggregate || in.op == Op::Phi;
+                    if (carriesBorrow) {
+                        State::Borrow joined;
+                        bool found = false;
+                        auto add = [&](Value value) {
+                            const auto borrow = state.borrow(value);
+                            if (!borrow.active) return;
+                            if (!found) {
+                                joined = borrow;
+                                found = true;
+                                return;
+                            }
+                            joined.active = true;
+                            joined.mutableBorrow = joined.mutableBorrow &&
+                                                    borrow.mutableBorrow;
+                            if (joined.sourceLocal != borrow.sourceLocal)
+                                joined.sourceLocal = UINT32_MAX;
+                        };
+                        for (Value value : in.args) add(value);
+                        for (const auto& incoming : in.incoming) add(incoming.val);
+                        if (found) return joined;
+                    }
                     return State::Borrow{};
                 }();
                 if (in.op == Op::Unary && resultBorrow.active &&

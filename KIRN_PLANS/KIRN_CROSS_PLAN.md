@@ -1628,6 +1628,10 @@ a wrong arg count flagged.
 > `examples/x-ffi/go_bench.kn` isolates the dynamic Go boundary for future tuning; repeated
 > host runs currently measure roughly 290–450 ns/call versus 106–146 ns for the corrected C→Go
 > reference harness.
+>
+> The per-platform FFI guide is now checked in at `docs/FFI.md`, covering Linux/macOS/Windows
+> prerequisites, compiler and embedding-library overrides, cache controls, callback declarations,
+> and sandbox/subprocess behavior.
 
 > Native-link verification now covers the compiled-language path end to end. The existing standalone
 > C fixture proves bundled foreign discovery through the runtime loader; native-linked C, C++, Rust,

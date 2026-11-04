@@ -262,6 +262,9 @@ Independent compiled-language FFI imports preload concurrently. Set
 `KIRN_FFI_JOBS=1` for deterministic serial loading or a higher positive value
 to cap the preload workers.
 
+See [the FFI guide](docs/FFI.md) for Linux, macOS, and Windows prerequisites,
+compiler/runtime overrides, callback declarations, and sandbox guidance.
+
 Read the [Pats publishing guide](https://pats-regestry.github.io/pats/) to
 create a Pat, validate it, publish a release, fork the registry, and open a PR.
 

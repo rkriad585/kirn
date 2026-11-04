@@ -3757,6 +3757,24 @@ int buildProgram(const std::string& name, const std::string& version,
     const fs::path launcherPath = outDir / (name + ".cpp");
     writeFile(launcherPath.generic_string(), launcherText);
 
+    // Materialize bundled C/C++ sources referenced by directly lowered extern
+    // calls so the native executable links them instead of using dlopen.
+    std::vector<fs::path> nativeForeignSources;
+    if (nativeText.find("extern \"C\"") != std::string::npos) {
+        for (const auto& [key, text] : embedded) {
+            if (key.rfind("@ffi/", 0) != 0) continue;
+            const std::string rest = key.substr(5);
+            const auto slash = rest.find('/');
+            if (slash == std::string::npos) continue;
+            const std::string language = rest.substr(0, slash);
+            if (language != "c" && language != "cpp") continue;
+            fs::path source = outDir / "ffi" / language / rest.substr(slash + 1);
+            source += language == "cpp" ? ".cpp" : ".c";
+            fs::create_directories(source.parent_path(), ec);
+            if (writeFile(source, text)) nativeForeignSources.push_back(source);
+        }
+    }
+
     // ---- Go-style cross build: one self-contained static binary ----------
     // Compiles the generated launcher TOGETHER WITH the whole Kirn runtime
     // (src/**/*.cpp) using the target's C++ toolchain - the analogue of
@@ -3802,6 +3820,15 @@ int buildProgram(const std::string& name, const std::string& version,
             cmd << (lib.rfind("-", 0) == 0 ? " " + lib : " \"" + lib + "\"");
         for (const auto& flag : opts.foreignLinkFlags) cmd << " " << flag;
     };
+    auto appendNativeForeignSources = [&](std::ostringstream& cmd) {
+        for (const auto& source : nativeForeignSources) {
+            if (source.extension() == ".c")
+                cmd << " -x c";
+            cmd << " \"" << fs::absolute(source).generic_string() << "\"";
+            if (source.extension() == ".c")
+                cmd << " -x c++";
+        }
+    };
     if (havePrebuiltRuntime) {
         const bool wantsObject = opts.compileOnly || opts.obj;
         const std::string outName =
@@ -3827,7 +3854,8 @@ int buildProgram(const std::string& name, const std::string& version,
         fs::path cachedArtifact;
         const bool cacheableHostArtifact = !opts.compileOnly && !opts.emitAsm &&
                                            !opts.dryRun &&
-                                           !std::getenv("KIRN_NO_CACHE");
+                                           !std::getenv("KIRN_NO_CACHE") &&
+                                           nativeForeignSources.empty();
         if (cacheableHostArtifact)
             cachedArtifact = nativeArtifactCachePath(
                 nativeArtifactKey(launcherText, crossCxx, opts,
@@ -3868,6 +3896,7 @@ int buildProgram(const std::string& name, const std::string& version,
             fast << "-o \"" << fs::absolute(outPath).generic_string()
                  << "\" \"" << fs::absolute(launcherCpp).generic_string()
                  << "\"";
+            appendNativeForeignSources(fast);
             if (directNativeMain) {
                 fast << " -static-libgcc -static-libstdc++";
             } else {
@@ -3938,6 +3967,7 @@ int buildProgram(const std::string& name, const std::string& version,
                     << "-static-libgcc -static-libstdc++ -o \""
                     << fs::absolute(outPath).generic_string() << "\" \""
                     << fs::absolute(launcherCpp).generic_string() << "\"";
+            appendNativeForeignSources(command);
             appendForeignGnu(command);
             if (opts.dryRun) {
                 std::cout << command.str() << "\n";
@@ -4032,6 +4062,7 @@ int buildProgram(const std::string& name, const std::string& version,
             r << "-I\"" << srcRoot << "\" ";
             r << "-o \"" << fs::absolute(outName).generic_string() << "\" ";
             r << "\"" << fs::absolute(launcherCpp).generic_string() << "\"";
+            appendNativeForeignSources(r);
             for (const auto& s : srcs) r << " \"" << s << "\"";
             if (ti && ti->isWindows)
                 r << " -lws2_32";

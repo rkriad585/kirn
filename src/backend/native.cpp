@@ -3,6 +3,7 @@
 #include "interp/escapes.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <functional>
 #include <iomanip>
@@ -108,7 +109,8 @@ static bool isNativeTy(const TyP& t) {
            isNativeOptListTy(t) ||
            isStringTy(t) || isListTy(t) || isNativeStructTy(t) ||
            isOptStructTy(t) || isNativeTraitObjTy(t) || isOptTraitObjTy(t) ||
-           isNativeFnTy(t) || isOptFnTy(t);
+           isNativeFnTy(t) || isOptFnTy(t) ||
+           (t && t->k == TyK::Ptr && t->inner && t->inner->k == TyK::Char);
 }
 static bool isNativeMatOperand(const TyP& t) {
     if (!t || t->k != TyK::List || t->args.empty()) return false;
@@ -198,6 +200,8 @@ static std::string cppTy(const TyP& t) {
             if (in.empty()) return "";
             return "std::optional<" + in + ">";
         }
+        case TyK::Ptr:
+            return (t->inner && t->inner->k == TyK::Char) ? "const char*" : "void*";
         default:         return "";
     }
 }
@@ -299,6 +303,32 @@ public:
     }
 
     std::unordered_map<const ast::Stmt*, NativeFunc> lower() {
+        // Register typed extern declarations first.  Native calls can then use
+        // the same fixed-point analysis as Kirn-to-Kirn calls, while the
+        // declaration itself is emitted as an unmangled C-ABI prototype.
+        for (const auto& s : *prog_) {
+            if (s->kind != StKind::FuncDef || !s->externDef ||
+                s->externSymbol.empty() || !validCAbiName(s->externSymbol))
+                continue;
+            TyP rt = s->ret ? declTy(s->ret, &traitNames_) : sema::noneTy();
+            if (!isNoneTy(rt) && !directExternTy(rt)) continue;
+            NativeFunc nf;
+            nf.fn = s.get();
+            nf.name = s->name;
+            nf.cName = s->externSymbol;
+            nf.externSymbol = s->externSymbol;
+            nf.isExtern = true;
+            nf.retCpp = (rt && rt->k != TyK::None) ? cppTy(rt) : std::string();
+            bool ok = true;
+            for (const auto& p : s->params) {
+                if (p.variadic || p.defaultValue || !p.type) { ok = false; break; }
+                TyP pt = declTy(p.type, &traitNames_);
+                if (!directExternTy(pt)) { ok = false; break; }
+                nf.params.push_back(p.name);
+                nf.pTypes.push_back(cppTy(pt));
+            }
+            if (ok && !nf.cName.empty()) lowered_[s.get()] = std::move(nf);
+        }
         bool changed = true;
         while (changed) {
             changed = false;
@@ -325,6 +355,19 @@ private:
     std::set<std::string> moduleNames_;
     std::set<std::string> traitNames_;
     std::vector<std::tuple<std::string, std::string, const ast::Stmt*>> methods_;
+
+    static bool validCAbiName(const std::string& name) {
+        if (name.empty() || !(std::isalpha((unsigned char)name[0]) || name[0] == '_'))
+            return false;
+        for (char c : name)
+            if (!(std::isalnum((unsigned char)c) || c == '_')) return false;
+        return true;
+    }
+
+    static bool directExternTy(const TyP& t) {
+        return isScalarTy(t) ||
+               (t && t->k == TyK::Ptr && t->inner && t->inner->k == TyK::Char);
+    }
 
     TyP typeOf(const ast::Expr& e) const { return chk_->typeOf(e); }
 
@@ -1137,7 +1180,19 @@ public:
         for (const auto& s : prog) {
             if (s->kind == StKind::FuncDef) {
                 auto it = lowered_->find(s.get());
-                if (it != lowered_->end()) emitFunction(*s, it->second);
+                if (it != lowered_->end()) {
+                    if (it->second.isExtern) {
+                        const auto& nf = it->second;
+                        out_ << "extern \"C\" "
+                             << (nf.retCpp.empty() ? "void" : nf.retCpp)
+                             << " " << nf.externSymbol << "(";
+                        for (size_t i = 0; i < nf.pTypes.size(); ++i)
+                            out_ << (i ? ", " : "") << nf.pTypes[i];
+                        out_ << ");\n";
+                    } else {
+                        emitFunction(*s, it->second);
+                    }
+                }
             } else if (s->kind == StKind::StructDef || s->kind == StKind::ImplDef) {
                 for (const auto& m : s->body) {
                     auto it = lowered_->find(m.get());
@@ -2113,7 +2168,8 @@ void out_registerAll(
     // emit registration by function name to keep the generated TU reproducible.
     std::vector<const NativeFunc*> ordered;
     ordered.reserve(lowered.size());
-    for (auto& [fn, nf] : lowered) ordered.push_back(&nf);
+    for (auto& [fn, nf] : lowered)
+        if (!nf.isExtern) ordered.push_back(&nf);
     std::sort(ordered.begin(), ordered.end(),
               [](const NativeFunc* a, const NativeFunc* b) {
                   return a->name < b->name;

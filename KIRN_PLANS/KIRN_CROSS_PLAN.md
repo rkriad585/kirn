@@ -1617,9 +1617,11 @@ a wrong arg count flagged.
 > therefore the ratified “below every reference binding” performance requirement remains an open
 > optimization task and is not claimed complete by the fixture matrix alone.
 
-> Native-link verification now also covers a standalone `kirn build --native` C fixture: the build
-> path links `libkirn_ffi.a` and bundles foreign source sections so `use from c:...` works after the
-> executable is moved away from the source tree.
+> Native-link verification now covers two distinct paths. The existing standalone C fixture proves
+> bundled foreign discovery through the runtime loader; `examples/x-ffi/native_linked.kn` proves the
+> scalar `@[extern("library", "symbol")]` fast path: native codegen emits an `extern "C"` prototype,
+> materializes bundled C/C++ source, and links it into the executable. The dynamic six-language
+> path remains the compatibility fallback for aggregates, embedded VMs, and subprocess adapters.
 
 **Goal:** harden build performance, diagnostics, and cross-platform robustness across all six
 languages.

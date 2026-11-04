@@ -1,0 +1,8 @@
+use import c:math_util_auto;
+
+@[extern("math_util_auto", "kirn_add")]
+extern fn kirn_add(a: i64, b: i64) -> i64;
+
+fn main() -> none {
+    print(kirn_add(20, 22));
+}

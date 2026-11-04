@@ -46,6 +46,8 @@ struct NativeFunc {
     std::vector<std::string> retFnParamTypes;
     std::string retFnReturnType;
     std::string retCpp;              // "int64_t"/"double"/"bool"/"char32_t"/"" (none)
+    bool isExtern = false;
+    std::string externSymbol;
 };
 
 struct NativeProgram {

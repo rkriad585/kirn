@@ -62,6 +62,15 @@ struct Checker {
         }
     }
 
+    static const FunctionBorrowState::Borrow* borrowedLocal(
+        const FunctionBorrowState& state, uint32_t local) {
+        for (const auto& b : state.valueBorrows)
+            if (b.active && b.sourceLocal == local) return &b;
+        for (const auto& b : state.localBorrows)
+            if (b.active && b.sourceLocal == local) return &b;
+        return nullptr;
+    }
+
     void run() {
         for (const Func& f : program.funcs) runFunction(f);
     }
@@ -146,6 +155,9 @@ struct Checker {
                 if (in.op == Op::Move) {
                     uint32_t local = 0;
                     if (localIndex(in, local) && local < state.localMoved.size()) {
+                        if (const auto* borrow = borrowedLocal(state, local))
+                            bad(in, "cannot move a local while it is borrowed",
+                                &borrow->origin, "borrow created here");
                         state.localMoved[local] = true;
                         state.localBorrows[local] = {};
                     }
@@ -162,8 +174,12 @@ struct Checker {
                 if (in.op == Op::Store && !in.args.empty()) {
                     uint32_t local = 0;
                     const bool isLocalStore = localIndex(in, local);
-                    if (isLocalStore && local < state.localBorrows.size())
+                    if (isLocalStore && local < state.localBorrows.size()) {
+                        if (const auto* borrow = borrowedLocal(state, local))
+                            bad(in, "cannot mutate a local while it is borrowed",
+                                &borrow->origin, "borrow created here");
                         state.localBorrows[local] = state.borrow(in.args[0]);
+                    }
                     if (isLocalStore && local < state.localMoved.size())
                         state.localMoved[local] = false;
                     if (!isLocalStore && state.borrow(in.args[0]).active) {

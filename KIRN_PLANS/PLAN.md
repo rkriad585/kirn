@@ -826,8 +826,10 @@ region inference — the "advanced like Rust" differentiator.
 borrow-check pipeline and renders strict failures through the normal diagnostic renderer. MIR
 borrow violations retain the borrow origin as a secondary note, and
 `scripts/gates/12_borrow.sh` covers an in-scope positive borrow, call escape, move-after-`del`,
-return escape, and a non-strict runtime regression. This is an incremental checkpoint toward the
-full region/aliasing work; the phase is not marked complete until those rules are implemented.
+mutation-while-borrowed, return escape, and a non-strict runtime regression. The MIR checker now
+conservatively rejects writes and moves through a borrowed local. This is an incremental checkpoint
+toward the full region/aliasing work; the phase is not marked complete until those rules are
+implemented.
 
 ---
 

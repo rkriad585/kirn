@@ -1,0 +1,9 @@
+# Strict MIR borrow checking rejects mutation of a local while a reference to it
+# remains live. The first implementation is deliberately conservative: the
+# borrow remains live through the function, which is safe until NLL is added.
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    x = 2;
+    print(*p);
+}

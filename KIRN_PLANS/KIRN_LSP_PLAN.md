@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** DRAFT (roadmap, not yet executed)
+- **Status:** Phase 0 complete; Phases 1-9 remain (active implementation roadmap)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -250,7 +250,7 @@ Each phase is independently shippable and ends with a working, testable server.
 
 ### Phase 0 â€” Scaffold, transport, initialization
 
-**Goal:** a `kirn-lsp` binary that handshakes with an LSP client, logs traffic, and cleanly shuts down (reuse kirnc library, no third shipped binary).
+**Goal:** the existing `kirn lsp` command handshakes with an LSP client, logs traffic, and cleanly shuts down (reuse kirnc library, no third shipped binary).
 
 **Problem being solved:** there is no LSP server today; the first deliverable is
 a correct wire protocol so every later phase plugs into a stable transport.
@@ -307,7 +307,7 @@ Frame Transport::read() {
 
 **Kirn-style example (minimal `.kn` context + JSON-RPC):**
 
-```kirn
+```kn
 # minimal context for editor session
 mod lsp_demo {
   pub fn ping(x: Int) -> Int { x + 1 }
@@ -327,7 +327,7 @@ mod lsp_demo {
 
 **Kirn-style example (`.kn` + LSP publishDiagnostics):**
 
-```kirn
+```kn
 fn main() {
   x = 10  # inference example
   y: Str = x  # type mismatch
@@ -388,7 +388,7 @@ fn add(a: Int, b: Int) -> Int { a + b }
 
 **Kirn-style example + semantic tokens request:**
 
-```kirn
+```kn
 fn f() {
   var x: Int = 1
   var y = x + 1
@@ -408,7 +408,7 @@ fn f() {
 
 **Kirn-style example (`.kn` + definition):**
 
-```kirn
+```kn
 fn add(a: Int, b: Int) -> Int { a + b }
 var x = add(1,2)
 ```
@@ -490,7 +490,7 @@ highest-value LSP feature and directly exercises the reused compiler.
 
 **Kirn-style example (minimal `.kn` context + JSON-RPC):**
 
-```kirn
+```kn
 # minimal context for editor session
 mod lsp_demo {
   pub fn ping(x: Int) -> Int { x + 1 }
@@ -510,7 +510,7 @@ mod lsp_demo {
 
 **Kirn-style example (`.kn` + LSP publishDiagnostics):**
 
-```kirn
+```kn
 fn main() {
   x = 10  # inference example
   y: Str = x  # type mismatch
@@ -540,7 +540,7 @@ fn main() {
 
 **Kirn-style example + hover/completion:**
 
-```kirn
+```kn
 fn add(a: Int, b: Int) -> Int { a + b }
 ```
 
@@ -571,7 +571,7 @@ fn add(a: Int, b: Int) -> Int { a + b }
 
 **Kirn-style example + semantic tokens request:**
 
-```kirn
+```kn
 fn f() {
   var x: Int = 1
   var y = x + 1
@@ -591,7 +591,7 @@ fn f() {
 
 **Kirn-style example (`.kn` + definition):**
 
-```kirn
+```kn
 fn add(a: Int, b: Int) -> Int { a + b }
 var x = add(1,2)
 ```
@@ -662,7 +662,7 @@ publishing for multiple URIs.
 
 **Kirn-style example (minimal `.kn` context + JSON-RPC):**
 
-```kirn
+```kn
 # minimal context for editor session
 mod lsp_demo {
   pub fn ping(x: Int) -> Int { x + 1 }
@@ -682,7 +682,7 @@ mod lsp_demo {
 
 **Kirn-style example (`.kn` + LSP publishDiagnostics):**
 
-```kirn
+```kn
 fn main() {
   x = 10  # inference example
   y: Str = x  # type mismatch
@@ -712,7 +712,7 @@ fn main() {
 
 **Kirn-style example + hover/completion:**
 
-```kirn
+```kn
 fn add(a: Int, b: Int) -> Int { a + b }
 ```
 
@@ -743,7 +743,7 @@ fn add(a: Int, b: Int) -> Int { a + b }
 
 **Kirn-style example + semantic tokens request:**
 
-```kirn
+```kn
 fn f() {
   var x: Int = 1
   var y = x + 1
@@ -763,7 +763,7 @@ fn f() {
 
 **Kirn-style example (`.kn` + definition):**
 
-```kirn
+```kn
 fn add(a: Int, b: Int) -> Int { a + b }
 var x = add(1,2)
 ```
@@ -840,7 +840,7 @@ ret, required, variadic}`; emit `SignatureInformation` with parameter labels
 
 **Kirn-style example (minimal `.kn` context + JSON-RPC):**
 
-```kirn
+```kn
 # minimal context for editor session
 mod lsp_demo {
   pub fn ping(x: Int) -> Int { x + 1 }

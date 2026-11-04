@@ -155,6 +155,7 @@ target_link_libraries(kirn_backend PUBLIC kirn_sema)
 # interpreter, and native backend.
 add_library(kirn_driver STATIC
     src/driver/driver.cpp
+    src/lsp/lsp.cpp
 )
 target_link_libraries(kirn_driver PUBLIC kirn_interp kirn_backend kirn_prepro kirn_hir kirn_mir)
 if(WIN32)

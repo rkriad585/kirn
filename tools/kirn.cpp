@@ -25,6 +25,7 @@
 // share one implementation of the pipeline rather than two that drift.
 
 #include "driver/driver.h"
+#include "lsp/lsp.h"
 #include "ast/ast.h"
 #include "support/diag.h"
 
@@ -2015,7 +2016,7 @@ void lspReply(const std::string& body) {
               << std::flush;
 }
 
-int cmdLsp() {
+int cmdLspLegacy() {
     std::map<std::string, std::string> open;
     std::string header, payload;
     while (std::getline(std::cin, header)) {
@@ -2099,6 +2100,23 @@ int cmdLsp() {
         }
     }
     return 0;
+}
+
+int cmdLsp(const std::vector<std::string>& args) {
+    std::string logPath;
+    for (size_t i = 1; i < args.size(); ++i) {
+        if (args[i] == "--stdio") continue;
+        if (args[i] == "--help") {
+            std::cout << "usage: kirn lsp [--stdio] [--log=PATH]\n";
+            return 0;
+        }
+        if (args[i].rfind("--log=", 0) == 0) logPath = args[i].substr(6);
+        else {
+            std::cerr << "kirn lsp: unknown option: " << args[i] << "\n";
+            return 64;
+        }
+    }
+    return kirn::lsp::runStdio(std::cin, std::cout, logPath);
 }
 
 
@@ -2550,11 +2568,7 @@ int main(int argc, char** argv) {
         return cmdPublish();
     }
     if (cmd == "lsp") {
-        if (args.size() != 1) {
-            std::cerr << "usage: kirn lsp\n";
-            return 64;
-        }
-        return cmdLsp();
+        return cmdLsp(args);
     }
     if (cmd == "install" || cmd == "i") {
         bool global_ = false;

@@ -18,6 +18,7 @@
 #include <set>
 #include <filesystem>
 #include <functional>
+#include <regex>
 
 namespace kirn::lsp {
 namespace {
@@ -187,6 +188,77 @@ void publishDiagnostics(std::ostream& out, const std::string& uri,
                Json{uri}.dump() + ",\"diagnostics\":" + items + "}}");
 }
 
+std::string wordAt(const std::string& source, int line, int character) {
+    size_t start = 0;
+    for (int i = 0; i < line && start < source.size(); ++i) {
+        size_t nl = source.find('\n', start);
+        if (nl == std::string::npos) return {};
+        start = nl + 1;
+    }
+    size_t pos = std::min(start + static_cast<size_t>(std::max(character, 0)), source.size());
+    size_t left = pos, right = pos;
+    while (left > start && (std::isalnum(static_cast<unsigned char>(source[left - 1])) || source[left - 1] == '_')) --left;
+    while (right < source.size() && (std::isalnum(static_cast<unsigned char>(source[right])) || source[right] == '_')) ++right;
+    return source.substr(left, right - left);
+}
+
+std::string hoverResult(const std::string& source, int line, int character) {
+    const std::string word = wordAt(source, line, character);
+    if (word.empty()) return "null";
+    std::smatch match;
+    std::regex fn("\\bfn\\s+" + word + "\\s*\\(([^)]*)\\)\\s*(?:->\\s*([A-Za-z0-9_\\[\\]]+))?");
+    if (std::regex_search(source, match, fn)) {
+        std::string signature = "fn " + word + "(" + match[1].str() + ")";
+        if (match.size() > 2 && match[2].matched) signature += " -> " + match[2].str();
+        return "{\"contents\":{\"kind\":\"markdown\",\"value\":\"```kirn\\n" +
+               Json{signature}.dump().substr(1, Json{signature}.dump().size() - 2) +
+               "\\n```\"}}";
+    }
+    std::regex binding("\\b(?:var|const)\\s+" + word + "\\s*(?::\\s*([A-Za-z0-9_\\[\\]]+))?");
+    if (std::regex_search(source, match, binding)) {
+        std::string type = match.size() > 1 && match[1].matched ? match[1].str() : "inferred";
+        std::string value = word + " : " + type;
+        return "{\"contents\":{\"kind\":\"markdown\",\"value\":" + Json{value}.dump() + "}}";
+    }
+    static const std::set<std::string> builtins = {"Int","Float","Bool","Str","String","Char","none","true","false","print","len","range"};
+    if (builtins.count(word)) return "{\"contents\":{\"kind\":\"markdown\",\"value\":" + Json{word + " (Kirn builtin)"}.dump() + "}}";
+    return "null";
+}
+
+std::string completionResult(const std::string& source, int line, int character) {
+    std::string prefix = wordAt(source, line, character);
+    static const char* words[] = {"fn","var","const","if","else","while","for","in","match","return","raise","try","catch","defer","struct","enum","trait","impl","import","pub","true","false","none","print","len","range","spawn","await"};
+    std::set<std::string> labels;
+    for (const char* word : words) labels.insert(word);
+    std::regex names("\\b(?:fn|var|const)\\s+([A-Za-z_][A-Za-z0-9_]*)");
+    for (std::sregex_iterator it(source.begin(), source.end(), names), end; it != end; ++it) labels.insert((*it)[1].str());
+    std::string items = "["; bool first = true;
+    for (const auto& label : labels) {
+        if (!prefix.empty() && label.rfind(prefix, 0) != 0) continue;
+        if (!first) items += ",";
+        first = false;
+        items += "{\"label\":" + Json{label}.dump() + ",\"kind\":14,\"detail\":\"Kirn symbol\"}";
+    }
+    return "{\"isIncomplete\":false,\"items\":" + items + "]}";
+}
+
+std::string signatureResult(const std::string& source, int line, int character) {
+    size_t offset = 0, lineStart = 0;
+    for (int i = 0; i < line && lineStart < source.size(); ++i) lineStart = source.find('\n', lineStart) + 1;
+    offset = std::min(lineStart + static_cast<size_t>(std::max(character, 0)), source.size());
+    size_t open = source.rfind('(', offset);
+    if (open == std::string::npos) return "null";
+    size_t nameEnd = open; while (nameEnd > 0 && std::isspace(static_cast<unsigned char>(source[nameEnd - 1]))) --nameEnd;
+    size_t nameStart = nameEnd; while (nameStart > 0 && (std::isalnum(static_cast<unsigned char>(source[nameStart - 1])) || source[nameStart - 1] == '_')) --nameStart;
+    std::string name = source.substr(nameStart, nameEnd - nameStart);
+    std::regex fn("\\bfn\\s+" + name + "\\s*\\(([^)]*)\\)\\s*(?:->\\s*([A-Za-z0-9_\\[\\]]+))?");
+    std::smatch match; if (!std::regex_search(source, match, fn)) return "null";
+    std::string label = name + "(" + match[1].str() + ")";
+    if (match.size() > 2 && match[2].matched) label += " -> " + match[2].str();
+    int active = 0; for (size_t i = open + 1; i < offset; ++i) if (source[i] == ',') ++active;
+    return "{\"signatures\":[{\"label\":" + Json{label}.dump() + "}],\"activeSignature\":0,\"activeParameter\":" + std::to_string(active) + "}";
+}
+
 }  // namespace
 
 int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
@@ -233,9 +305,30 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
                 root = rootUriText.substr(7);
                 lint = readLintConfig(root);
             }
-            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2}}}");
+            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]}}}");
         } else if (name == "initialized" || name == "$/cancelRequest") {
             continue;
+        } else if (name == "textDocument/hover" && params) {
+            const Json* doc = params->get("textDocument");
+            const Json* pos = params->get("position");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
+            int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
+            reply(hoverResult(open[uri], line, character));
+        } else if (name == "textDocument/completion" && params) {
+            const Json* doc = params->get("textDocument");
+            const Json* pos = params->get("position");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
+            int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
+            reply(completionResult(open[uri], line, character));
+        } else if (name == "textDocument/signatureHelp" && params) {
+            const Json* doc = params->get("textDocument");
+            const Json* pos = params->get("position");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
+            int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
+            reply(signatureResult(open[uri], line, character));
         } else if (name == "textDocument/didOpen" && params) {
             const Json* doc = params->get("textDocument");
             if (doc) {

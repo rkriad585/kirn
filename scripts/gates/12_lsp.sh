@@ -40,8 +40,9 @@ while data:
 
 assert messages[0]["id"] == "hello"
 assert messages[0]["result"]["capabilities"]["textDocumentSync"]["change"] == 2
-assert messages[1]["id"] == 7 and messages[1]["error"]["code"] == -32601
-assert messages[2] == {"jsonrpc":"2.0", "id":8, "result":None}
-assert len(messages) == 3
-print("lsp phase 0: 3 responses passed")
+assert messages[1]["method"] == "client/registerCapability"
+assert messages[2]["id"] == 7 and messages[2]["error"]["code"] == -32601
+assert messages[3] == {"jsonrpc":"2.0", "id":8, "result":None}
+assert len(messages) == 4
+print("lsp phase 0: transport and client registration passed")
 PY

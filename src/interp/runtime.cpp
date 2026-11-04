@@ -2510,6 +2510,29 @@ void Interpreter::installBuiltins() {
         return Value::ffiPointer(address);
     });
 
+    // In-process benchmark primitive used by `kirn bench` fixtures. Keeping
+    // the loop inside one interpreter removes process-start and module-load
+    // noise from the reported FFI call measurement.
+    globals_->vars["bench"] = biFn({"fn", "iterations"}, [this](std::vector<Value>& a) -> Value {
+        if (a.size() != 2 || (a[0].k != VK::Fn && a[0].k != VK::Builtin) ||
+            a[1].k != VK::Int || a[1].i <= 0)
+            panicHere("bench() expects a callable and a positive iteration count");
+        const int64_t iterations = a[1].i;
+        Value last = Value::none();
+        auto start = std::chrono::steady_clock::now();
+        for (int64_t i = 0; i < iterations; ++i)
+            last = callValue(a[0], {}, 0, 0);
+        auto end = std::chrono::steady_clock::now();
+        const auto nanos = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+        Value result = Value::dict();
+        result.map->emplace_back(Value::str("iterations"), Value::integer(iterations));
+        result.map->emplace_back(Value::str("elapsed_ns"), Value::integer(nanos));
+        result.map->emplace_back(Value::str("per_call_ns"),
+                                  Value::floating(static_cast<double>(nanos) / iterations));
+        result.map->emplace_back(Value::str("last"), std::move(last));
+        return result;
+    });
+
     // keyword/named constants used as plain identifiers
     globals_->vars["nil"] = Value::none();
     globals_->vars["NaN"] = Value::floating(NAN);

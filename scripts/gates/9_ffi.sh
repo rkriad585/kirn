@@ -41,4 +41,8 @@ for item in "${fixtures[@]}"; do
   fi
 done
 
-echo "GATE RESULT: ${#fixtures[@]} FFI fixtures passed"
+benchmark=$("$RUNNER" bench examples/x-ffi/bench_add.kn 2)
+printf 'PASS  %-20s %s\n' 'bench_add.kn' "$benchmark"
+grep -Fq 'bench examples/x-ffi/bench_add.kn runs=2' <<< "$benchmark"
+
+echo "GATE RESULT: FFI fixtures plus benchmark passed"

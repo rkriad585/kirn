@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -307,6 +308,52 @@ int cmdBindgen(const std::string& header) {
         std::cerr << "kirn bindgen: no supported prototypes found in '" << header << "'\n";
         return 1;
     }
+    return 0;
+}
+
+int cmdBench(const std::vector<std::string>& args) {
+    if (args.size() < 2 || args.size() > 3) {
+        std::cerr << "usage: kirn bench <file.kn|dir> [iterations]\n";
+        return 64;
+    }
+    size_t iterations = 10;
+    if (args.size() == 3) {
+        try { iterations = static_cast<size_t>(std::stoul(args[2])); }
+        catch (...) { std::cerr << "kirn bench: iterations must be a positive integer\n"; return 64; }
+    }
+    if (iterations == 0 || iterations > 10000) {
+        std::cerr << "kirn bench: iterations must be in 1..10000\n";
+        return 64;
+    }
+    fs::path file(args[1]);
+    if (fs::is_directory(file)) {
+        Manifest m = readManifest(file);
+        std::string entry = resolveEntry(m, file);
+        if (entry.empty()) { std::cerr << "kirn bench: no entry point found\n"; return 66; }
+        file /= entry;
+    }
+    std::string scriptDir = fs::is_directory(args[1]) ? args[1] : file.parent_path().string();
+    auto dirs = libDirsFor(scriptDir);
+    std::string parent = file.parent_path().string();
+    if (!parent.empty() && parent != "." && parent != scriptDir)
+        dirs.insert(dirs.begin(), parent);
+    std::vector<double> samples;
+    samples.reserve(iterations);
+    for (size_t i = 0; i < iterations; ++i) {
+        auto start = std::chrono::steady_clock::now();
+        int rc = runProgram(file.string(), dirs);
+        auto end = std::chrono::steady_clock::now();
+        if (rc != 0) return rc;
+        samples.push_back(std::chrono::duration<double, std::milli>(end - start).count());
+    }
+    std::sort(samples.begin(), samples.end());
+    double total = 0.0;
+    for (double sample : samples) total += sample;
+    std::cout << "bench " << file.string() << " runs=" << iterations
+              << " min_ms=" << samples.front()
+              << " median_ms=" << samples[samples.size() / 2]
+              << " mean_ms=" << total / samples.size()
+              << " max_ms=" << samples.back() << "\n";
     return 0;
 }
 
@@ -2374,6 +2421,7 @@ int main(int argc, char** argv) {
         }
         return cmdBindgen(args[1]);
     }
+    if (cmd == "bench") return cmdBench(args);
 
     // The orchestrator keeps package/scaffold/test/doc operations, while the
     // compiler driver owns the shared check/run/build stage grammar. Keep

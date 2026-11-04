@@ -4376,6 +4376,7 @@ void usage() {
         << "  kirn test [.|file|dir ...]       run *_test.kn files\n"
         << "  kirn fmt [--check|-d|-w] [path] format .kn files deterministically\n"
         << "  kirn check [flags] <file.kn>     lex, parse, and type-check one file\n"
+        << "  kirn bench <file.kn> [runs]      measure repeated program/FFI runs\n"
         << "  kirn lint [flags] <file.kn>      type-check and report lint diagnostics\n"
         << "  kirn repl                        evaluate snippats interactively\n"
         << "  kirn env                         print effective toolchain and cache settings\n"

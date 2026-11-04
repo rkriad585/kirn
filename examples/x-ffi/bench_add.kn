@@ -1,0 +1,11 @@
+use import c:math_util;
+
+fn main() -> none {
+    fn once() -> i64 {
+        return math_util.kirn_add(20, 22);
+    }
+    result = bench(once, 10000);
+    assert_eq(result["iterations"], 10000);
+    assert_eq(result["last"], 42);
+    print(result["per_call_ns"]);
+}

@@ -71,6 +71,15 @@ struct Json {
     }
 };
 
+struct IndexedSymbol {
+    std::string name;
+    std::string uri;
+    int line = 0;
+    int character = 0;
+};
+
+using ModuleIndex = std::map<std::string, std::vector<IndexedSymbol>>;
+
 class Parser {
     const std::string& s; size_t p = 0;
     void ws() { while (p < s.size() && std::isspace(static_cast<unsigned char>(s[p]))) ++p; }
@@ -390,14 +399,14 @@ std::string importedHoverResult(const std::string& uri, const std::string& sourc
 }
 
 std::string completionResult(const std::string& source, int line, int character,
-                             const std::map<std::string, std::vector<std::string>>& modules) {
+                             const ModuleIndex& modules) {
     std::string prefix = wordAt(source, line, character);
     static const char* words[] = {"fn","var","const","if","else","while","for","in","match","return","raise","try","catch","defer","struct","enum","trait","impl","import","pub","true","false","none","print","len","range","spawn","await"};
     std::set<std::string> labels;
     for (const char* word : words) labels.insert(word);
     for (const auto& [module, names] : modules) {
         labels.insert(module);
-        for (const auto& name : names) labels.insert(name);
+        for (const auto& name : names) labels.insert(name.name);
     }
     std::regex names("\\b(?:fn|var|const)\\s+([A-Za-z_][A-Za-z0-9_]*)");
     for (std::sregex_iterator it(source.begin(), source.end(), names), end; it != end; ++it) labels.insert((*it)[1].str());
@@ -413,7 +422,7 @@ std::string completionResult(const std::string& source, int line, int character,
 
 std::string checkerCompletionResult(const std::string& uri, const std::string& source,
                                     int line, int character,
-                                    const std::map<std::string, std::vector<std::string>>& modules) {
+                                    const ModuleIndex& modules) {
     kirn::DiagEngine diags;
     std::unique_ptr<kirn::sema::Checker> checker;
     auto body = kirn::driver::frontEnd(uri, source, diags, checker);
@@ -483,7 +492,10 @@ std::string checkerCompletionResult(const std::string& uri, const std::string& s
                 addBinding(headerTokens[j].text, "parameter");
         }
     }
-    for (const auto& [module, names] : modules) { labels.insert(module); for (const auto& name : names) labels.insert(name); }
+    for (const auto& [module, names] : modules) {
+        labels.insert(module);
+        for (const auto& name : names) labels.insert(name.name);
+    }
     std::string items = "["; bool first = true;
     for (const auto& label : labels) {
         if (!prefix.empty() && label.rfind(prefix, 0) != 0) continue;
@@ -647,8 +659,8 @@ std::string documentSymbols(const std::string& source) {
     return out + "]";
 }
 
-std::map<std::string, std::vector<std::string>> buildModuleIndex(const std::string& root) {
-    std::map<std::string, std::vector<std::string>> index;
+ModuleIndex buildModuleIndex(const std::string& root) {
+    ModuleIndex index;
     std::vector<std::filesystem::path> roots;
     if (!root.empty()) {
         // Keep the project/package roots ahead of the fallback stdlib so a
@@ -669,13 +681,29 @@ std::map<std::string, std::vector<std::string>> buildModuleIndex(const std::stri
             if (ec || !it->is_regular_file(ec) || it->path().extension() != ".kn") continue;
             std::ifstream file(it->path()); std::stringstream text; text << file.rdbuf();
             std::string source = text.str();
-            std::vector<std::string> names;
+            std::vector<IndexedSymbol> names;
             kirn::DiagEngine diags;
             std::unique_ptr<kirn::sema::Checker> checker;
             auto body = kirn::driver::frontEnd(it->path().string(), source, diags, checker);
             for (const auto& stmt : body) {
                 if (stmt && stmt->pub && stmt->kind == kirn::ast::StKind::FuncDef &&
-                    !stmt->name.empty()) names.push_back(stmt->name);
+                    !stmt->name.empty()) {
+                    int line = stmt->span.line ? static_cast<int>(stmt->span.line) - 1 : 0;
+                    int character = stmt->span.col ? static_cast<int>(stmt->span.col) - 1 : 0;
+                    auto tokens = syntaxTokens(source, it->path().string());
+                    for (const auto& token : tokens) {
+                        if (token.kind == kirn::Tok::Ident && token.text == stmt->name &&
+                            token.line >= stmt->span.line &&
+                            (!stmt->span.endLine || token.line <= stmt->span.endLine)) {
+                            line = token.line ? static_cast<int>(token.line) - 1 : 0;
+                            character = token.col ? static_cast<int>(token.col) - 1 : 0;
+                            break;
+                        }
+                    }
+                    names.push_back({stmt->name,
+                                     "file://" + std::filesystem::absolute(it->path()).generic_string(),
+                                     line, character});
+                }
             }
             if (!names.empty() && !index.count(it->path().stem().string()))
                 index[it->path().stem().string()] = std::move(names);
@@ -684,15 +712,20 @@ std::map<std::string, std::vector<std::string>> buildModuleIndex(const std::stri
     return index;
 }
 
-std::string workspaceSymbolsResult(const std::map<std::string, std::vector<std::string>>& modules,
+std::string workspaceSymbolsResult(const ModuleIndex& modules,
                                    const std::map<std::string, std::string>& open,
                                    const std::string& query) {
     std::string out = "["; bool first = true;
     for (const auto& [module, names] : modules) for (const auto& name : names) {
-        if (!query.empty() && name.find(query) == std::string::npos && module.find(query) == std::string::npos) continue;
+        if (!query.empty() && name.name.find(query) == std::string::npos && module.find(query) == std::string::npos) continue;
         if (!first) out += ",";
         first = false;
-        out += "{\"name\":" + Json{name}.dump() + ",\"kind\":12,\"containerName\":" + Json{module}.dump() + "}";
+        out += "{\"name\":" + Json{name.name}.dump() + ",\"kind\":12,\"containerName\":" + Json{module}.dump() +
+               ",\"location\":{\"uri\":" + Json{name.uri}.dump() +
+               ",\"range\":{\"start\":{\"line\":" + std::to_string(name.line) +
+               ",\"character\":" + std::to_string(name.character) +
+               "},\"end\":{\"line\":" + std::to_string(name.line) +
+               ",\"character\":" + std::to_string(name.character + static_cast<int>(name.name.size())) + "}}}}";
     }
     for (const auto& [uri, source] : open) {
         for (const auto& decl : declarations(source, uri)) {
@@ -1066,7 +1099,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
     std::map<std::string, std::string> open;
     std::string root;
     kirn::sema::LintConfig lint;
-    std::map<std::string, std::vector<std::string>> modules;
+    ModuleIndex modules;
     std::map<std::string, std::string> analysisCache;
     std::map<std::string, std::string> moduleSources;
     std::map<std::string, std::string> semanticResults;

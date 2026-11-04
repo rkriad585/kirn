@@ -41,7 +41,9 @@ while data:
     if value.get("id") == 2:
         symbols = value["result"]
 assert symbols is not None, result.stdout
-assert any(item["name"] == "packageFn" and item.get("containerName") == "widget"
+assert any(item["name"] == "packageFn" and item.get("containerName") == "widget" and
+           item["location"]["uri"].endswith("/pats/widget.kn") and
+           item["location"]["range"]["start"] == {"line": 0, "character": 7}
            for item in symbols), symbols
-print("lsp stdlib/package index: project package symbols passed")
+print("lsp stdlib/package index: project package symbols and locations passed")
 PY

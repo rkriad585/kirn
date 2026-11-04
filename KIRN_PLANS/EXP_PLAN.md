@@ -576,6 +576,15 @@ conditional expressions, comprehensions, match guards, and bytecode control
 flow. `__Bool` must return `Bool`, matching the checker contract and the
 interpreter/VM behavior.
 
+The dispatcher also covers user-defined indexing and iteration: `__Index`
+handles `value[index]`, while `__Next` is accepted by the existing
+`Iterator.next() -> T?` protocol used by `for` loops. Kirn keeps `__Iter`
+reserved for a future iterator-object protocol because the current language
+model asks iterable values for their next item directly; `__Next` therefore
+provides the current `__CapCase` spelling without changing iteration state
+semantics. Regression coverage for both paths is in the same fixture and
+gate.
+
 ---
 
 ### Phase 3

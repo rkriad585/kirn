@@ -13,27 +13,32 @@ fi
 echo "=== gate 9: cross-language FFI matrix ==="
 "$RUNNER" ffi --doctor
 
-declare -A expected=(
-  [c_basic.kn]=42
-  [c_array.kn]='[2, 3, 4]'
-  [cpp_basic.kn]=42
-  [rust_basic.kn]=42
-  [go_basic.kn]=42
-  [python_basic.kn]=42
-  [ruby_basic.kn]=42
-  [callback.kn]=22
-  [packed.kn]=42
-  [go_embed.kn]=42
+fixtures=(
+  'c_basic.kn|42'
+  'c_array.kn|[2, 3, 4]'
+  'cpp_basic.kn|42'
+  'rust_basic.kn|42'
+  'go_basic.kn|42'
+  'python_basic.kn|42'
+  'ruby_basic.kn|42'
+  'callback.kn|22'
+  'packed.kn|42'
+  'go_embed.kn|42'
 )
 
-for fixture in "${!expected[@]}"; do
-  output="$(timeout 60s "$RUNNER" run "examples/x-ffi/$fixture" 2>&1)"
+for item in "${fixtures[@]}"; do
+  IFS='|' read -r fixture expected <<< "$item"
+  if command -v timeout >/dev/null 2>&1; then
+    output="$(timeout 60s "$RUNNER" run "examples/x-ffi/$fixture" 2>&1)"
+  else
+    output="$("$RUNNER" run "examples/x-ffi/$fixture" 2>&1)"
+  fi
   printf 'PASS  %-20s %s\n' "$fixture" "$(printf '%s\n' "$output" | tail -1)"
-  if ! printf '%s\n' "$output" | grep -Fq -- "${expected[$fixture]}"; then
-    echo "FAIL  $fixture: expected '${expected[$fixture]}'" >&2
+  if ! printf '%s\n' "$output" | grep -Fq -- "$expected"; then
+    echo "FAIL  $fixture: expected '$expected'" >&2
     printf '%s\n' "$output" >&2
     exit 1
   fi
 done
 
-echo "GATE RESULT: ${#expected[@]} FFI fixtures passed"
+echo "GATE RESULT: ${#fixtures[@]} FFI fixtures passed"

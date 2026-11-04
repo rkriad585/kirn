@@ -122,6 +122,42 @@ jobs:
         if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
         run: bash scripts/crosscheck_linux.sh
 
+  ffi-unix:
+    name: FFI matrix (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Unix FFI build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update
+            sudo apt-get install -y libssl-dev zlib1g-dev libsqlite3-dev
+          else
+            brew install openssl@3 zlib sqlite3 || true
+            echo "CMAKE_PREFIX_PATH=$(brew --prefix openssl@3):$(brew --prefix zlib):$(brew --prefix sqlite3)" >> "$GITHUB_ENV"
+          fi
+      - name: Configure and build
+        run: cmake -S . -B build && cmake --build build -j 2
+      - name: Run foreign matrix
+        shell: bash
+        run: bash scripts/gates/9_ffi.sh
+
   build-test:
     runs-on: windows-latest
     steps:
@@ -150,9 +186,48 @@ jobs:
       - name: Build
         run: cmake --build build --config Debug
 
+      - name: Install foreign toolchains
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - uses: dtolnay/rust-toolchain@stable
+
       - name: Corpus (examples/*.kn)
         shell: pwsh
         run: scripts/runall.ps1 -Runner build\Debug\kirnrun.exe
+
+      - name: FFI matrix
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:KIRN_PYTHON_LIB = python -c "import sysconfig, os; print(os.path.join(sysconfig.get_config_var('prefix'), 'python312.dll'))"
+          $env:KIRN_RUBY_LIB = ruby -rrbconfig -e "puts File.join(RbConfig::CONFIG['bindir'], 'ruby.dll')"
+          $kirn = Join-Path $PWD "build\Debug\kirn.exe"
+          $fixtures = @(
+            @{ file = "c_basic.kn"; expected = "42" },
+            @{ file = "c_array.kn"; expected = "[2, 3, 4]" },
+            @{ file = "cpp_basic.kn"; expected = "42" },
+            @{ file = "rust_basic.kn"; expected = "42" },
+            @{ file = "go_basic.kn"; expected = "42" },
+            @{ file = "python_basic.kn"; expected = "42" },
+            @{ file = "ruby_basic.kn"; expected = "42" },
+            @{ file = "callback.kn"; expected = "22" },
+            @{ file = "packed.kn"; expected = "42" },
+            @{ file = "go_embed.kn"; expected = "42" }
+          )
+          foreach ($fixture in $fixtures) {
+            $out = & $kirn run (Join-Path $PWD ("examples\x-ffi\" + $fixture.file)) 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0 -or $out -notmatch [regex]::Escape($fixture.expected)) {
+              throw "FFI fixture failed: $($fixture.file)`n$out"
+            }
+            Write-Host "PASS $($fixture.file)"
+          }
 
       - name: No-toolchain cross build must hard-fail (no .cob fallback)
         shell: pwsh

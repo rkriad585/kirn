@@ -4104,8 +4104,16 @@ static PythonApi& pythonApi() {
     const char* configured = std::getenv("KIRN_PYTHON_LIB");
     std::vector<std::string> names;
     if (configured && *configured) names.emplace_back(configured);
+#ifdef _WIN32
+    names.insert(names.end(), {"python314.dll", "python313.dll", "python312.dll",
+                               "python311.dll", "python310.dll"});
+#elif defined(__APPLE__)
+    names.insert(names.end(), {"libpython3.14.dylib", "libpython3.13.dylib",
+                               "libpython3.12.dylib", "libpython3.dylib"});
+#else
     names.insert(names.end(), {"libpython3.14.so", "libpython3.13.so",
                                "libpython3.12.so", "libpython3.so"});
+#endif
     for (const auto& name : names)
         if (api.library.open(name, error)) break;
     if (!api.library.loaded()) panicHere("KIRN-FFI-E0501: Python embed library not found; set KIRN_PYTHON_LIB");
@@ -4240,8 +4248,16 @@ static RubyApi& rubyApi() {
     const char* configured = std::getenv("KIRN_RUBY_LIB");
     std::vector<std::string> names;
     if (configured && *configured) names.emplace_back(configured);
+#ifdef _WIN32
+    names.insert(names.end(), {"x64-msvcrt-ruby340.dll", "x64-msvcrt-ruby330.dll",
+                               "ruby340.dll", "ruby330.dll"});
+#elif defined(__APPLE__)
+    names.insert(names.end(), {"libruby.3.4.dylib", "libruby.3.3.dylib",
+                               "libruby.dylib"});
+#else
     names.insert(names.end(), {"libruby.so", "libruby.so.3.4", "libruby.so.3.3",
                                "libruby.so.3.2", "libruby.dylib"});
+#endif
     for (const auto& name : names)
         if (api.library.open(name, error)) break;
     if (!api.library.loaded())

@@ -967,6 +967,8 @@ std::string normalizeFormatText(const std::string& text) {
 std::string formatSourceLsp(const std::string& source) {
     std::stringstream input(source), output;
     std::string line; int indent = 0;
+    bool sawTopLevelItem = false;
+    bool lastOutputBlank = false;
     while (std::getline(input, line)) {
         size_t first = line.find_first_not_of(" \t");
         std::string text = first == std::string::npos ? std::string{} : line.substr(first);
@@ -992,7 +994,17 @@ std::string formatSourceLsp(const std::string& source) {
             else if (!std::isspace(static_cast<unsigned char>(c))) break;
         }
         if (leadingCloses) indent = std::max(0, indent - leadingCloses);
-        if (!text.empty()) output << std::string(static_cast<size_t>(indent) * 4, ' ') << text;
+        bool topLevelItem = indent == 0 && !text.empty() && text.front() != '#' &&
+                            text.front() != '}';
+        if (topLevelItem && sawTopLevelItem && !lastOutputBlank)
+            output << '\n';
+        if (!text.empty()) {
+            output << std::string(static_cast<size_t>(indent) * 4, ' ') << text;
+            lastOutputBlank = false;
+            if (topLevelItem) sawTopLevelItem = true;
+        } else {
+            lastOutputBlank = true;
+        }
         indent = std::max(0, indent + opens - closes + leadingCloses);
         if (!input.eof()) output << '\n';
     }

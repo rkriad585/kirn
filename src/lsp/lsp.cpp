@@ -5,6 +5,7 @@
 #include "sema/checker.h"
 #include "util/tomlmini.h"
 #include "lex/lexer.h"
+#include "parser/parser.h"
 
 #include <cctype>
 #include <algorithm>
@@ -261,6 +262,28 @@ kirn::sema::Checker::ExternalModules externalModuleInterfaces(
                 functions[stmt->name] = *sig;
         }
     }
+    // `from module import name [as alias]` binds the function directly in the
+    // caller scope. Parse the import declarations once and expose those names
+    // through the reserved direct-import bucket instead of making every
+    // unqualified call dynamic.
+    kirn::DiagEngine parseDiags;
+    auto tokens = kirn::Lexer(source, uri, parseDiags).lexAll();
+    auto current = kirn::Parser(tokens, parseDiags).parseProgram();
+    auto direct = result[""];
+    for (const auto& stmt : current) {
+        if (!stmt || !stmt->fromImport) continue;
+        std::string module = stmt->moduleName;
+        auto dot = module.rfind('.');
+        if (dot != std::string::npos) module = module.substr(dot + 1);
+        auto moduleIt = result.find(module);
+        if (moduleIt == result.end()) continue;
+        for (const auto& item : stmt->importItems) {
+            auto fn = moduleIt->second.find(item.name);
+            if (fn != moduleIt->second.end())
+                direct[item.alias.empty() ? item.name : item.alias] = fn->second;
+        }
+    }
+    result[""] = std::move(direct);
     return result;
 }
 

@@ -4182,6 +4182,13 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                 resolvedIdentifiers_.push_back(
                     ResolvedIdent{e.span, e.text, sym->kind, sym->mut, sym->builtin});
             }
+            auto direct = externalModules_.find("");
+            if (direct != externalModules_.end() &&
+                sym->kind == SymK::ImportRoot) {
+                auto fn = direct->second.find(e.text);
+                if (fn != direct->second.end())
+                    return fnTy(fn->second.params, fn->second.ret);
+            }
             if (sym->tempRemaining > 0) {
                 sym->tempRemaining -= 1;
                 if (sym->tempRemaining < 0) sym->tempRemaining = 0;
@@ -5515,6 +5522,17 @@ TyP Checker::checkCall(const ast::Expr& e) {
     // direct symbol callee keeps full signature info (variadic/optional)
     if (callee->kind == ExKind::Ident) {
         Symbol* sym = scope_->find(callee->text);
+        auto direct = externalModules_.find("");
+        if (direct != externalModules_.end()) {
+            auto fn = direct->second.find(callee->text);
+            if (fn != direct->second.end()) {
+                if (sym && sym->kind == SymK::ImportRoot) sym->used = true;
+                checkExpr(*callee);
+                matchArgs(fn->second, e.args, e.span.line, e.span.col,
+                          ("imported function '" + callee->text + "'").c_str());
+                return fn->second.ret ? fn->second.ret : unkTy();
+            }
+        }
         if (sym && sym->kind == SymK::Func) {
             sym->used = true;
             {

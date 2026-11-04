@@ -6,10 +6,10 @@ use from python:python_embed import add as python_add;
 use from ruby:ruby_bench import add as ruby_add;
 
 fn main() -> none {
-    c = bench_call(c_add, [20, 22], 100000);
-    cpp = bench_call(cpp_add, [20, 22], 100000);
-    rust = bench_call(rust_add, [20, 22], 100000);
-    go = bench_call(go_add, [20, 22], 100000);
+    c = bench_call(c_add, [20, 22], 1000000);
+    cpp = bench_call(cpp_add, [20, 22], 1000000);
+    rust = bench_call(rust_add, [20, 22], 1000000);
+    go = bench_call(go_add, [20, 22], 1000000);
     python = bench_call(python_add, [20, 22], 10000);
     ruby = bench_call(ruby_add, [20, 22], 10000);
     assert_eq(c["last"], 42);

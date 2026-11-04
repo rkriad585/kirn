@@ -1,0 +1,9 @@
+[[language]]
+name = "kirn"
+scope = "source.kirn"
+file-types = ["kn"]
+comment-tokens = ["#"]
+
+[language-server.kirn]
+command = "kirn"
+args = ["lsp", "--stdio"]

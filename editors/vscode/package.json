@@ -1,0 +1,15 @@
+{
+  "name": "kirn-language-server",
+  "displayName": "Kirn Language Server",
+  "description": "Kirn language support using kirn lsp --stdio",
+  "version": "0.0.1",
+  "publisher": "rkriad585",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages"],
+  "activationEvents": ["onLanguage:kirn"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [{ "id": "kirn", "extensions": [".kn"], "aliases": ["Kirn"] }]
+  },
+  "dependencies": { "vscode-languageclient": "^9.0.1" }
+}

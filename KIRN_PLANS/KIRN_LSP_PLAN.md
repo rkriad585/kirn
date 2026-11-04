@@ -17,12 +17,12 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-8 complete; Phase 9 remains (active implementation roadmap)
+- **Status:** Phases 0-9 complete (implementation and validation complete)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
 - **Language:** Kirn (Kirn heritage, `grammar/kirn.ebnf` still normative during transition)
-- **Server name:** `kirn-lsp` (transitioning to `kirn-lsp` alongside naming)
+- **Server name:** `kirn lsp --stdio` (the LSP entry point in the existing `kirn` binary)
 - **Protocol:** LSP 3.17 over JSON-RPC 2.0 / stdio
 
 ---
@@ -1865,7 +1865,9 @@ future work (Section 7).
 
 ### Phase 9 â€” Client glue, publishing, Windows/CI
 
-**Goal:** every target editor connects to the same `kirn-lsp` on all platforms.
+**Implementation status:** Complete — `kirn lsp --stdio` now supports `--help`/`--version`, Windows binary-mode stdio, editor starter configurations, VS Code client glue, documentation, and explicit CI LSP gates; see `scripts/gates/23_lsp_release.sh`.
+
+**Goal:** every target editor connects to the same `kirn lsp --stdio` entry point on all platforms.
 
 **Must Follow:** stdio binary-mode; URI<->path correct; ship prebuilt binaries; CI includes rosetta oracle.
 
@@ -1883,7 +1885,7 @@ future work (Section 7).
   ```lua
   require('lspconfig.configs').kirn = {
     default_config = {
-      cmd = { 'kirn-lsp' },                    -- on PATH
+      cmd = { 'kirn', 'lsp', '--stdio' },      -- on PATH
       filetypes = { 'kirn' },
       root_dir = function(fname)
         return vim.fs.root(fname, { 'kirn.toml', 'code/main.kn', 'main.kn' })
@@ -1907,8 +1909,8 @@ future work (Section 7).
       \ })
   ```
 - **Zed:** an extension with `languages/kirn/config.toml` setting
-  `language_servers = ["kirn-lsp"]` + a `command`/`args` entry, reusing the
-  tree-sitter grammar for highlighting and `kirn-lsp` for intelligence.
+  `language_servers = ["kirn"]` and a `kirn lsp --stdio` command/args entry,
+  reusing the tree-sitter grammar for highlighting and Kirn LSP for intelligence.
 - **Helix:** `languages.toml`:
   ```toml
   [[language]]
@@ -1916,8 +1918,9 @@ future work (Section 7).
   scope = "source.kirn"
   file-types = ["kn"]
   comment-tokens = "#"
-  [language-server.kirn-lsp]
-  command = "kirn-lsp"
+  [language-server.kirn]
+  command = "kirn"
+  args = ["lsp", "--stdio"]
   ```
 - **JetBrains:** bundle the TextMate grammar (highlighting, from
   `KIRN_HIGHLIGHT_PLAN.md`) + enable the **LSP plugin** configured to run
@@ -1927,11 +1930,11 @@ future work (Section 7).
 
 **Release & distribution:**
 
-- GitHub Releases carry prebuilt `kirn-lsp` binaries for Windows/macOS/Linux
-  (host + cross matrix already supported by the repo's build system).
+- GitHub Releases carry the existing `kirn` binary for Windows/macOS/Linux;
+  the LSP is invoked as `kirn lsp --stdio` and no third executable is shipped.
 - A `KIRN_LSP_VERSION`/tag aligned with the grammar version (language pins
   `0.0.1-beta`); each new release runs the full test matrix (Â§9 below).
-- Provide `kirn-lsp --version` and `--help`.
+- Provide `kirn lsp --version` and `kirn lsp --help`.
 
 **Cross-platform & Windows notes:**
 

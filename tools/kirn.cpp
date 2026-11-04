@@ -59,6 +59,8 @@
 #include <ws2tcpip.h>
 #include <windows.h>   // GetEnvironmentVariableA (PATH auto-setup)
 #include <process.h>    // _spawnvp/_P_WAIT for direct sibling execution
+#include <io.h>
+#include <fcntl.h>
 #else
 // Minimal POSIX shims for the handful of Win32 calls used below (PATH
 // auto-setup and app-shim install). Keeps the CLI buildable on Linux dev
@@ -2106,6 +2108,10 @@ int cmdLsp(const std::vector<std::string>& args) {
     std::string logPath;
     for (size_t i = 1; i < args.size(); ++i) {
         if (args[i] == "--stdio") continue;
+        if (args[i] == "--version") {
+            std::cout << "kirn lsp " << kKirnVersion << "\n";
+            return 0;
+        }
         if (args[i] == "--help") {
             std::cout << "usage: kirn lsp [--stdio] [--log=PATH]\n";
             return 0;
@@ -2116,6 +2122,10 @@ int cmdLsp(const std::vector<std::string>& args) {
             return 64;
         }
     }
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     return kirn::lsp::runStdio(std::cin, std::cout, logPath);
 }
 

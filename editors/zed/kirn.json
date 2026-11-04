@@ -1,0 +1,8 @@
+{
+  "name": "Kirn",
+  "language_servers": ["kirn"],
+  "language_server": {
+    "kirn": { "command": "kirn", "args": ["lsp", "--stdio"] }
+  },
+  "file_extensions": ["kn"]
+}

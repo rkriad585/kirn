@@ -65,6 +65,13 @@ jobs:
             exit 1
           fi
 
+      - name: LSP protocol gates
+        run: |
+          set -euo pipefail
+          for g in scripts/gates/{12_lsp.sh,13_lsp_diagnostics.sh,14_lsp_lint.sh,15_lsp_dependencies.sh,16_lsp_language_features.sh,17_lsp_navigation.sh,18_lsp_semantics.sh,19_lsp_editing.sh,20_lsp_stdlib.sh,21_lsp_cross_file.sh,22_lsp_invalidation.sh}; do
+            bash "$g"
+          done
+
       # Triage for the 69_parallel_sort hang (watchdog 20 s). A deadlock in the
       # runtime cannot be fixed from a workflow, so this step only gathers the
       # evidence needed to fix it: is it deterministic or a race, how many

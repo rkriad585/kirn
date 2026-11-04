@@ -351,7 +351,7 @@ the MSVC build links these `.lib`s (`tools/kirn.cpp:2585-2667`). Foreign-object 
 | N3  | `use import` / `use from` / `use <lang>{}` parsing + AST                              | `src/parser/parser.cpp`, `src/lex`, `src/ast/ast.h` |
 | N4  | Value↔C marshalling (int/float/bool/char/string/array/bytes/error/pointer)            | `src/ffi/marshal.*`                                 |
 | N5  | Per-language compilers (C/C++/Rust/Go → shared lib) and drivers (Python/Ruby embed)   | `tools/kirn.cpp` + `src/ffi/lang/*`                 |
-| N6  | Symbol discovery/validation from generated headers or optional `@extern` declarations | `src/ffi/discover.*`                                |
+| N6  | Symbol discovery/validation from generated headers or optional `@[extern(...)]` declarations | `src/ffi/discover.*`                                |
 | N7  | Toolchain discovery + clear diagnostics + missing-toolchain errors                    | `tools/kirn.cpp`                                    |
 | N8  | Compilation cache + dependency tracking + parallel builds                             | `tools/kirn.cpp`                                    |
 | N9  | Subprocess fallback (`os.exec`/pipe) for script-language isolation                    | `src/interp/runtime.cpp`, `stdlib/lib/os.kn`        |
@@ -364,7 +364,7 @@ the MSVC build links these `.lib`s (`tools/kirn.cpp:2585-2667`). Foreign-object 
 
 ```kirn
 use import c:math_util;                    # N3: parse + register the foreign module root
-@extern("mymath", "kirn_pow2")             # N6/N2: pin library + exact C symbol
+@[extern("mymath", "kirn_pow2")]          # N6/N2: pin library + exact C symbol
 extern fn pow2(x: Int64) -> Int64;
 
 print(pow2(6));                            # 64 — dlopen/dlsym through FfiFuncShim (N1)
@@ -584,14 +584,14 @@ struct ForeignEmbed {           // use <lang> { raw }
 - Lexer: `use` becomes a keyword; the embedded block is captured as raw text (like `r"…"` raw
   strings but block-scoped), preserving the foreign language's own comments/syntax untouched.
 - The checker registers the module root (reusing `importRoots_`) and, for `use from`, binds each
-  item with a type derived from a generated/declared signature (`@extern` or discovered symbol).
+  item with a type derived from a generated/declared signature (`@[extern(...)]` or discovered symbol).
 
 ### 6.3 Symbol binding model
 
 **Goal:** bind every foreign symbol to a Kirn type from the most authoritative source available.
 
 **Must Follow:** ordered precedence — (1) explicit typed `extern fn`, (2) compiler-generated
-header/metadata, (3) `@extern "foo"` name pinning; fall back to `dynamic`/`any` only when 1–3 fail.
+header/metadata, (3) `@[extern("foo")]` name pinning; fall back to `dynamic`/`any` only when 1–3 fail.
 
 **Important Note:** explicit `extern fn` is always the most reliable declaration (ratified in §10);
 discovery is convenience/validation, never a requirement.
@@ -608,7 +608,7 @@ Two ways to declare the foreign signature, in decreasing precedence:
    `.h`; C/C++ actual header; Rust `cbindgen`-generated header; Python `inspect` signature;
    Ruby `arity`) — best-effort, may fall back to `dynamic`/`any` type (KIRN already has dynamic
    import roots).
-3. `@extern "foo"` attribute on a KIRN `extern fn` to pin the exact foreign symbol name.
+3. `@[extern("foo")]` attribute on a KIRN `extern fn` to pin the exact foreign symbol name.
 
 ---
 
@@ -759,7 +759,7 @@ later language delegates to; keep `printf`/`strlen` working through the same dis
 5. `tools/kirn.cpp`: add `--ffi` acceptance and `cc -shared` invocation producing
    `build/.../lib<stem>.{so,dll,dylib}`; cache the artifact (Phase 11) with a `.d` dependency list.
 
-**Syntax/AST changes:** §6 additions; `ForeignImport`, `extern fn` with `@extern` name pinning.
+**Syntax/AST changes:** §6 additions; `ForeignImport`, `extern fn` with `@[extern(...)]` name pinning.
 
 **Compiler/runtime changes:** `extern fn` _runtime_ resolution now consults the FFI registry
 before falling back to builtins (so `printf`/`strlen` still work).
@@ -878,7 +878,7 @@ symbol (not only the two hardcoded builtins), while keeping the existing `printf
 behavior as a fallback.
 
 **Must Follow:** dispatch order is fixed — (1) FFI registry symbol, (2) existing builtin shim,
-(3) error; `@extern` pins library + symbol name with no new syntax beyond the attribute.
+(3) error; `@[extern(...)]` pins library + symbol name with no new syntax beyond the attribute.
 
 **Important Note:** symbol-not-found should fail at bind time, not on first call; explicit
 `use import` remains the only source of allowed symbols.
@@ -888,12 +888,12 @@ behavior as a fallback.
 
 **Required architectural changes:** introduce a name-resolution order for `extern fn` calls —
 (1) FFI registry symbol, (2) existing builtin shim, (3) error. Add an `externSpec` (library name +
-symbol name, optionally via `@extern`) so users can `extern fn` any exported C function.
+symbol name, optionally via `@[extern(...)]`) so users can `extern fn` any exported C function.
 
-**Implementation steps:** extend `extern fn` parsing with `@extern("<lib>", "<sym>")`; add the
+**Implementation steps:** extend `extern fn` parsing with `@[extern("<lib>", "<sym>")]`; add the
 call-dispatch branch; keep `printf`/`strlen` working; add a test that binds a user C function.
 
-**Syntax/AST changes:** optional `@extern` attribute on `extern fn`.
+**Syntax/AST changes:** optional `@[extern(...)]` attribute on `extern fn`.
 
 **Compiler/runtime changes:** call dispatch consults FFI before builtins.
 
@@ -909,7 +909,7 @@ call-dispatch branch; keep `printf`/`strlen` working; add a test that binds a us
 
 ```kirn
 use import c:libc_like;
-@extern("mymath", "kirn_pow2") extern fn pow2(x: i64) -> i64;
+@[extern("mymath", "kirn_pow2")] extern fn pow2(x: i64) -> i64;
 print(pow2(6));   # 64, dispatched through dlopen/dlsym
 ```
 
@@ -1536,7 +1536,7 @@ puts kirn_greet("kirn");
 something;`) and validate them at build time for both compiled and script languages.
 
 **Must Follow:** one per-language inspector each producing a typed `std::map<string, FuncSig|VarSig>`;
-`extern fn`/`@extern` declarations stay authoritative and discovery only cross-checks them.
+`extern fn`/`@[extern(...)]` declarations stay authoritative and discovery only cross-checks them.
 
 **Important Note:** only whitelisted exports (`//export`, `@export`, `extern "C"`, `#[no_mangle]`,
 non-`static` C functions) are visible; unknown signatures degrade to `dynamic`/`any` with a warning,
@@ -1547,7 +1547,7 @@ never to a runtime guess.
 **Required architectural changes:** a per-language "inspector" that yields a typed signature table:
 
 - C/C++: parse the real header (`clang -x c -emit-ast` / regex-light tokenizer, or a declared
-  `@extern` signature) — pragmatic v1: `@extern`/`extern fn` declarations are authoritative, and
+  `@[extern(...)]` signature) — pragmatic v1: `@[extern(...)]`/`extern fn` declarations are authoritative, and
   discovery only _cross-checks_ the symbol exists.
 - Rust: `cbindgen`-generated header or `rustc --emit=metadata` symbol list.
 - Go: the generated `<stem>.h` from `-buildmode=c-shared`.
@@ -1719,7 +1719,7 @@ infer their ABI safely.
 **Must Follow:** `kirn run` dlopens/embeds at process start and `kirn build --native` links foreign
 artifacts, both through `src/ffi/marshal.*`; one platform-default C ABI (no `__stdcall`) everywhere.
 
-**Important Note:** `extern fn` + `@extern` is always the most reliable declaration and
+**Important Note:** `extern fn` + `@[extern(...)]` is always the most reliable declaration and
 auto-discovery is only a validation layer; these decisions are ratified and not phase-local.
 
 - **Compiler vs interpreter:** `kirn run` uses `dlopen`/embed at process start; `kirn build
@@ -1728,7 +1728,7 @@ auto-discovery is only a validation layer; these decisions are ratified and not 
 - **Why not subprocess for everything?** Correctness of performance and ergonomics — embed/FFI is
   faster and richer. Subprocess is the _portable fallback_ and the **default for Go** due to Go's
   runtime-in-dll limitation (Windows) and general fragility of a second Go runtime.
-- **`extern fn` first:** explicit `extern fn` with `@extern` is always the most reliable way to
+- **`extern fn` first:** explicit `extern fn` with `@[extern(...)]` is always the most reliable way to
   declare a foreign symbol; auto-discovery (Phase 14) is a convenience/validation layer, never a
   requirement.
 - **Calling convention:** all compiled FFI uses the platform default C ABI (no `__stdcall`), which

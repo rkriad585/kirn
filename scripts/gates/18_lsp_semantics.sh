@@ -26,6 +26,6 @@ while data:
     if "id" in m: out[m["id"]] = m
 assert len(out[2]["result"]["data"]) >= 5, out[2]
 assert len(out[3]["result"]) == 2, out[3]
-assert all(h["label"] == ": inferred" for h in out[3]["result"])
+assert all(h["label"].startswith(": ") for h in out[3]["result"])
 print("lsp phase 5: semantic tokens and inlay hints passed")
 PY

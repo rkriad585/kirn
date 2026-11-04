@@ -4,6 +4,7 @@
 #include "support/diag.h"
 #include "sema/checker.h"
 #include "util/tomlmini.h"
+#include "lex/lexer.h"
 
 #include <cctype>
 #include <algorithm>
@@ -226,6 +227,37 @@ std::string hoverResult(const std::string& source, int line, int character) {
     return "null";
 }
 
+std::string checkerHoverResult(const std::string& uri, const std::string& source,
+                               int line, int character) {
+    kirn::DiagEngine diags;
+    std::unique_ptr<kirn::sema::Checker> checker;
+    auto body = kirn::driver::frontEnd(uri, source, diags, checker);
+    if (!checker) return hoverResult(source, line, character);
+    const std::string word = wordAt(source, line, character);
+    for (const auto& stmt : body) {
+        if (stmt->name != word) continue;
+        if (stmt->kind == kirn::ast::StKind::FuncDef || stmt->kind == kirn::ast::StKind::TraitDef) {
+            const kirn::sema::FuncSig* sig = checker->funcSig(*stmt);
+            if (!sig) break;
+            std::string label = "fn " + word + "(";
+            for (size_t i = 0; i < sig->params.size(); ++i) {
+                if (i) label += ", ";
+                if (i < sig->names.size() && !sig->names[i].empty()) label += sig->names[i] + ": ";
+                label += sig->params[i] ? kirn::sema::toString(*sig->params[i]) : "unknown";
+            }
+            label += ") -> " + (sig->ret ? kirn::sema::toString(*sig->ret) : "none");
+            return "{\"contents\":{\"kind\":\"markdown\",\"value\":" + Json{label}.dump() + "}}";
+        }
+        if ((stmt->kind == kirn::ast::StKind::VarDecl || stmt->kind == kirn::ast::StKind::ConstDecl) && stmt->target) {
+            kirn::sema::TyP type;
+            if (stmt->declType) type = checker->resolveType(stmt->declType);
+            else if (stmt->value) type = checker->typeOf(*stmt->value);
+            if (type) return "{\"contents\":{\"kind\":\"markdown\",\"value\":" + Json{word + " : " + kirn::sema::toString(*type)}.dump() + "}}";
+        }
+    }
+    return hoverResult(source, line, character);
+}
+
 std::string completionResult(const std::string& source, int line, int character,
                              const std::map<std::string, std::vector<std::string>>& modules) {
     std::string prefix = wordAt(source, line, character);
@@ -248,6 +280,44 @@ std::string completionResult(const std::string& source, int line, int character,
     return "{\"isIncomplete\":false,\"items\":" + items + "]}";
 }
 
+std::string checkerCompletionResult(const std::string& uri, const std::string& source,
+                                    int line, int character,
+                                    const std::map<std::string, std::vector<std::string>>& modules) {
+    kirn::DiagEngine diags;
+    std::unique_ptr<kirn::sema::Checker> checker;
+    auto body = kirn::driver::frontEnd(uri, source, diags, checker);
+    if (!checker) return completionResult(source, line, character, modules);
+    std::string prefix = wordAt(source, line, character);
+    std::set<std::string> labels(checker->builtinNames().begin(), checker->builtinNames().end());
+    std::map<std::string, std::string> details;
+    for (const auto& stmt : body) {
+        if (stmt->name.empty()) continue;
+        labels.insert(stmt->name);
+        if (stmt->kind == kirn::ast::StKind::FuncDef) {
+            if (const auto* sig = checker->funcSig(*stmt)) {
+                std::string detail = "(";
+                for (size_t i = 0; i < sig->params.size(); ++i) {
+                    if (i) detail += ", ";
+                    if (i < sig->names.size()) detail += sig->names[i] + ": ";
+                    detail += sig->params[i] ? kirn::sema::toString(*sig->params[i]) : "unknown";
+                }
+                detail += ") -> " + (sig->ret ? kirn::sema::toString(*sig->ret) : "none");
+                details[stmt->name] = detail;
+            }
+        }
+    }
+    for (const auto& [module, names] : modules) { labels.insert(module); for (const auto& name : names) labels.insert(name); }
+    std::string items = "["; bool first = true;
+    for (const auto& label : labels) {
+        if (!prefix.empty() && label.rfind(prefix, 0) != 0) continue;
+        if (!first) items += ",";
+        first = false;
+        std::string detail = details.count(label) ? details[label] : "Kirn symbol";
+        items += "{\"label\":" + Json{label}.dump() + ",\"kind\":14,\"detail\":" + Json{detail}.dump() + "}";
+    }
+    return "{\"isIncomplete\":false,\"items\":" + items + "]}";
+}
+
 std::string signatureResult(const std::string& source, int line, int character) {
     size_t offset = 0, lineStart = 0;
     for (int i = 0; i < line && lineStart < source.size(); ++i) lineStart = source.find('\n', lineStart) + 1;
@@ -263,6 +333,35 @@ std::string signatureResult(const std::string& source, int line, int character) 
     if (match.size() > 2 && match[2].matched) label += " -> " + match[2].str();
     int active = 0; for (size_t i = open + 1; i < offset; ++i) if (source[i] == ',') ++active;
     return "{\"signatures\":[{\"label\":" + Json{label}.dump() + "}],\"activeSignature\":0,\"activeParameter\":" + std::to_string(active) + "}";
+}
+
+std::string checkerSignatureResult(const std::string& uri, const std::string& source,
+                                   int line, int character) {
+    size_t lineStart = 0;
+    for (int i = 0; i < line && lineStart < source.size(); ++i) lineStart = source.find('\n', lineStart) + 1;
+    size_t offset = std::min(lineStart + static_cast<size_t>(std::max(character, 0)), source.size());
+    size_t open = source.rfind('(', offset);
+    if (open == std::string::npos) return signatureResult(source, line, character);
+    size_t end = open; while (end > 0 && std::isspace(static_cast<unsigned char>(source[end - 1]))) --end;
+    size_t begin = end; while (begin > 0 && (std::isalnum(static_cast<unsigned char>(source[begin - 1])) || source[begin - 1] == '_')) --begin;
+    std::string name = source.substr(begin, end - begin);
+    kirn::DiagEngine diags; std::unique_ptr<kirn::sema::Checker> checker;
+    auto body = kirn::driver::frontEnd(uri, source, diags, checker);
+    if (!checker) return signatureResult(source, line, character);
+    for (const auto& stmt : body) {
+        if (stmt->name != name || stmt->kind != kirn::ast::StKind::FuncDef) continue;
+        const auto* sig = checker->funcSig(*stmt); if (!sig) break;
+        std::string label = name + "(";
+        for (size_t i = 0; i < sig->params.size(); ++i) {
+            if (i) label += ", ";
+            if (i < sig->names.size()) label += sig->names[i] + ": ";
+            label += sig->params[i] ? kirn::sema::toString(*sig->params[i]) : "unknown";
+        }
+        label += ") -> " + (sig->ret ? kirn::sema::toString(*sig->ret) : "none");
+        int active = 0; for (size_t i = open + 1; i < offset; ++i) if (source[i] == ',') ++active;
+        return "{\"signatures\":[{\"label\":" + Json{label}.dump() + "}],\"activeSignature\":0,\"activeParameter\":" + std::to_string(active) + "}";
+    }
+    return signatureResult(source, line, character);
 }
 
 struct Occurrence { size_t offset; size_t length; int line; int character; };
@@ -453,6 +552,44 @@ std::string semanticTokensResult(const std::string& source) {
     return "{\"data\":" + data + "]}";
 }
 
+std::string checkerSemanticTokensResult(const std::string& uri, const std::string& source) {
+    kirn::DiagEngine diags; std::unique_ptr<kirn::sema::Checker> checker;
+    kirn::driver::frontEnd(uri, source, diags, checker);
+    kirn::DiagEngine lexDiags;
+    auto tokens = kirn::Lexer(source, uri, lexDiags).lexAll();
+    std::vector<SemanticToken> semantic;
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        const auto& token = tokens[i];
+        if (token.kind == kirn::Tok::Eof || token.kind == kirn::Tok::Newline || token.kind == kirn::Tok::Indent || token.kind == kirn::Tok::Dedent) continue;
+        int type = 0;
+        if (token.kind == kirn::Tok::Int || token.kind == kirn::Tok::Float) type = 4;
+        else if (token.kind == kirn::Tok::StrNormal || token.kind == kirn::Tok::StrRaw || token.kind == kirn::Tok::StrByte || token.kind == kirn::Tok::StrC) type = 5;
+        else if (token.kind == kirn::Tok::Ident && kirn::isKeyword(token.text)) type = 3;
+        else if (token.kind == kirn::Tok::Ident && !token.text.empty() && std::isupper(static_cast<unsigned char>(token.text.front()))) type = 2;
+        else if (token.kind == kirn::Tok::Ident) {
+            size_t next = i + 1; while (next < tokens.size() && (tokens[next].kind == kirn::Tok::Newline || tokens[next].kind == kirn::Tok::Indent)) ++next;
+            if (next < tokens.size() && tokens[next].text == "(") type = 1;
+        }
+        int modifiers = 0;
+        if (token.kind == kirn::Tok::Ident && i > 0) {
+            const auto& previous = tokens[i - 1].text;
+            if (previous == "fn" || previous == "struct" || previous == "enum" || previous == "trait") modifiers |= 1;
+            if (previous == "var") modifiers |= 4;
+            if (previous == "const") modifiers |= 2;
+        }
+        semantic.push_back({static_cast<int>(token.line ? token.line - 1 : 0), static_cast<int>(token.col ? token.col - 1 : 0), static_cast<int>(token.text.size()), type, modifiers});
+    }
+    std::string data = "["; int prevLine = 0, prevCol = 0; bool first = true;
+    for (const auto& token : semantic) {
+        if (!first) data += ",";
+        first = false;
+        int dl = token.line - prevLine; int dc = dl == 0 ? token.col - prevCol : token.col;
+        data += std::to_string(dl) + "," + std::to_string(dc) + "," + std::to_string(token.length) + "," + std::to_string(token.type) + "," + std::to_string(token.modifiers);
+        prevLine = token.line; prevCol = token.col;
+    }
+    return "{\"data\":" + data + "]}";
+}
+
 std::string inlayHintsResult(const std::string& source) {
     std::regex bindings("\\b(?:var|const)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=");
     std::string out = "["; bool first = true;
@@ -463,6 +600,30 @@ std::string inlayHintsResult(const std::string& source) {
         first = false;
         out += "{\"position\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col) + "},\"label\":\": inferred\",\"kind\":1}";
     }
+    return out + "]";
+}
+
+std::string checkerInlayHintsResult(const std::string& uri, const std::string& source) {
+    kirn::DiagEngine diags; std::unique_ptr<kirn::sema::Checker> checker;
+    auto body = kirn::driver::frontEnd(uri, source, diags, checker);
+    if (!checker) return inlayHintsResult(source);
+    std::string out = "["; bool first = true;
+    std::function<void(const std::vector<kirn::ast::StmtP>&)> walk;
+    walk = [&](const std::vector<kirn::ast::StmtP>& statements) {
+        for (const auto& stmt : statements) {
+            if ((stmt->kind == kirn::ast::StKind::VarDecl || stmt->kind == kirn::ast::StKind::ConstDecl) && !stmt->declType && stmt->value) {
+                auto type = checker->typeOf(*stmt->value);
+                if (type && stmt->target) {
+                    const auto& span = stmt->target->span;
+                    if (!first) out += ",";
+                    first = false;
+                    out += "{\"position\":{\"line\":" + std::to_string(span.endLine ? span.endLine - 1 : 0) + ",\"character\":" + std::to_string(span.endCol ? span.endCol - 1 : 0) + "},\"label\":" + Json{": " + kirn::sema::toString(*type)}.dump() + ",\"kind\":1}";
+                }
+            }
+            if (!stmt->body.empty()) walk(stmt->body);
+        }
+    };
+    walk(body);
     return out + "]";
 }
 
@@ -562,21 +723,21 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(hoverResult(open[uri], line, character));
+            reply(checkerHoverResult(uri, open[uri], line, character));
         } else if (name == "textDocument/completion" && params) {
             const Json* doc = params->get("textDocument");
             const Json* pos = params->get("position");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(completionResult(open[uri], line, character, modules));
+            reply(checkerCompletionResult(uri, open[uri], line, character, modules));
         } else if (name == "textDocument/signatureHelp" && params) {
             const Json* doc = params->get("textDocument");
             const Json* pos = params->get("position");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(signatureResult(open[uri], line, character));
+            reply(checkerSignatureResult(uri, open[uri], line, character));
         } else if (name == "textDocument/definition" && params) {
             const Json* doc = params->get("textDocument"); const Json* pos = params->get("position");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
@@ -612,11 +773,11 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
         } else if (name == "textDocument/semanticTokens/full" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
-            reply(semanticTokensResult(open[uri]));
+            reply(checkerSemanticTokensResult(uri, open[uri]));
         } else if (name == "textDocument/inlayHint" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
-            reply(inlayHintsResult(open[uri]));
+            reply(checkerInlayHintsResult(uri, open[uri]));
         } else if (name == "textDocument/formatting" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};

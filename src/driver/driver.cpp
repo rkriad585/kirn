@@ -4682,6 +4682,13 @@ std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
 
 std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
     const std::string& src, kirn::DiagEngine& diags,
+    std::unique_ptr<kirn::sema::Checker>& checker,
+    const std::vector<kirn::prepro::CommandLineDefine>& defines) {
+    return ::frontEnd(path, src, diags, checker, defines);
+}
+
+std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
+    const std::string& src, kirn::DiagEngine& diags,
     const kirn::sema::LintConfig& lint,
     const std::vector<kirn::prepro::CommandLineDefine>& defines) {
     return ::frontEnd(path, src, diags, lint, defines);

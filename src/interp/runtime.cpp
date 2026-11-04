@@ -32,6 +32,7 @@
 #include <sstream>
 #include <atomic>
 #include <set>
+#include <thread>
 #include <unordered_set>
 #include <csignal>
 #include <openssl/crypto.h>
@@ -2031,7 +2032,7 @@ void Interpreter::collectProgram(const Stmt& program) {
     // loader protects its shared module maps; the expensive compiler/cache
     // work remains outside that lock, so C/C++/Rust/Go modules do not serialize
     // merely because Kirn discovers them in source order.
-    std::vector<std::future<void>> foreignLoads;
+    std::vector<std::pair<std::string, std::string>> foreignRequests;
     std::set<std::string> scheduledForeign;
     for (const auto& sp : program.body) {
         const Stmt& import = *sp;
@@ -2047,11 +2048,31 @@ void Interpreter::collectProgram(const Stmt& program) {
         if (!scheduledForeign.insert(key).second) continue;
         const std::string language = import.foreignLang;
         const std::string module = import.moduleName;
-        foreignLoads.push_back(std::async(std::launch::async, [this, language, module] {
-            loadForeignModule(language, module);
-        }));
+        foreignRequests.emplace_back(language, module);
     }
-    for (auto& load : foreignLoads) load.get();
+    size_t workerCount = std::thread::hardware_concurrency();
+    if (workerCount == 0) workerCount = 1;
+    if (const char* configured = std::getenv("KIRN_FFI_JOBS"); configured && *configured) {
+        try {
+            const size_t requested = std::stoull(configured);
+            if (requested > 0) workerCount = requested;
+        } catch (...) {
+            panicHere("KIRN-FFI-E0710: KIRN_FFI_JOBS must be a positive integer");
+        }
+    }
+    workerCount = std::min(workerCount, std::max<size_t>(1, foreignRequests.size()));
+    for (size_t first = 0; first < foreignRequests.size(); first += workerCount) {
+        std::vector<std::future<void>> batch;
+        const size_t last = std::min(first + workerCount, foreignRequests.size());
+        batch.reserve(last - first);
+        for (size_t i = first; i < last; ++i) {
+            const auto [language, module] = foreignRequests[i];
+            batch.push_back(std::async(std::launch::async, [this, language, module] {
+                loadForeignModule(language, module);
+            }));
+        }
+        for (auto& load : batch) load.get();
+    }
 
     for (const auto& sp : program.body) {
         const Stmt& s = *sp;

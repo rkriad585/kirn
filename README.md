@@ -258,6 +258,10 @@ installing them, especially code using files, external processes, networking,
 or `@[extern(...)]`/FFI. Prefer pinned tags or commit SHAs and inspect
 lockfile changes during updates.
 
+Independent compiled-language FFI imports preload concurrently. Set
+`KIRN_FFI_JOBS=1` for deterministic serial loading or a higher positive value
+to cap the preload workers.
+
 Read the [Pats publishing guide](https://pats-regestry.github.io/pats/) to
 create a Pat, validate it, publish a release, fork the registry, and open a PR.
 

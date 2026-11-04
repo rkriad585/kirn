@@ -1374,7 +1374,8 @@ safety under `spawn`.
 >
 > Cache validation is additionally keyed by the compiler version output and a recursive fingerprint
 > of local `#include` dependencies; quoted `.d` records preserve source paths containing spaces.
-> The independent-module parallel build scheduler remains a separate open optimization task.
+> Independent compiled-language imports use a bounded preload scheduler; `KIRN_FFI_JOBS` can cap
+> workers explicitly, while Python/Ruby embedding remains serialized on the interpreter thread.
 
 **Goal:** only recompile foreign code when its source (or a dependency) changes; enable
 incremental, parallel builds.

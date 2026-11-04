@@ -48,6 +48,8 @@ struct ConstVal {
 
 class Checker {
 public:
+    using ExternalModule = std::map<std::string, FuncSig>;
+    using ExternalModules = std::map<std::string, ExternalModule>;
     struct ResolvedIdent {
         ast::Span span;
         std::string name;
@@ -65,6 +67,13 @@ public:
 
     // Runs collection (2 passes) + body checking. Reports into diags_.
     void checkModule(const std::vector<ast::StmtP>& prog);
+
+    // Install the public function interface of already checked imports before
+    // checking this module. Bodies remain owned by their own Checker; this is
+    // intentionally an immutable signature boundary for workspace analysis.
+    void setExternalModules(const ExternalModules& modules) {
+        externalModules_ = modules;
+    }
 
     // `--strict`: escalation policy for advisory diagnostics. Currently the
     // W-narrow smart-cast warning, which becomes a hard error under strict.
@@ -343,6 +352,7 @@ private:
     std::set<std::pair<std::string, std::string>> impls_;   // trait -> struct
     std::map<std::string, std::set<std::string>> implMethods_;  // struct -> impl-provided method names
     std::map<std::string, SymP> funcs_;                     // top-level funcs
+    ExternalModules externalModules_;
     // `@[deprecated("msg")]` declarations: name -> message. A use of the name
     // emits W0110 (POWER_PLAN §1).
     std::map<std::string, std::string> deprecated_;

@@ -4603,6 +4603,18 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
         }
 
         case ExKind::Member: {
+            if (e.lhs && e.lhs->kind == ExKind::Ident) {
+                auto module = externalModules_.find(e.lhs->text);
+                if (module != externalModules_.end()) {
+                    // Preserve normal import-root usage accounting before
+                    // resolving the linked signature at the workspace edge.
+                    checkExpr(*e.lhs);
+                    auto function = module->second.find(e.text);
+                    if (function != module->second.end())
+                        return fnTy(function->second.params,
+                                    function->second.ret);
+                }
+            }
             TyP obj = e.lhs ? checkExpr(*e.lhs) : unkTy();
             return memberAccess(obj, e.text, e.span.line, e.span.col, e.nilSafe);
         }
@@ -5421,6 +5433,31 @@ TyP Checker::checkCall(const ast::Expr& e) {
                 if (vs && vs->kind == SymK::EnumVariant &&
                     vs->enumOf == es->name)
                     return checkEnumCtorCall(vs, e.args);
+            }
+        }
+        if (callee->lhs && callee->lhs->kind == ExKind::Ident) {
+            auto module = externalModules_.find(callee->lhs->text);
+            if (module != externalModules_.end()) {
+                // A qualified call still uses the import root; account for it
+                // before consuming the linked signature directly.
+                checkExpr(*callee->lhs);
+                auto function = module->second.find(callee->text);
+                if (function != module->second.end()) {
+                    matchArgs(function->second, e.args, e.span.line, e.span.col,
+                              ("imported function '" + callee->text + "'").c_str());
+                    TyP ret = function->second.ret;
+                    // A nominal returned by another module is not yet present
+                    // in this Checker’s local type universe. Keep its value
+                    // dynamic until the workspace binder supplies that
+                    // definition; otherwise valid downstream methods would be
+                    // reported as missing merely because the boundary is
+                    // being checked incrementally.
+                    if (ret && (ret->is(kirn::sema::TyK::None) ||
+                                (ret->is(kirn::sema::TyK::Struct) &&
+                                 !structs_.count(ret->name))))
+                        ret = unkTy();
+                    return ret ? ret : unkTy();
+                }
             }
         }
         TyP recv = checkExpr(*callee->lhs);

@@ -230,11 +230,49 @@ kirn::sema::LintConfig readLintConfig(const std::string& root) {
     return cfg;
 }
 
+kirn::sema::Checker::ExternalModules externalModuleInterfaces(
+    const std::string& uri, const std::string& source, const std::string& root,
+    const std::map<std::string, std::string>& documents) {
+    kirn::sema::Checker::ExternalModules result;
+    std::vector<std::string> imports;
+    kirn::driver::collectImports(uri, source, imports);
+    auto dirs = kirn::driver::libDirsFor(root.empty() ? uri : root);
+    for (const auto& imported : imports) {
+        std::string path, text;
+        if (!kirn::driver::resolveSource(imported, dirs, path, text)) continue;
+        std::string importedUri = "file://" + path;
+        auto open = documents.find(importedUri);
+        if (open != documents.end()) text = open->second;
+        kirn::DiagEngine importedDiags;
+        std::unique_ptr<kirn::sema::Checker> importedChecker;
+        auto body = kirn::driver::frontEnd(importedUri, text, importedDiags,
+                                           importedChecker);
+        if (!importedChecker) continue;
+        std::string module = imported;
+        while (module.find('.') != std::string::npos)
+            module = module.substr(module.find('.') + 1);
+        if (module.size() > 3 && module.compare(module.size() - 3, 3, ".kn") == 0)
+            module.erase(module.size() - 3);
+        auto& functions = result[module];
+        for (const auto& stmt : body) {
+            if (!stmt || !stmt->pub || stmt->kind != kirn::ast::StKind::FuncDef ||
+                stmt->name.empty()) continue;
+            if (const auto* sig = importedChecker->funcSig(*stmt))
+                functions[stmt->name] = *sig;
+        }
+    }
+    return result;
+}
+
 void publishDiagnostics(std::ostream& out, const std::string& uri,
                         const std::string& source,
-                        const kirn::sema::LintConfig& lint) {
+                        const kirn::sema::LintConfig& lint,
+                        const kirn::sema::Checker::ExternalModules& external = {}) {
     kirn::DiagEngine diags;
-    kirn::driver::frontEnd(uri, source, diags, lint);
+    kirn::driver::frontEnd(uri, source, diags, lint,
+                           [&](kirn::sema::Checker& checker) {
+                               checker.setExternalModules(external);
+                           });
     std::string items = "[";
     for (size_t i = 0; i < diags.diags().size(); ++i) {
         const auto& d = diags.diags()[i];
@@ -1113,7 +1151,8 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
         auto cached = analysisCache.find(uri);
         if (cached != analysisCache.end() && cached->second == source) return;
         analysisCache[uri] = source;
-        publishDiagnostics(out, uri, source, lint);
+        auto external = externalModuleInterfaces(uri, source, root, open);
+        publishDiagnostics(out, uri, source, lint, external);
         std::vector<std::string> imports;
         kirn::driver::collectImports(uri, source, imports);
         std::vector<std::string> dirs = kirn::driver::libDirsFor(root.empty() ? uri : root);

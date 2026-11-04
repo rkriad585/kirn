@@ -597,6 +597,7 @@ std::vector<kirn::ast::StmtP> frontEnd(
 std::vector<kirn::ast::StmtP> frontEnd(
     const std::string& path, const std::string& src, kirn::DiagEngine& diags,
     const kirn::sema::LintConfig& lint,
+    const kirn::sema::CheckerSetup& setup,
     const std::vector<kirn::prepro::CommandLineDefine>& defines) {
     auto toks = kirn::Lexer(src, path, diags).lexAll();
     if (diags.errorCount()) return {};
@@ -607,8 +608,16 @@ std::vector<kirn::ast::StmtP> frontEnd(
     auto body = kirn::Parser(toks, diags).parseProgram();
     if (diags.errorCount()) return {};
     kirn::sema::Checker chk(diags, &lint);
+    if (setup) setup(chk);
     chk.checkModule(body);
     return body;
+}
+
+std::vector<kirn::ast::StmtP> frontEnd(
+    const std::string& path, const std::string& src, kirn::DiagEngine& diags,
+    const kirn::sema::LintConfig& lint,
+    const std::vector<kirn::prepro::CommandLineDefine>& defines) {
+    return frontEnd(path, src, diags, lint, kirn::sema::CheckerSetup{}, defines);
 }
 
 // Same pipeline, but hands back the Checker.
@@ -622,6 +631,7 @@ std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
                                        const std::string& src,
                                        kirn::DiagEngine& diags,
                                        std::unique_ptr<kirn::sema::Checker>& chkOut,
+                                       const kirn::sema::CheckerSetup& setup,
                                        const std::vector<kirn::prepro::CommandLineDefine>&
                                            defines) {
     auto toks = kirn::Lexer(src, path, diags).lexAll();
@@ -637,8 +647,18 @@ std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
     auto body = kirn::Parser(toks, diags).parseProgram();
     if (diags.errorCount()) return {};
     chkOut = std::make_unique<kirn::sema::Checker>(diags);
+    if (setup) setup(*chkOut);
     chkOut->checkModule(body);
     return body;
+}
+
+std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
+                                       const std::string& src,
+                                       kirn::DiagEngine& diags,
+                                       std::unique_ptr<kirn::sema::Checker>& chkOut,
+                                       const std::vector<kirn::prepro::CommandLineDefine>&
+                                           defines) {
+    return frontEnd(path, src, diags, chkOut, kirn::sema::CheckerSetup{}, defines);
 }
 
 void printDiags(const std::string& path, const kirn::DiagEngine& diags) {
@@ -4690,8 +4710,24 @@ std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
 std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
     const std::string& src, kirn::DiagEngine& diags,
     const kirn::sema::LintConfig& lint,
+    const kirn::sema::CheckerSetup& setup,
+    const std::vector<kirn::prepro::CommandLineDefine>& defines) {
+    return ::frontEnd(path, src, diags, lint, setup, defines);
+}
+
+std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
+    const std::string& src, kirn::DiagEngine& diags,
+    const kirn::sema::LintConfig& lint,
     const std::vector<kirn::prepro::CommandLineDefine>& defines) {
     return ::frontEnd(path, src, diags, lint, defines);
+}
+
+std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
+    const std::string& src, kirn::DiagEngine& diags,
+    std::unique_ptr<kirn::sema::Checker>& checker,
+    const kirn::sema::CheckerSetup& setup,
+    const std::vector<kirn::prepro::CommandLineDefine>& defines) {
+    return ::frontEnd(path, src, diags, checker, setup, defines);
 }
 
 void printDiags(const std::string& path, const kirn::DiagEngine& diags) {

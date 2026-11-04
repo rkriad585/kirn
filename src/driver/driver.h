@@ -17,6 +17,7 @@
 #define KIRN_DRIVER_DRIVER_H
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -42,6 +43,7 @@ struct LintConfig;
 // type is enough here; the pointee is complete in driver.cpp, which is the only
 // place the unique_ptr is destroyed.
 class Checker;
+using CheckerSetup = std::function<void(Checker&)>;
 }  // namespace sema
 }  // namespace kirn
 
@@ -147,11 +149,25 @@ std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
                                        const std::string& src,
                                        kirn::DiagEngine& diags,
                                        const kirn::sema::LintConfig& lint,
+                                       const kirn::sema::CheckerSetup& setup,
+                                       const std::vector<kirn::prepro::CommandLineDefine>&
+                                           defines = {});
+std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
+                                       const std::string& src,
+                                       kirn::DiagEngine& diags,
+                                       const kirn::sema::LintConfig& lint,
                                        const std::vector<kirn::prepro::CommandLineDefine>&
                                            defines = {});
 // Same pipeline, but returns the Checker that produced the types. The Checker
 // used to be a local that died with frontEnd, so every consumer that needed
 // resolved types had to re-lex and re-parse to obtain one.
+std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
+                                       const std::string& src,
+                                       kirn::DiagEngine& diags,
+                                       std::unique_ptr<kirn::sema::Checker>& chkOut,
+                                       const kirn::sema::CheckerSetup& setup,
+                                       const std::vector<kirn::prepro::CommandLineDefine>&
+                                           defines = {});
 std::vector<kirn::ast::StmtP> frontEnd(const std::string& path,
                                        const std::string& src,
                                        kirn::DiagEngine& diags,

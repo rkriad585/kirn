@@ -1617,11 +1617,12 @@ a wrong arg count flagged.
 > therefore the ratified “below every reference binding” performance requirement remains an open
 > optimization task and is not claimed complete by the fixture matrix alone.
 
-> Native-link verification now covers two distinct paths. The existing standalone C fixture proves
-> bundled foreign discovery through the runtime loader; `examples/x-ffi/native_linked.kn` proves the
-> scalar `@[extern("library", "symbol")]` fast path: native codegen emits an `extern "C"` prototype,
-> materializes bundled C/C++ source, and links it into the executable. The dynamic six-language
-> path remains the compatibility fallback for aggregates, embedded VMs, and subprocess adapters.
+> Native-link verification now covers the compiled-language path end to end. The existing standalone
+> C fixture proves bundled foreign discovery through the runtime loader; native-linked C, C++, Rust,
+> and Go fixtures prove scalar `@[extern("library", "symbol")]`/sidecar calls: native codegen emits
+> an `extern "C"` prototype, materializes the foreign source, builds a C/C++ object or Rust/Go
+> static archive, and links it into the executable. The dynamic six-language path remains the
+> compatibility fallback for aggregates, embedded VMs, and subprocess adapters.
 
 **Goal:** harden build performance, diagnostics, and cross-platform robustness across all six
 languages.

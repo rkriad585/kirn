@@ -83,4 +83,24 @@ if ! grep -Fq '42' <<< "$linked_cpp_result"; then
 fi
 printf 'PASS  %-20s %s\n' 'native linked C++' "$linked_cpp_result"
 
+linked_rust_output="$NATIVE_TMP/native_linked_rust"
+KIRN_NO_CACHE=1 "$RUNNER" build --release --native \
+  examples/x-ffi/native_linked_rust.kn -o "$linked_rust_output" >/dev/null
+linked_rust_result="$($linked_rust_output 2>&1)"
+if ! grep -Fq '42' <<< "$linked_rust_result"; then
+  echo "FAIL  native linked Rust FFI: expected 42, got '$linked_rust_result'" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s\n' 'native linked Rust' "$linked_rust_result"
+
+linked_go_output="$NATIVE_TMP/native_linked_go"
+KIRN_NO_CACHE=1 "$RUNNER" build --release --native \
+  examples/x-ffi/native_linked_go.kn -o "$linked_go_output" >/dev/null
+linked_go_result="$($linked_go_output 2>&1)"
+if ! grep -Fq '42' <<< "$linked_go_result"; then
+  echo "FAIL  native linked Go FFI: expected 42, got '$linked_go_result'" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s\n' 'native linked Go' "$linked_go_result"
+
 echo "GATE RESULT: FFI fixtures plus benchmark passed"

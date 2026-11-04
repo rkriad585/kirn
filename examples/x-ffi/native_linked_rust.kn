@@ -1,0 +1,5 @@
+use from rust:rust_math import kirn_rust_add;
+
+fn main() -> none {
+    print(kirn_rust_add(20, 22));
+}

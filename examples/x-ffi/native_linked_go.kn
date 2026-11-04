@@ -1,0 +1,5 @@
+use from go:go_math import kirn_go_add;
+
+fn main() -> none {
+    print(kirn_go_add(20, 22));
+}

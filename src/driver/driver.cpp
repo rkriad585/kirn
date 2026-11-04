@@ -3583,7 +3583,8 @@ int buildProgram(const std::string& name, const std::string& version,
         for (const auto& [_, src] : embedded)
             collectForeignImports(_, src, foreignImports);
         for (const auto& [language, module] : foreignImports) {
-            if (language != "c" && language != "cpp") continue;
+            if (language != "c" && language != "cpp" && language != "rust" &&
+                language != "go") continue;
             std::string rel;
             for (char c : module) rel += (c == '.' || c == '/') ? '/' : c;
             foreignSidecars.insert(rel);
@@ -3806,9 +3807,11 @@ int buildProgram(const std::string& name, const std::string& version,
             const auto slash = rest.find('/');
             if (slash == std::string::npos) continue;
             const std::string language = rest.substr(0, slash);
-            if (language != "c" && language != "cpp") continue;
+            if (language != "c" && language != "cpp" && language != "rust" &&
+                language != "go") continue;
             fs::path source = outDir / "ffi" / language / rest.substr(slash + 1);
-            source += language == "cpp" ? ".cpp" : ".c";
+            source += language == "cpp" ? ".cpp" : language == "rust" ? ".rs" :
+                      language == "go" ? ".go" : ".c";
             fs::create_directories(source.parent_path(), ec);
             if (writeFile(source, text)) nativeForeignSources.push_back(source);
         }
@@ -3859,14 +3862,50 @@ int buildProgram(const std::string& name, const std::string& version,
             cmd << (lib.rfind("-", 0) == 0 ? " " + lib : " \"" + lib + "\"");
         for (const auto& flag : opts.foreignLinkFlags) cmd << " " << flag;
     };
-    auto appendNativeForeignSources = [&](std::ostringstream& cmd) {
+    std::vector<fs::path> nativeForeignArtifacts;
+    if (!nativeForeignSources.empty() && !opts.dryRun) {
         for (const auto& source : nativeForeignSources) {
-            if (source.extension() == ".c")
-                cmd << " -x c";
-            cmd << " \"" << fs::absolute(source).generic_string() << "\"";
-            if (source.extension() == ".c")
-                cmd << " -x c++";
+            const std::string stem = std::to_string(std::hash<std::string>{}(source.string()));
+            fs::path artifact = outDir / "ffi" / "native" / stem;
+            std::string command;
+            if (source.extension() == ".c" || source.extension() == ".cpp") {
+                artifact += ".o";
+                command = "cd . && \"" + crossCxx + "\" " +
+                          (source.extension() == ".c" ? "-std=c11 " : "-std=c++20 ") +
+                          "-O3 -c ";
+                if (source.extension() == ".c") command += "-x c ";
+                command += "\"" + fs::absolute(source).generic_string() +
+                           "\" -o \"" + fs::absolute(artifact).generic_string() + "\"";
+            } else if (source.extension() == ".rs") {
+                artifact += ".a";
+                const char* configured = std::getenv("KIRN_RUSTC");
+                const std::string compiler = configured && *configured ? configured : "rustc";
+                command = "cd . && \"" + compiler +
+                          "\" --crate-type staticlib -O -o \"" +
+                          fs::absolute(artifact).generic_string() + "\" \"" +
+                          fs::absolute(source).generic_string() + "\"";
+            } else {
+                artifact += ".a";
+                const char* configured = std::getenv("KIRN_GO");
+                const std::string compiler = configured && *configured ? configured : "go";
+                command = "cd . && GO111MODULE=off \"" + compiler +
+                          "\" build -buildmode=c-archive -o \"" +
+                          fs::absolute(artifact).generic_string() + "\" \"" +
+                          fs::absolute(source).generic_string() + "\"";
+            }
+            fs::create_directories(artifact.parent_path(), ec);
+            if (std::getenv("KIRN_VERBOSE")) std::cerr << "[cmd] " << command << "\n";
+            if (std::system(command.c_str()) != 0) {
+                std::cerr << "kirn build: native foreign artifact failed for "
+                          << source << "\n";
+                return 1;
+            }
+            nativeForeignArtifacts.push_back(std::move(artifact));
         }
+    }
+    auto appendNativeForeignSources = [&](std::ostringstream& cmd) {
+        for (const auto& artifact : nativeForeignArtifacts)
+            cmd << " \"" << fs::absolute(artifact).generic_string() << "\"";
     };
     if (havePrebuiltRuntime) {
         const bool wantsObject = opts.compileOnly || opts.obj;

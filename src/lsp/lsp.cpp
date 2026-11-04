@@ -834,12 +834,63 @@ std::string checkerInlayHintsResult(const std::string& uri, const std::string& s
     return out + "]";
 }
 
+std::string normalizeFormatText(const std::string& text) {
+    static const std::vector<std::string> operators = {
+        "<<=", ">>=", "..=", ".?.", "**", "//", "==", "!=", "<=", ">=",
+        "<<", ">>", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=",
+        "->", "<-", "..", "=>", "??", "|>"
+    };
+    std::string out;
+    bool inString = false, escaped = false;
+    char quote = 0;
+    for (size_t i = 0; i < text.size();) {
+        char c = text[i];
+        if (inString) {
+            out.push_back(c); ++i;
+            if (escaped) escaped = false;
+            else if (c == '\\') escaped = true;
+            else if (c == quote) inString = false;
+            continue;
+        }
+        if (c == '#') { out.append(text.substr(i)); break; }
+        if (c == '"' || c == '\'') { inString = true; quote = c; out.push_back(c); ++i; continue; }
+        if (c == ',') {
+            while (!out.empty() && out.back() == ' ') out.pop_back();
+            out.push_back(','); ++i;
+            while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) ++i;
+            if (i < text.size() && text[i] != ')' && text[i] != ']' && text[i] != '}') out.push_back(' ');
+            continue;
+        }
+        std::string op;
+        for (const auto& candidate : operators)
+            if (text.compare(i, candidate.size(), candidate) == 0) { op = candidate; break; }
+        if (op.empty() && std::string("=+-*/%&|^<>?!").find(c) != std::string::npos) op = std::string(1, c);
+        if (!op.empty()) {
+            bool unary = (op == "+" || op == "-" || op == "~") &&
+                         (out.empty() || std::string("([{,:=+-*/%&|^<>?!").find(out.back()) != std::string::npos);
+            if (!unary) {
+                while (!out.empty() && out.back() == ' ') out.pop_back();
+                if (!out.empty()) out.push_back(' ');
+            }
+            out += op; i += op.size();
+            if (!unary) {
+                while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) ++i;
+                if (i < text.size()) out.push_back(' ');
+            }
+            continue;
+        }
+        out.push_back(c); ++i;
+    }
+    return out;
+}
+
 std::string formatSourceLsp(const std::string& source) {
     std::stringstream input(source), output;
     std::string line; int indent = 0;
     while (std::getline(input, line)) {
         size_t first = line.find_first_not_of(" \t");
         std::string text = first == std::string::npos ? std::string{} : line.substr(first);
+        text = normalizeFormatText(text);
         bool inString = false, escaped = false, inComment = false;
         int opens = 0, closes = 0;
         for (char c : text) {

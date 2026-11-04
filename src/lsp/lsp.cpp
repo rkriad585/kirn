@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <tuple>
 #include <variant>
 #include <vector>
 #include <map>
@@ -926,11 +927,34 @@ std::string formatSourceLsp(const std::string& source) {
 std::string codeActionsResult(const std::string& uri, const std::string& source) {
     kirn::DiagEngine diags;
     kirn::driver::frontEnd(uri, source, diags);
-    std::string actions = "["; bool first = true;
+    std::vector<kirn::FixIt> fixes;
     for (const auto& d : diags.diags()) for (const auto& fix : d.fixIts) {
+        auto duplicate = std::find_if(fixes.begin(), fixes.end(), [&](const kirn::FixIt& prior) {
+            return prior.range.line == fix.range.line && prior.range.col == fix.range.col &&
+                   prior.range.endLine == fix.range.endLine && prior.range.endCol == fix.range.endCol &&
+                   prior.replacement == fix.replacement;
+        });
+        if (duplicate == fixes.end()) fixes.push_back(fix);
+    }
+    std::sort(fixes.begin(), fixes.end(), [](const kirn::FixIt& a, const kirn::FixIt& b) {
+        return std::tie(a.range.line, a.range.col, a.range.endLine, a.range.endCol) <
+               std::tie(b.range.line, b.range.col, b.range.endLine, b.range.endCol);
+    });
+    std::string actions = "["; bool first = true;
+    for (const auto& fix : fixes) {
         if (!first) actions += ",";
         first = false;
         actions += "{\"title\":\"Apply Kirn fix\",\"kind\":\"quickfix\",\"edit\":{\"changes\":{" + Json{uri}.dump() + ":[{\"range\":{\"start\":{\"line\":" + std::to_string(fix.range.line ? fix.range.line - 1 : 0) + ",\"character\":" + std::to_string(fix.range.col ? fix.range.col - 1 : 0) + "},\"end\":{\"line\":" + std::to_string(fix.range.endLine ? fix.range.endLine - 1 : 0) + ",\"character\":" + std::to_string(fix.range.endCol ? fix.range.endCol - 1 : 0) + "}},\"newText\":" + Json{fix.replacement}.dump() + "}]}}}";
+    }
+    if (!fixes.empty()) {
+        if (!first) actions += ",";
+        actions += "{\"title\":\"Fix all Kirn diagnostics\",\"kind\":\"source.fixAll\",\"edit\":{\"changes\":{" + Json{uri}.dump() + ":[";
+        for (size_t i = 0; i < fixes.size(); ++i) {
+            if (i) actions += ",";
+            const auto& fix = fixes[i];
+            actions += "{\"range\":{\"start\":{\"line\":" + std::to_string(fix.range.line ? fix.range.line - 1 : 0) + ",\"character\":" + std::to_string(fix.range.col ? fix.range.col - 1 : 0) + "},\"end\":{\"line\":" + std::to_string(fix.range.endLine ? fix.range.endLine - 1 : 0) + ",\"character\":" + std::to_string(fix.range.endCol ? fix.range.endCol - 1 : 0) + "}},\"newText\":" + Json{fix.replacement}.dump() + "}";
+        }
+        actions += "]}}}";
     }
     return actions + "]";
 }

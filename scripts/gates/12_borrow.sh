@@ -31,6 +31,14 @@ for spec in \
     fi
 done
 
+if "$KN" check "$ROOT/tests/borrow/strict_attribute.kn" >"$TMP/borrow-attribute.log" 2>&1; then
+    report FAIL "strict attribute" "@[strict] did not enable strict checking"
+elif grep -Fq "cannot mutate a local while it is borrowed" "$TMP/borrow-attribute.log"; then
+    report PASS "strict attribute" "@[strict] enables strict checking"
+else
+    report FAIL "strict attribute" "unexpected diagnostic: $(head -1 "$TMP/borrow-attribute.log")"
+fi
+
 if "$CR" "$ROOT/examples/01_hello.kn" >"$TMP/borrow-runtime.log" 2>&1; then
     report PASS "runtime regression" "non-strict execution remains available"
 else

@@ -1,0 +1,8 @@
+# @[strict] requests the same MIR borrow checking as `--strict`.
+@[strict]
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    x = 2;
+    print(*p);
+}

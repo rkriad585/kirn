@@ -78,6 +78,10 @@ public:
     // `--strict`: escalation policy for advisory diagnostics. Currently the
     // W-narrow smart-cast warning, which becomes a hard error under strict.
     void setStrict(bool on) { strict_ = on; }
+    // A declaration-level `@[strict]` requests the same whole-module safety
+    // pipeline as the command-line flag. The driver reads this after checking
+    // declarations, before lowering to HIR/MIR.
+    bool strictRequested() const { return strictRequested_; }
 
     // Resolved type of an expression node, as recorded when that node was
     // type-checked by checkExpr (see typeCache_). Returns unkTy() if the node
@@ -407,6 +411,7 @@ private:
     std::set<const Symbol*> narrowWarned_;
     // Advisory diagnostics become errors when set (see setStrict).
     bool strict_ = false;
+    bool strictRequested_ = false;
     // M5 compile-time evaluation state.
     std::map<std::string, const ast::Stmt*> constFns_;  // name -> const fn def
     std::map<std::string, ConstVal> constVals_;         // name -> folded value

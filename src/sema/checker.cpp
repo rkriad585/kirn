@@ -3271,7 +3271,7 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
         "derive", "serde", "error", "from", "source", "backtrace",
         "transparent", "main", "test", "deprecated", "inline", "pure",
         "par", "extern", "allow", "warn", "deny", "cold", "no_mangle",
-        "track_caller", "must_use", "doc", "embed", "subprocess", "packed", "align", "cb",
+        "track_caller", "must_use", "strict", "doc", "embed", "subprocess", "packed", "align", "cb",
     };
     for (const auto& d : decs) {
         if (!d.bracket) {
@@ -3325,6 +3325,8 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
             // are not reported as unused declarations.
             if (Symbol* sym = scope_->find(declName)) sym->used = true;
         }
+        if (d.name == "strict" && declaration)
+            strictRequested_ = true;
         if (d.name == "deprecated" && declaration && !declName.empty()) {
             // Registration is done in collectDeprecated (order-independent);
             // nothing further to do here.

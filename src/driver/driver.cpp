@@ -964,6 +964,7 @@ int cmdCheck(const std::vector<std::string>& args, const char* toolName) {
                 kirn::sema::Checker checker(diags);
                 checker.setStrict(strict);
                 checker.checkModule(prog);
+                strict = strict || checker.strictRequested();
 
                 // `--strict` is a user-facing safety mode, not merely an MIR
                 // dump option.  Run the same verified HIR -> MIR -> borrowck
@@ -1244,6 +1245,7 @@ int cmdPreprocess(const std::vector<std::string>& args, const char* toolName) {
       kirn::DiagEngine diags;
       std::unique_ptr<kirn::sema::Checker> chk;
       auto body = frontEnd(file, src, diags, chk, defines);
+      if (chk && chk->strictRequested()) strict = true;
       auto bail = [&](const char* what, const std::vector<kirn::ast::Span>& spans,
                       const std::vector<std::string>& msgs) {
           kirn::SourceMap sm(src);

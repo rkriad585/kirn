@@ -842,6 +842,9 @@ copies and dereference-only bodies remain callable with a scoped borrow.
 Mutable-reference writes now lower as an explicit MIR `DerefStore`; semantic checking rejects
 writes through `&T`, the borrow checker permits them only through active `&mut` provenance, and
 the interpreter executes the same lvalue operation.
+Borrow regions now use CFG-aware local and SSA-value liveness: an owner is released after its
+last derived-value use, while live aliases keep the region active. The borrow corpus distinguishes
+valid post-last-use mutation from genuine overlapping shared/mutable borrows.
 
 ---
 

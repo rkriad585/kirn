@@ -3,5 +3,6 @@ fn main() -> none {
     var x = 1;
     p = &mut x;
     q = &mut x;
+    print(*p);
     print(*q);
 }

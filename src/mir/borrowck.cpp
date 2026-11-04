@@ -183,6 +183,72 @@ struct Checker {
         entry[0].emplace(f);
         work.push_back(0);
 
+        // Compute backward liveness over the verified CFG. A borrow owner can
+        // end after its last local use, but a derived SSA value may keep the
+        // region alive until a later instruction consumes it. Keeping both
+        // sets prevents the classic premature-release bug at `p`'s load.
+        std::vector<std::unordered_set<uint32_t>> localIn(n);
+        std::vector<std::unordered_set<Value>> valueIn(n);
+        std::vector<std::vector<std::unordered_set<uint32_t>>> localAfter(n);
+        std::vector<std::vector<std::unordered_set<Value>>> valueAfter(n);
+        bool livenessChanged = true;
+        while (livenessChanged) {
+            livenessChanged = false;
+            for (size_t reverse = n; reverse-- > 0;) {
+                const Block& block = f.blocks[reverse];
+                std::unordered_set<uint32_t> locals;
+                std::unordered_set<Value> values;
+                for (BlockId succ : block.succs) {
+                    if (succ >= n) continue;
+                    locals.insert(localIn[succ].begin(), localIn[succ].end());
+                    values.insert(valueIn[succ].begin(), valueIn[succ].end());
+                }
+                for (auto it = block.insts.rbegin(); it != block.insts.rend(); ++it) {
+                    const Inst& in = *it;
+                    if (in.op == Op::Store) {
+                        uint32_t local = 0;
+                        if (localIndex(in, local)) locals.erase(local);
+                    } else if (in.op == Op::Load || in.op == Op::Move) {
+                        uint32_t local = 0;
+                        if (localIndex(in, local)) locals.insert(local);
+                    }
+                    for (Value arg : in.args) values.insert(arg);
+                    if (in.result != NO_VALUE) values.erase(in.result);
+                }
+                if (locals != localIn[reverse] || values != valueIn[reverse]) {
+                    localIn[reverse] = std::move(locals);
+                    valueIn[reverse] = std::move(values);
+                    livenessChanged = true;
+                }
+            }
+        }
+        for (size_t id = 0; id < n; ++id) {
+            const Block& block = f.blocks[id];
+            localAfter[id].resize(block.insts.size());
+            valueAfter[id].resize(block.insts.size());
+            auto locals = std::unordered_set<uint32_t>{};
+            auto values = std::unordered_set<Value>{};
+            for (BlockId succ : block.succs) {
+                if (succ >= n) continue;
+                locals.insert(localIn[succ].begin(), localIn[succ].end());
+                values.insert(valueIn[succ].begin(), valueIn[succ].end());
+            }
+            for (size_t reverse = block.insts.size(); reverse-- > 0;) {
+                localAfter[id][reverse] = locals;
+                valueAfter[id][reverse] = values;
+                const Inst& in = block.insts[reverse];
+                if (in.op == Op::Store) {
+                    uint32_t local = 0;
+                    if (localIndex(in, local)) locals.erase(local);
+                } else if (in.op == Op::Load || in.op == Op::Move) {
+                    uint32_t local = 0;
+                    if (localIndex(in, local)) locals.insert(local);
+                }
+                for (Value arg : in.args) values.insert(arg);
+                if (in.result != NO_VALUE) values.erase(in.result);
+            }
+        }
+
         auto merge = [](State& into, const State& from) {
             bool changed = false;
             for (size_t i = 0; i < into.localMoved.size(); ++i) {
@@ -229,7 +295,8 @@ struct Checker {
             if (id >= f.blocks.size() || !entry[id]) continue;
             State state = *entry[id];
             const Block& block = f.blocks[id];
-            for (const Inst& in : block.insts) {
+            for (size_t instIndex = 0; instIndex < block.insts.size(); ++instIndex) {
+                const Inst& in = block.insts[instIndex];
                 const State::Borrow resultBorrow = [&] {
                     if (in.op == Op::Unary &&
                         (in.opName == "&" || in.opName == "&mut")) {
@@ -366,6 +433,27 @@ struct Checker {
                             break;
                         }
                     }
+                }
+
+                // End owners whose local slot and every derived borrow value
+                // are dead after this instruction. `releaseBorrowOwner` keeps
+                // aliases alive by checking the other local owners first.
+                for (size_t local = 0; local < state.localBorrows.size(); ++local) {
+                    if (!state.localBorrows[local].active ||
+                        localAfter[id][instIndex].count(static_cast<uint32_t>(local)))
+                        continue;
+                    bool derivedValueLive = false;
+                    for (Value value : valueAfter[id][instIndex]) {
+                        const auto borrow = state.borrow(value);
+                        if (borrow.active &&
+                            borrow.sourceLocal == state.localBorrows[local].sourceLocal &&
+                            borrow.origin.line == state.localBorrows[local].origin.line &&
+                            borrow.origin.col == state.localBorrows[local].origin.col) {
+                            derivedValueLive = true;
+                            break;
+                        }
+                    }
+                    if (!derivedValueLive) releaseBorrowOwner(state, local);
                 }
             }
 

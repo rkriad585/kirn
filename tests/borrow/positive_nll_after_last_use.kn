@@ -1,0 +1,8 @@
+# NLL-style expiration: mutation is valid after the final dereference of p.
+fn main() -> none {
+    var x = 1;
+    p = &mut x;
+    print(*p);
+    x = 2;
+    print(x);
+}

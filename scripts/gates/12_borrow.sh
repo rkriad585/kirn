@@ -50,6 +50,12 @@ else
     report FAIL "mutable deref write" "$(head -1 "$TMP/borrow-mut-write.log")"
 fi
 
+if "$KN" check --strict "$ROOT/tests/borrow/positive_nll_after_last_use.kn" >"$TMP/borrow-nll.log" 2>&1; then
+    report PASS "borrow last-use" "region ends after the final derived-value use"
+else
+    report FAIL "borrow last-use" "$(head -1 "$TMP/borrow-nll.log")"
+fi
+
 for spec in \
     "negative_call_local.kn:borrow passed to a call" \
     "negative_alias_after_owner.kn:cannot mutate a local while it is borrowed" \

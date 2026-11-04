@@ -258,24 +258,37 @@ int cmdBindgen(const std::string& header) {
     fs::path path(header);
     std::string module = path.stem().string();
     std::replace(module.begin(), module.end(), '-', '_');
-    std::regex proto(R"((?:^|\n)\s*(?:extern\s+)?([A-Za-z_][\w\s\*]*?)\s+([A-Za-z_]\w*)\s*\(([^;{}]*)\)\s*;)");
+    std::regex proto(R"((?:^|\n)\s*(?:extern\s+)?((?:const\s+)?[A-Za-z_][A-Za-z0-9_]*(?:\s*\*)?)\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;{}]*)\)\s*;)");
     std::smatch match;
     std::string::const_iterator begin = source.begin();
     std::cout << "use import c:" << module << ";\n\n";
     size_t count = 0;
     while (std::regex_search(begin, source.cend(), match, proto)) {
         // Function-pointer typedefs are deliberately outside this prototype.
-        if (match[1].str().find('(') != std::string::npos ||
-            match[2].str() == "int64_t") {
+        if (match[1].str().find('(') != std::string::npos) {
             begin = match.suffix().first;
             continue;
         }
         auto mapType = [](std::string t) {
             t = std::regex_replace(t, std::regex(R"(^\s+|\s+$)"), "");
-            if (t.find('*') != std::string::npos) return std::string("*Str");
+            if (t.find('*') != std::string::npos) {
+                // The current portable FFI pointer contract is a borrowed
+                // NUL-terminated character pointer. Other pointer layouts
+                // remain explicitly declared by the user.
+                return std::string("*Char");
+            }
+            t = std::regex_replace(t, std::regex(R"(^const\s+)"), "");
             if (t == "void") return std::string("none");
             if (t == "double" || t == "float") return std::string("f64");
-            if (t == "char") return std::string("char");
+            if (t == "bool" || t == "_Bool") return std::string("Bool");
+            if (t == "uint8_t" || t == "uint16_t" || t == "uint32_t" ||
+                t == "uint64_t" || t == "size_t" || t == "unsigned")
+                return std::string("u64");
+            if (t == "int8_t" || t == "int16_t" || t == "int32_t" ||
+                t == "int64_t" || t == "intptr_t" || t == "long" ||
+                t == "long long" || t == "int")
+                return std::string("i64");
+            if (t == "char" || t == "signed char") return std::string("Char");
             return std::string("i64");
         };
         std::string ret = mapType(match[1].str());

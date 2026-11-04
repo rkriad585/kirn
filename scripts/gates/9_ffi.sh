@@ -16,6 +16,20 @@ fi
 echo "=== gate 9: cross-language FFI matrix ==="
 "$RUNNER" ffi --doctor
 
+bindgen_output="$($RUNNER bindgen examples/x-ffi/bindgen.h)"
+for expected in \
+  'use import c:bindgen;' \
+  'extern fn kirn_bindgen_add(a: i64, b: i64) -> i64;' \
+  'extern fn kirn_bindgen_greet(who: *Char) -> *Char;' \
+  'extern fn kirn_bindgen_ping() -> none;'; do
+  if ! printf '%s\n' "$bindgen_output" | grep -Fq "$expected"; then
+    echo "FAIL  bindgen: missing '$expected'" >&2
+    printf '%s\n' "$bindgen_output" >&2
+    exit 1
+  fi
+done
+printf 'PASS  %-20s %s\n' 'bindgen' 'scalar/pointer declarations'
+
 fixtures=(
   'c_basic.kn|42'
   'c_array.kn|[2, 3, 4]'

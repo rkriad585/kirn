@@ -650,7 +650,17 @@ std::string documentSymbols(const std::string& source) {
 std::map<std::string, std::vector<std::string>> buildModuleIndex(const std::string& root) {
     std::map<std::string, std::vector<std::string>> index;
     std::vector<std::filesystem::path> roots;
-    if (!root.empty()) roots.push_back(std::filesystem::path(root) / "stdlib");
+    if (!root.empty()) {
+        // Keep the project/package roots ahead of the fallback stdlib so a
+        // package can intentionally shadow a library module, matching the
+        // driver's search order.
+        roots.push_back(std::filesystem::path(root) / "pats");
+        roots.push_back(std::filesystem::path(root) / "kirn_libs");
+        roots.push_back(std::filesystem::path(root) / "kirn_libs" / "libs");
+        roots.push_back(std::filesystem::path(root) / "stdlib");
+    }
+    std::string global = kirn::driver::globalPkgDir();
+    if (!global.empty()) roots.push_back(global);
     roots.push_back(std::filesystem::path("stdlib"));
     for (const auto& base : roots) {
         std::error_code ec;
@@ -667,7 +677,8 @@ std::map<std::string, std::vector<std::string>> buildModuleIndex(const std::stri
                 if (stmt && stmt->pub && stmt->kind == kirn::ast::StKind::FuncDef &&
                     !stmt->name.empty()) names.push_back(stmt->name);
             }
-            if (!names.empty()) index[it->path().stem().string()] = std::move(names);
+            if (!names.empty() && !index.count(it->path().stem().string()))
+                index[it->path().stem().string()] = std::move(names);
         }
     }
     return index;

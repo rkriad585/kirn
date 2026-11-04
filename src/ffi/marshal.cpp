@@ -418,27 +418,41 @@ int64_t FfiFuncShim::invokeScalarRawBatch(const int64_t* args, size_t count,
         throw std::runtime_error("foreign scalar fast path is unavailable");
     int64_t out = 0;
     switch (count) {
-        case 0:
-            for (int64_t i = 0; i < iterations; ++i) out = call0<I>(address);
+        case 0: {
+            auto fn = reinterpret_cast<I (*)()>(address);
+            for (int64_t i = 0; i < iterations; ++i) out = fn();
             break;
-        case 1:
-            for (int64_t i = 0; i < iterations; ++i) out = call1<I>(address, args[0]);
+        }
+        case 1: {
+            auto fn = reinterpret_cast<I (*)(I)>(address);
+            for (int64_t i = 0; i < iterations; ++i) out = fn(args[0]);
             break;
-        case 2:
-            for (int64_t i = 0; i < iterations; ++i) out = call2<I>(address, args[0], args[1]);
+        }
+        case 2: {
+            auto fn = reinterpret_cast<I (*)(I, I)>(address);
+            for (int64_t i = 0; i < iterations; ++i) out = fn(args[0], args[1]);
             break;
-        case 3:
-            for (int64_t i = 0; i < iterations; ++i) out = call3<I>(address, args[0], args[1], args[2]);
+        }
+        case 3: {
+            auto fn = reinterpret_cast<I (*)(I, I, I)>(address);
+            for (int64_t i = 0; i < iterations; ++i) out = fn(args[0], args[1], args[2]);
             break;
-        case 4:
-            for (int64_t i = 0; i < iterations; ++i) out = call4<I>(address, args[0], args[1], args[2], args[3]);
+        }
+        case 4: {
+            auto fn = reinterpret_cast<I (*)(I, I, I, I)>(address);
+            for (int64_t i = 0; i < iterations; ++i) out = fn(args[0], args[1], args[2], args[3]);
             break;
-        case 5:
-            for (int64_t i = 0; i < iterations; ++i) out = call5<I>(address, args[0], args[1], args[2], args[3], args[4]);
+        }
+        case 5: {
+            auto fn = reinterpret_cast<I (*)(I, I, I, I, I)>(address);
+            for (int64_t i = 0; i < iterations; ++i) out = fn(args[0], args[1], args[2], args[3], args[4]);
             break;
-        case 6:
-            for (int64_t i = 0; i < iterations; ++i) out = call6<I>(address, args[0], args[1], args[2], args[3], args[4], args[5]);
+        }
+        case 6: {
+            auto fn = reinterpret_cast<I (*)(I, I, I, I, I, I)>(address);
+            for (int64_t i = 0; i < iterations; ++i) out = fn(args[0], args[1], args[2], args[3], args[4], args[5]);
             break;
+        }
         default: throw std::runtime_error("C FFI supports at most six arguments");
     }
     return out;

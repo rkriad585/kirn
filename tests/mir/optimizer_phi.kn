@@ -1,0 +1,5 @@
+# Phase 13 optimizer propagation fixture: a trivial conditional expression has
+# the same scalar value on both arms, so its PHI can become a constant.
+fn main() -> none {
+    print(1 == 1 ? 7 : 7);
+}

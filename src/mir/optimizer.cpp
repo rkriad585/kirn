@@ -47,6 +47,13 @@ bool add(int64_t a, int64_t b, int64_t& out) { return !__builtin_add_overflow(a,
 bool sub(int64_t a, int64_t b, int64_t& out) { return !__builtin_sub_overflow(a, b, &out); }
 bool mul(int64_t a, int64_t b, int64_t& out) { return !__builtin_mul_overflow(a, b, &out); }
 
+bool sameConstant(const Constant& a, const Constant& b) {
+    if (a.kind != b.kind) return false;
+    if (a.kind == Constant::Kind::Int) return a.i == b.i;
+    if (a.kind == Constant::Kind::Float) return a.d == b.d;
+    return a.b == b.b;
+}
+
 std::optional<Constant> unary(const std::string& op, const Constant& a) {
     if (op == "+") return a;
     if (op == "-") {
@@ -225,43 +232,62 @@ size_t optimizeConstants(Program& p) {
     size_t changed = 0;
     for (Func& f : p.funcs) {
         std::vector<std::optional<Constant>> values(f.valueTypes.size());
-        for (Block& block : f.blocks) {
-            for (Inst& in : block.insts) {
-                if (in.op == Op::CondBr && in.args.size() == 1 &&
-                    in.args[0] < values.size() && values[in.args[0]] &&
-                    values[in.args[0]]->kind == Constant::Kind::Bool) {
-                    const bool takeThen = values[in.args[0]]->b;
-                    in.op = Op::Br;
-                    in.succ = takeThen ? in.succ : in.elseSucc;
-                    in.elseSucc = NO_BLOCK;
-                    in.condBlock = NO_BLOCK;
+        bool progress = false;
+        do {
+            progress = false;
+            for (Block& block : f.blocks) {
+                for (Inst& in : block.insts) {
+                    if (in.op == Op::CondBr && in.args.size() == 1 &&
+                        in.args[0] < values.size() && values[in.args[0]] &&
+                        values[in.args[0]]->kind == Constant::Kind::Bool) {
+                        const bool takeThen = values[in.args[0]]->b;
+                        in.op = Op::Br;
+                        in.succ = takeThen ? in.succ : in.elseSucc;
+                        in.elseSucc = NO_BLOCK;
+                        in.condBlock = NO_BLOCK;
+                        in.args.clear();
+                        in.argTypes.clear();
+                        ++changed;
+                        progress = true;
+                        continue;
+                    }
+                    std::optional<Constant> result;
+                    if (in.op == Op::Const) {
+                        result = parseConstant(in);
+                    } else if (in.op == Op::Phi && !in.incoming.empty()) {
+                        const auto& first = in.incoming.front();
+                        if (first.val < values.size() && values[first.val]) {
+                            result = values[first.val];
+                            for (size_t i = 1; i < in.incoming.size(); ++i) {
+                                const auto& incoming = in.incoming[i];
+                                if (incoming.val >= values.size() || !values[incoming.val] ||
+                                    !sameConstant(*result, *values[incoming.val])) {
+                                    result.reset();
+                                    break;
+                                }
+                            }
+                        }
+                    } else if (in.op == Op::Unary && in.args.size() == 1 &&
+                               in.args[0] < values.size() && values[in.args[0]]) {
+                        result = unary(in.opName, *values[in.args[0]]);
+                    } else if (in.op == Op::Binary && in.args.size() == 2 &&
+                               in.args[0] < values.size() && in.args[1] < values.size() &&
+                               values[in.args[0]] && values[in.args[1]]) {
+                        result = binary(in.opName, *values[in.args[0]], *values[in.args[1]]);
+                    }
+                    if (!result || in.result == NO_VALUE || in.result >= values.size()) continue;
+                    values[in.result] = result;
+                    if (in.op == Op::Const) continue;
+                    in.op = Op::Const;
                     in.args.clear();
                     in.argTypes.clear();
+                    in.incoming.clear();
+                    in.opName = spelling(*result);
                     ++changed;
-                    continue;
+                    progress = true;
                 }
-                std::optional<Constant> result;
-                if (in.op == Op::Const) {
-                    result = parseConstant(in);
-                } else if (in.op == Op::Unary && in.args.size() == 1 &&
-                           in.args[0] < values.size() && values[in.args[0]]) {
-                    result = unary(in.opName, *values[in.args[0]]);
-                } else if (in.op == Op::Binary && in.args.size() == 2 &&
-                           in.args[0] < values.size() && in.args[1] < values.size() &&
-                           values[in.args[0]] && values[in.args[1]]) {
-                    result = binary(in.opName, *values[in.args[0]], *values[in.args[1]]);
-                }
-                if (!result || in.result == NO_VALUE || in.result >= values.size()) continue;
-                values[in.result] = result;
-                if (in.op == Op::Const) continue;
-                in.op = Op::Const;
-                in.args.clear();
-                in.argTypes.clear();
-                in.incoming.clear();
-                in.opName = spelling(*result);
-                ++changed;
             }
-        }
+        } while (progress);
         f.rebuildSuccs();
         changed += eliminateDeadScalarCode(f);
     }

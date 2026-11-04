@@ -97,6 +97,19 @@ else
     report FAIL "MIR constant folding" "expected binary operations only in default mode and constants in --opt mode"
 fi
 
+PHI_OPT="$ROOT/tests/mir/optimizer_phi.kn"
+phi_unopt="$TMP/optimizer-phi-unopt.mir"
+phi_opt="$TMP/optimizer-phi-opt.mir"
+if "$KN" rt "$PHI_OPT" >"$phi_unopt" 2>&1 &&
+   "$KN" rt --opt "$PHI_OPT" >"$phi_opt" 2>&1 &&
+   grep -q ' phi ' "$phi_unopt" &&
+   ! grep -q ' phi ' "$phi_opt" &&
+   grep -q 'int:7' "$phi_opt"; then
+    report PASS "MIR constant propagation through PHI" "--opt folds a same-value conditional merge"
+else
+    report FAIL "MIR constant propagation through PHI" "expected a default PHI and a folded optimized constant"
+fi
+
 BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
 branch_unopt="$TMP/optimizer-branch-unopt.mir"
 branch_opt="$TMP/optimizer-branch-opt.mir"

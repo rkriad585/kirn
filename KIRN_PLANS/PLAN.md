@@ -905,6 +905,8 @@ optimized MIR before dumping it. `tests/mir/optimizer.kn` and `scripts/gates/9_M
 default MIR remains unchanged while `--opt` folds constants and removes dead scalar operations.
 The pass also folds conditional branches whose boolean condition is known, rebuilds successor
 caches, and re-verifies the rewritten CFG; `tests/mir/optimizer_branch.kn` covers that path.
+Constant propagation now reaches a fixed point across block order and folds trivial same-value
+PHIs; `tests/mir/optimizer_phi.kn` covers the merge case.
 `scripts/bench_linux.sh --runs 3` also passes and records a reference scalar AOT run in
 `docs/BENCHMARKS.md` (Kirn 7.206 ms, Rust 7.933 ms, Go 13.476 ms in the recorded sample).
 These numbers are explicitly AOT evidence, not JIT evidence; JIT compilation, broader

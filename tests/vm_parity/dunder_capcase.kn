@@ -21,6 +21,13 @@ struct Assignable {
     }
 }
 
+struct UnaryOps {
+    value: Int;
+    fn __Neg(self) -> Int { return -self.value; }
+    fn __Pos(self) -> Int { return self.value + 1; }
+    fn __Invert(self) -> Int { return ~self.value; }
+}
+
 impl Eq for Pair {
     fn __Eq(self, other: Pair) -> Bool {
         return self.value == other.value;
@@ -74,6 +81,9 @@ fn main() -> none {
     var totalPair = Assignable(value: 2);
     totalPair += Assignable(value: 6);
     print(totalPair.value);
+    print(-UnaryOps(value: 4));
+    print(+UnaryOps(value: 4));
+    print(~UnaryOps(value: 4));
     print(a == Pair(value: 2));
     print(len(Bag(items: [1, 2, 3])));
     print(2 in Bag(items: [1, 2, 3]));

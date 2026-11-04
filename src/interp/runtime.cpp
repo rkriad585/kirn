@@ -8905,6 +8905,14 @@ Value Interpreter::eval(const Expr& e, Env env) {
             }
             if (e.op == "&" || e.op == "*") return eval(*e.rhs, env);
             Value v = eval(*e.rhs, env);
+            if (v.k == VK::Struct || v.k == VK::Heap) {
+                const std::string method = e.op == "-" ? "neg" :
+                                           e.op == "+" ? "pos" :
+                                           e.op == "~" ? "invert" : "";
+                if (!method.empty() && hasStructMethod(v, method))
+                    return invokeMethod(v, method, {}, {}, env, e.span.line,
+                                        e.span.col, nullptr);
+            }
             if (e.op == "-") {
                 if (v.k == VK::Int) { v.i = checkedInt(-i128(v.i)); return v; }
                 if (v.k == VK::Float) { v.d = -v.d; return v; }

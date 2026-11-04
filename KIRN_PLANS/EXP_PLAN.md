@@ -592,6 +592,11 @@ tries the corresponding `*_assign`/`__CapCaseAssign` hook and otherwise keeps
 the established `x = x op y` fallback. Both paths are covered by the parity
 fixture.
 
+Unary `-`, `+`, and `~` now consult `neg`, `pos`, and `invert` hooks (including
+their `__Neg`, `__Pos`, and `__Invert` aliases) before applying numeric
+semantics. This keeps custom unary values on the same checker/runtime path as
+the existing binary protocols.
+
 ---
 
 ### Phase 3

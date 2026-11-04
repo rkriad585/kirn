@@ -4296,6 +4296,9 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                 return boolTy();
             }
             if (op == "-" || op == "+") {
+                if ((t->is(TyK::Struct) || t->is(TyK::TraitObj)) &&
+                    methodLookup(t, op == "-" ? "neg" : "pos"))
+                    return t;
                 if (!dynish(t) && !isNumeric(*t))
                     error(e.span,
                           "unary '" + op + "' requires a numeric operand, got " +
@@ -4303,6 +4306,9 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                 return t;
             }
             if (op == "~") {
+                if ((t->is(TyK::Struct) || t->is(TyK::TraitObj)) &&
+                    methodLookup(t, "invert"))
+                    return t;
                 if (!dynish(t) && !t->is(TyK::Int))
                     error(e.span,
                           "'~' requires an integer operand");

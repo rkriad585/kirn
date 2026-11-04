@@ -1,4 +1,7 @@
 #include "lsp/lsp.h"
+#include "ast/ast.h"
+#include "driver/driver.h"
+#include "support/diag.h"
 
 #include <cctype>
 #include <cstring>
@@ -9,6 +12,7 @@
 #include <utility>
 #include <variant>
 #include <vector>
+#include <map>
 
 namespace kirn::lsp {
 namespace {
@@ -103,12 +107,44 @@ void writeFrame(std::ostream& out, const std::string& body) {
     out << "Content-Length: " << body.size() << "\r\n\r\n" << body << std::flush;
 }
 
+std::string stringValue(const Json* value) {
+    return value && std::holds_alternative<std::string>(value->value)
+        ? std::get<std::string>(value->value) : std::string{};
+}
+
+void publishDiagnostics(std::ostream& out, const std::string& uri,
+                        const std::string& source) {
+    kirn::DiagEngine diags;
+    kirn::driver::frontEnd(uri, source, diags);
+    std::string items = "[";
+    for (size_t i = 0; i < diags.diags().size(); ++i) {
+        const auto& d = diags.diags()[i];
+        if (i) items += ",";
+        const auto span = d.span.valid() ? d.span : kirn::SpanRange::point(d.line, d.col);
+        int severity = d.sev == kirn::Sev::Warning ? 2 :
+                       d.sev == kirn::Sev::Note ? 3 : 1;
+        items += "{\"range\":{\"start\":{\"line\":" +
+                 std::to_string(span.line ? span.line - 1 : 0) +
+                 ",\"character\":" + std::to_string(span.col ? span.col - 1 : 0) +
+                 "},\"end\":{\"line\":" +
+                 std::to_string(span.endLine ? span.endLine - 1 : 0) +
+                 ",\"character\":" + std::to_string(span.endCol ? span.endCol - 1 : 0) +
+                 "}},\"severity\":" + std::to_string(severity) +
+                 ",\"code\":" + Json{d.code}.dump() +
+                 ",\"source\":\"kirn\",\"message\":" + Json{d.message}.dump() + "}";
+    }
+    items += "]";
+    writeFrame(out, "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":" +
+               Json{uri}.dump() + ",\"diagnostics\":" + items + "}}");
+}
+
 }  // namespace
 
 int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
     std::ofstream log;
     if (!logPath.empty()) log.open(logPath, std::ios::app);
     bool shutdown = false;
+    std::map<std::string, std::string> open;
     std::string body;
     while (readFrame(in, body)) {
         if (log) log << "<- " << body << '\n';
@@ -116,6 +152,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
         const Json* method = msg.get("method");
         if (!method || !std::holds_alternative<std::string>(method->value)) continue;
         const std::string& name = std::get<std::string>(method->value);
+        const Json* params = msg.get("params");
         const Json* id = msg.get("id");
         auto reply = [&](const std::string& result) {
             if (!id) return;
@@ -127,6 +164,27 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2}}}");
         } else if (name == "initialized" || name == "$/cancelRequest") {
             continue;
+        } else if (name == "textDocument/didOpen" && params) {
+            const Json* doc = params->get("textDocument");
+            if (doc) {
+                std::string uri = stringValue(doc->get("uri"));
+                open[uri] = stringValue(doc->get("text"));
+                publishDiagnostics(out, uri, open[uri]);
+            }
+        } else if (name == "textDocument/didChange" && params) {
+            const Json* doc = params->get("textDocument");
+            const Json* changes = params->get("contentChanges");
+            if (doc && changes && std::holds_alternative<Json::Array>(changes->value)) {
+                std::string uri = stringValue(doc->get("uri"));
+                const auto& array = std::get<Json::Array>(changes->value);
+                if (!array.empty()) open[uri] = stringValue(array.front().get("text"));
+                publishDiagnostics(out, uri, open[uri]);
+            }
+        } else if (name == "textDocument/didClose" && params) {
+            const Json* doc = params->get("textDocument");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            open.erase(uri);
+            writeFrame(out, "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":" + Json{uri}.dump() + ",\"diagnostics\":[]}}");
         } else if (name == "shutdown") {
             shutdown = true; reply("null");
         } else if (name == "exit") {

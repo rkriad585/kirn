@@ -571,6 +571,11 @@ impl signature and runtime target as the operator form. The protocol hooks for
 `tests/vm_parity/dunder_capcase.kn`, with focused validation in
 `scripts/gates/48_dunder_capcase.sh`.
 
+The same protocol path now supports `__Bool` in `if`, `not`, `and`, `or`,
+conditional expressions, comprehensions, match guards, and bytecode control
+flow. `__Bool` must return `Bool`, matching the checker contract and the
+interpreter/VM behavior.
+
 ---
 
 ### Phase 3

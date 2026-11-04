@@ -2707,7 +2707,7 @@ void Checker::checkBlock(const std::vector<ast::StmtP>& body) {
 void Checker::requireBool(const TyP& t, uint32_t line, uint32_t col,
                           const char* what) {
     if (!t || t->isError() || t->isUnknown() || t->is(TyK::Bool) ||
-        t->is(TyK::TypeVar))
+        t->is(TyK::TypeVar) || typeHasMethod(t, "bool"))
         return;
     error(line, col,
           std::string(what) + " must be a boolean, got " + toString(*t));

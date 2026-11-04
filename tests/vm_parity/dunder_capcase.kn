@@ -29,6 +29,11 @@ impl Call for Greeter {
     fn __Call(self, value: Int) -> Int { return value + 1; }
 }
 
+struct Truthy {
+    value: Int;
+    fn __Bool(self) -> Bool { return self.value != 0; }
+}
+
 fn main() -> none {
     a = Pair(value: 2);
     b = Pair(value: 3);
@@ -38,4 +43,6 @@ fn main() -> none {
     print(len(Bag(items: [1, 2, 3])));
     print(2 in Bag(items: [1, 2, 3]));
     print(Greeter()(4));
+    if Truthy(value: 1) { print("yes"); }
+    if not Truthy(value: 0) { print("not-zero"); }
 }

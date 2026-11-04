@@ -1485,6 +1485,16 @@ bool truthy(const Value& v) {
     }
 }
 
+bool Interpreter::truthyValue(const Value& v) {
+    if ((v.k == VK::Struct || v.k == VK::Heap) && hasStructMethod(v, "bool")) {
+        Value result = invokeMethod(v, "bool", {}, {}, globals_, 0, 0, nullptr);
+        if (result.k != VK::Bool)
+            panicHere("__Bool must return Bool");
+        return result.b;
+    }
+    return truthy(v);
+}
+
 // Human-readable name of a value's runtime type (for the `type()` builtin).
 static std::string typeName(const Value& v) {
     switch (v.k) {
@@ -8479,7 +8489,7 @@ void Interpreter::exec(const Stmt& s, Env env) {
                 // what the language means. (The bytecode fast path was correct
                 // here by accident, which is why gate 4's tree-vs-VM comparison
                 // is the thing that found it.)
-                if (truthy(eval(*s.exprs[0], env)))
+                if (truthyValue(eval(*s.exprs[0], env)))
                     execBlock(s.body, makeChild(env));
                 else if (!s.elseBody.empty())
                     execBlock(s.elseBody, makeChild(env));
@@ -8504,7 +8514,7 @@ void Interpreter::exec(const Stmt& s, Env env) {
         }
 
         case ast::StKind::While:
-            while (truthy(eval(*s.exprs[0], env))) {
+            while (truthyValue(eval(*s.exprs[0], env))) {
                 try {
                     execBlock(s.body, makeChild(env));
                 } catch (const SignalBreak& b) {
@@ -8528,7 +8538,7 @@ void Interpreter::exec(const Stmt& s, Env env) {
                     if (!first) {
                         Value v = eval(*s.cond, env);
                         if (s.pat) matchPat(*s.pat, v, child);
-                        if (!truthy(v)) break;
+                        if (!truthyValue(v)) break;
                     }
                     first = false;
                     try {
@@ -8667,7 +8677,7 @@ void Interpreter::exec(const Stmt& s, Env env) {
             for (const auto& arm : s.arms) {
                 Env armEnv = makeChild(env);
                 if (!matchPat(*arm.pat, subj, armEnv)) continue;
-                if (arm.guard && !truthy(eval(*arm.guard, armEnv))) continue;
+                if (arm.guard && !truthyValue(eval(*arm.guard, armEnv))) continue;
                 execBlock(arm.body, armEnv);
                 return;
             }
@@ -8889,7 +8899,7 @@ Value Interpreter::eval(const Expr& e, Env env) {
                 if (v.k == VK::Int) { v.i = ~v.i; return v; }
                 panicHere("unary '~' expects an integer");
             }
-            if (e.op == "not") return Value::boolean(!truthy(v));
+            if (e.op == "not") return Value::boolean(!truthyValue(v));
             panicHere("unknown unary operator '" + e.op + "'");
         }
 
@@ -8897,12 +8907,12 @@ Value Interpreter::eval(const Expr& e, Env env) {
             const std::string& op = e.op;
 
             if (op == "and") {
-                if (!truthy(eval(*e.lhs, env))) return Value::boolean(false);
-                return Value::boolean(truthy(eval(*e.rhs, env)));
+                if (!truthyValue(eval(*e.lhs, env))) return Value::boolean(false);
+                return Value::boolean(truthyValue(eval(*e.rhs, env)));
             }
             if (op == "or") {
-                if (truthy(eval(*e.lhs, env))) return Value::boolean(true);
-                return Value::boolean(truthy(eval(*e.rhs, env)));
+                if (truthyValue(eval(*e.lhs, env))) return Value::boolean(true);
+                return Value::boolean(truthyValue(eval(*e.rhs, env)));
             }
             if ((op == ".." || op == "..=") && !e.rhs) {
                 int64_t lo = eval(*e.lhs, env).i;
@@ -9349,7 +9359,7 @@ Value cv = eval(*e.lhs, env);
         }
 
         case ast::ExKind::Cond:
-            return truthy(eval(*e.cond, env)) ? eval(*e.lhs, env)
+            return truthyValue(eval(*e.cond, env)) ? eval(*e.lhs, env)
                                               : eval(*e.rhs, env);
 
         case ast::ExKind::Comptime:
@@ -9392,7 +9402,7 @@ Value cv = eval(*e.lhs, env);
                             },
                             cenv);
                     } else {
-                        if (truthy(eval(*cl.cond, cenv))) walk(ci + 1, cenv);
+                        if (truthyValue(eval(*cl.cond, cenv))) walk(ci + 1, cenv);
                     }
                 };
             walk(0, makeChild(env));
@@ -9434,7 +9444,7 @@ Value cv = eval(*e.lhs, env);
                             },
                             cenv);
                     } else {
-                        if (truthy(eval(*cl.cond, cenv))) walk(ci + 1, cenv);
+                        if (truthyValue(eval(*cl.cond, cenv))) walk(ci + 1, cenv);
                     }
                 };
             walk(0, makeChild(env));
@@ -9595,7 +9605,7 @@ Value cv = eval(*e.lhs, env);
             for (const auto& arm : e.matchArms) {
                 Env armEnv = makeChild(env);
                 if (!arm.pat || !matchPat(*arm.pat, subj, armEnv)) continue;
-                if (arm.guard && !truthy(eval(*arm.guard, armEnv))) continue;
+                if (arm.guard && !truthyValue(eval(*arm.guard, armEnv))) continue;
                 // execute the arm; its trailing expression statement is the value.
                 for (const auto& st : arm.body) {
                     if (st == arm.body.back() &&
@@ -14993,7 +15003,7 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
             case OP_NONEZ: push(VmVal()); break;
             case OP_TRUE: push(mkScalar(VK::Bool, 0, 0, true, 0)); break;
             case OP_FALSE: push(mkScalar(VK::Bool, 0, 0, false, 0)); break;
-            case OP_BOOL: { VmVal v = pop(); Value fv = v.take(); push(fromVal(Value::boolean(truthy(fv)))); break; }
+            case OP_BOOL: { VmVal v = pop(); Value fv = v.take(); push(fromVal(Value::boolean(truthyValue(fv)))); break; }
             case OP_PUSH_CONST_STR: push(fromVal(Value::str(SCC[(size_t)ins.a]))); break;
             case OP_INT: case OP_FLOAT: case OP_CHAR:
             case OP_STR: case OP_STR_RAW: case OP_STR_BYTES: case OP_STR_C:
@@ -15041,7 +15051,7 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                     if (op == "not") { push(fromVal(Value::boolean(v.k!=VK::Int ? (v.u.d!=0.0) : (v.u.i!=0)))); break; }
                 } else if (op == "not") {
                     Value ft = pop().take();  // consume dv (was 'v'? v already popped) -> use truthy
-                    push(fromVal(Value::boolean(!truthy(ft)))); break;
+                    push(fromVal(Value::boolean(!truthyValue(ft)))); break;
                 }
                 if (op == "-" || op == "+" || op == "~") panicHere("unary operator expects a number");
                 if (op == "&" || op == "*") { push(v); break; }
@@ -15122,7 +15132,7 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                 else if (v.k == VK::Bool) t = v.u.b;
                 else if (v.k == VK::Int) t = v.u.i != 0;
                 else if (v.k == VK::Float) t = v.u.d != 0.0;
-                else { Value fv = v.take(); t = truthy(fv); }
+                else { Value fv = v.take(); t = truthyValue(fv); }
                 push(mkScalar(VK::Bool, 0, 0, !t, 0));
                 break;
             }
@@ -15368,7 +15378,7 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                 else if (c.k == VK::Bool) t = c.u.b;
                 else if (c.k == VK::Int) t = c.u.i != 0;
                 else if (c.k == VK::Float) t = c.u.d != 0.0;
-                else { Value fv = c.take(); t = truthy(fv); }
+                else { Value fv = c.take(); t = truthyValue(fv); }
                 if (!t) jmp(ins.a);
                 break;
             }
@@ -15379,7 +15389,7 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                 else if (c.k == VK::Bool) t = c.u.b;
                 else if (c.k == VK::Int) t = c.u.i != 0;
                 else if (c.k == VK::Float) t = c.u.d != 0.0;
-                else { Value fv = c.take(); t = truthy(fv); }
+                else { Value fv = c.take(); t = truthyValue(fv); }
                 if (t) jmp(ins.a);
                 break;
             }

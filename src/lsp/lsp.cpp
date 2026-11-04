@@ -839,6 +839,15 @@ std::string checkerSemanticTokenData(const std::string& uri, const std::string& 
             if (previous == "var") modifiers |= 4;
             if (previous == "const") modifiers |= 2;
         }
+        if (token.kind == kirn::Tok::Ident) {
+            auto it = resolved.find({token.line, token.col});
+            if (it != resolved.end()) {
+                using SK = kirn::sema::SymK;
+                if (it->second.kind == SK::Var || it->second.kind == SK::Param ||
+                    it->second.kind == SK::Const)
+                    modifiers |= it->second.mut ? 4 : 2;
+            }
+        }
         semantic.push_back({static_cast<int>(token.line ? token.line - 1 : 0), static_cast<int>(token.col ? token.col - 1 : 0), static_cast<int>(token.text.size()), type, modifiers});
     }
     std::string data = "["; int prevLine = 0, prevCol = 0; bool first = true;

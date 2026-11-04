@@ -2105,7 +2105,7 @@ void Interpreter::collectProgram(const Stmt& program) {
                     globals_->vars[s.name] = Value{};
                     globals_->vars[s.name].k = VK::Builtin;
                     globals_->vars[s.name].bi = [shim](std::vector<Value>& args) {
-                        return shim.invoke(args);
+                        return shim.invokeScalar(args);
                     };
                 } else if (!s.externDef) {
                     funcs_[s.name] = &s;
@@ -2180,7 +2180,7 @@ void Interpreter::collectProgram(const Stmt& program) {
                             for (const auto& [name, shim] : fit->second->functions) {
                                 Value fn;
                                 fn.k = VK::Builtin;
-                                fn.bi = [shim](std::vector<Value>& args) { return shim.invoke(args); };
+                                fn.bi = [shim](std::vector<Value>& args) { return shim.invokeScalar(args); };
                                 globals_->vars[name] = std::move(fn);
                             }
                         }
@@ -5091,7 +5091,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
     for (const auto& [name, shim] : ffi->functions) {
         Value fn;
         fn.k = VK::Builtin;
-        fn.bi = [shim](std::vector<Value>& args) { return shim.invoke(args); };
+        fn.bi = [shim](std::vector<Value>& args) { return shim.invokeScalar(args); };
         // `ffi->functions` is complete and will not rehash after module load;
         // retain the stable shim address for scalar benchmark/call dispatch.
         fn.ffiShim = const_cast<ffi::FfiFuncShim*>(&shim);
@@ -5994,7 +5994,7 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                     fi->second->functions[name] = shim;
                     Value fn;
                     fn.k = VK::Builtin;
-                    fn.bi = [shim](std::vector<Value>& args) { return shim.invoke(args); };
+                    fn.bi = [shim](std::vector<Value>& args) { return shim.invokeScalar(args); };
                     it->second->vars[name] = fn;
                     return fn;
                 }

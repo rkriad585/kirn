@@ -29,7 +29,7 @@ Skip-skip existing structure (capability matrix, phase plan, existing checker fe
 
 ## 0. Executive summary
 
-`kirn-lsp` makes Kirn editing smart in every editor at once: diagnostics,
+`kirn lsp --stdio` makes Kirn editing smart in every editor at once: diagnostics,
 completion, hover, go-to-definition, references, document/workspace symbols,
 rename, signature help, formatting, code actions, semantic highlighting, inlay
 hints, and stdlib-aware completion. Because it speaks the **Language Server
@@ -39,7 +39,7 @@ Protocol**, it is written once and reused by VS Code, Neovim, Vim
 The single most important finding of this research is that **most of the hard
 parts already exist in the Kirn compiler** and can be reused directly:
 
-| Compiler component           | File                                                                       | What `kirn-lsp` reuses                              |
+| Compiler component           | File                                                                       | What `kirn lsp --stdio` reuses                     |
 | ---------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------- |
 | Precise source locations     | `src/ast/ast.h` `Span{line,col,endLine,endCol}`                            | LSP `Range` (inclusive-end) with no translation     |
 | Lexer                        | `src/lex/lexer.cpp` (`Lexer::lexAll`)                                      | tokenization; token extents; f-string sub-tokens    |
@@ -120,7 +120,7 @@ fixIts}` where `span` is a `SpanRange{line,col,endLine,endCol}`; fluent
 
 ### 2.1 Process & transport
 
-`kirn-lsp` is a native process speaking **JSON-RPC 2.0 over stdio**
+`kirn lsp --stdio` is a native process speaking **JSON-RPC 2.0 over stdio**
 (`Content-Length` framed, exactly like `clangd`/`gopls`/`rust-analyzer`).
 stdio is the default transport every LSP client supports; `--stdio` is the
 canonical mode. Optional `--log=<path>` writes a framed trace of every message
@@ -201,7 +201,7 @@ On `initialize`, discover the workspace root:
    pre-resolve the **stdlib** (`stdlib/lib/*.kn`) plus any installed
    `kirn_libs/**`/`~/.kirn/kirn-pkg/**` for indexing.
 
-This keeps `kirn-lsp` import resolution **byte-for-byte identical** to `kirn
+This keeps `kirn lsp --stdio` import resolution **byte-for-byte identical** to `kirn
 run/build`, so "it compiles in the editor" always matches "it compiles in a
 terminal".
 
@@ -264,7 +264,7 @@ a correct wire protocol so every later phase plugs into a stable transport.
   - `lsp/rpc.h/.cpp` â€” message dispatch, method routing, request id tracking.
   - `lsp/server.h/.cpp` â€” session state, capability tables, logging.
   - `lsp/main.cpp` â€” `--stdio`, `--log=<path>`, `--version`, `--help`.
-- `CMakeLists.txt` â€” build the `kirn-lsp` target (reuse the existing
+- `CMakeLists.txt` â€” link the transport into `kirn_driver` (reuse the existing
   `kirn_lex/kirn_parser/kirn_sema/kirn_ast` link libs confirmed in
   `tools/kirn.cpp`).
 
@@ -433,7 +433,7 @@ var x = add(1,2)
 - Frame-level unit tests for the header parser (empty body, CRLF variants,
   large bodies).
 
-**Expected result:** `kirn-lsp --stdio` completes an LSP handshake with
+**Expected result:** `kirn lsp --stdio` completes an LSP handshake with
 `vscode`/`neovim` and logs each message to the trace file.
 
 **Potential limitations:** hand-rolling JSON/RPC is more code than using an SDK;
@@ -787,7 +787,7 @@ var x = add(1,2)
 **Testing & validation:** extend the Phase 1 snapshot suite with warning/note
 fixtures; a `kirn.toml` fixture with `[lint] allow=["W0101"]` asserts the lint is
 suppressed. Compare floating-point-equivalent diagnostics between `kirncheck`
-and `kirn-lsp` over the whole `examples/`+`tests/`+`stdlib/` tree.
+and `kirn lsp --stdio` over the whole `examples/`+`tests/`+`stdlib/` tree.
 
 **Expected result:** the editor's underline set is identical to `kirn`'s console
 output, lint rules are configurable, and imported-module errors surface
@@ -1898,13 +1898,13 @@ future work (Section 7).
   vim.filetype.add({ extension = { kn = 'kirn' } })
   ```
   Optionally `nvim-treesitter` for structural highlighting (from
-  `KIRN_HIGHLIGHT_PLAN.md`), with `kirn-lsp` handling semantic features.
+  `KIRN_HIGHLIGHT_PLAN.md`), with `kirn lsp --stdio` handling semantic features.
 - **Vim:** `vim-lsp`/`vim-lsp-settings` entry:
   ```vim
   let g:lsp_diagnostics_enabled = 1
   call lsp#register_server({
       \ 'name': 'kirn',
-      \ 'cmd': {server_info->['kirn-lsp']},
+      \ 'cmd': {server_info->['kirn', 'lsp', '--stdio']},
       \ 'allowlist': ['kirn'],
       \ })
   ```
@@ -1924,9 +1924,9 @@ future work (Section 7).
   ```
 - **JetBrains:** bundle the TextMate grammar (highlighting, from
   `KIRN_HIGHLIGHT_PLAN.md`) + enable the **LSP plugin** configured to run
-  `kirn-lsp`; or later the Grammar-Kit plugin fingers the same binary.
+  `kirn lsp --stdio`; or later the Grammar-Kit plugin fingers the same binary.
 - **Emacs/Eglot, Kate, Sublime LSP, â€¦:** point the standard LSP client at
-  `kirn-lsp` with `.kn` â†’ `kirn`.
+  `kirn lsp --stdio` with `.kn` â†’ `kirn`.
 
 **Release & distribution:**
 
@@ -1955,7 +1955,7 @@ future work (Section 7).
 - Rosetta: LSP diagnostics == `kirncheck`/`kirnparse`/`kirn build` over the whole
   repo, as the authoritative equivalence gate.
 
-**Expected result:** `kirn-lsp` installable and correct in every listed editor
+**Expected result:** `kirn lsp --stdio` installable and correct in every listed editor
 and on all three platforms, with a CI gate guaranteeing the editor never
 disagrees with the compiler.
 
@@ -2010,7 +2010,7 @@ incremental _parse_ caching; the buffer edit itself is always incremental).
   native binary ships as a single static server with no runtime, matching the
   repo's zero-dependency tooling philosophy and its existing C++ build/link
   target list.
-- **How do we avoid LSP/compiler divergence?** The rosetta oracle (`kirn-lsp`
+- **How do we avoid LSP/compiler divergence?** The rosetta oracle (`kirn lsp --stdio`
   diagnostics == `kirncheck`/`kirn build`) runs in CI over the whole corpus.
 
 ---

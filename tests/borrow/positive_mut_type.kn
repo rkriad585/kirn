@@ -1,0 +1,7 @@
+# `&mut` survives parsing and semantic type resolution for function parameters.
+fn read_mut(p: &mut Int) -> Int {
+    return *p;
+}
+fn main() -> none {
+    print(1);
+}

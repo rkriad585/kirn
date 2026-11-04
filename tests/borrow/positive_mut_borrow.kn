@@ -1,0 +1,6 @@
+# A mutable borrow is valid when it is the only active borrow of the local.
+fn main() -> none {
+    var x = 1;
+    p = &mut x;
+    print(*p);
+}

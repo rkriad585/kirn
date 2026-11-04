@@ -831,6 +831,8 @@ conservatively rejects writes and moves through a borrowed local, releases a bor
 owning local is deleted or overwritten, preserves aliased owners, and accepts incoming pointer
 parameters whose local-borrow provenance is unknown. This is an incremental checkpoint toward the
 full region/aliasing work; the phase is not marked complete until those rules are implemented.
+The checker now also preserves `&mut` through semantic and MIR types, lowers `&mut x`, and rejects
+shared-over-mutable and mutable-over-any-active-borrow aliasing with origin notes.
 
 ---
 

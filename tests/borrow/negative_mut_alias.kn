@@ -1,0 +1,7 @@
+# Two mutable borrows of the same local are an aliasing violation.
+fn main() -> none {
+    var x = 1;
+    p = &mut x;
+    q = &mut x;
+    print(*q);
+}

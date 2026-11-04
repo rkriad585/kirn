@@ -26,9 +26,23 @@ else
     report FAIL "borrow release" "$(head -1 "$TMP/borrow-release.log")"
 fi
 
+if "$KN" check --strict "$ROOT/tests/borrow/positive_mut_borrow.kn" >"$TMP/borrow-mut-positive.log" 2>&1; then
+    report PASS "mutable borrow" "exclusive borrow is valid without an alias"
+else
+    report FAIL "mutable borrow" "$(head -1 "$TMP/borrow-mut-positive.log")"
+fi
+
+if "$KN" check --strict "$ROOT/tests/borrow/positive_mut_type.kn" >"$TMP/borrow-mut-type.log" 2>&1; then
+    report PASS "mutable reference type" "&mut survives AST, semantic, and MIR lowering"
+else
+    report FAIL "mutable reference type" "$(head -1 "$TMP/borrow-mut-type.log")"
+fi
+
 for spec in \
     "negative_call_local.kn:borrow passed to a call" \
     "negative_alias_after_owner.kn:cannot mutate a local while it is borrowed" \
+    "negative_shared_during_mut.kn:cannot create a shared borrow while the local is mutably borrowed" \
+    "negative_mut_alias.kn:cannot create a mutable borrow while the local is borrowed" \
     "negative_move_after_del.kn:use of moved local after del" \
     "negative_mutate_borrow.kn:cannot mutate a local while it is borrowed" \
     "negative_return.kn:escape:"; do

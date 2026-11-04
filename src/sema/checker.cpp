@@ -113,7 +113,7 @@ std::string toString(const Ty& t) {
         case TyK::Ptr:      return "*" + (t.inner ? toString(*t.inner)
                                     : !t.args.empty() ? toString(*t.args[0])
                                                       : "");
-        case TyK::Ref:      return (t.name == "mut" ? "&mut " : "&") +
+        case TyK::Ref:      return (t.refMut ? "&mut " : "&") +
                                    (t.inner ? toString(*t.inner)
                                     : !t.args.empty() ? toString(*t.args[0])
                                                       : "");
@@ -1442,7 +1442,7 @@ TyP Checker::resolveType(const ast::TypeP& t) {
         case TyKind::Pointer:
             return ptrTy(resolveType(t->inner));
         case TyKind::Ref:
-            return Ty::one(TyK::Ref, resolveType(t->inner));
+            return Ty::ref(resolveType(t->inner), t->refMut);
         case TyKind::Optional:
             return optTy(resolveType(t->inner));
         case TyKind::Fn: {
@@ -1587,6 +1587,7 @@ bool Checker::assignable(const TyP& from, const TyP& to) const {
         case TyK::Ptr:
         case TyK::Ref:
             if (kFrom != kTo) return false;
+            if (from->refMut != to->refMut) return false;
             return assignable(from->inner, to->inner);
         case TyK::Fn: {
             if (kFrom != TyK::Fn) return false;
@@ -4317,6 +4318,7 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                 return intTy();
             }
             if (op == "&") return ptrTy(t);
+            if (op == "&mut") return Ty::ref(t, true);
             if (op == "*") {
                 if (t && (t->is(TyK::Ptr) || t->is(TyK::Ref))) return t->inner;
                 if (!dynish(t))

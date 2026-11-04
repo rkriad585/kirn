@@ -22,6 +22,7 @@ bool localIndex(const Inst& in, uint32_t& out) {
 struct FunctionBorrowState {
     struct Borrow {
         bool active = false;
+        bool mutableBorrow = false;
         uint32_t sourceLocal = UINT32_MAX;
         ast::Span origin{};
     };
@@ -68,6 +69,15 @@ struct Checker {
             if (b.active && b.sourceLocal == local) return &b;
         for (const auto& b : state.localBorrows)
             if (b.active && b.sourceLocal == local) return &b;
+        return nullptr;
+    }
+
+    static const FunctionBorrowState::Borrow* mutableBorrowedLocal(
+        const FunctionBorrowState& state, uint32_t local) {
+        for (const auto& b : state.valueBorrows)
+            if (b.active && b.mutableBorrow && b.sourceLocal == local) return &b;
+        for (const auto& b : state.localBorrows)
+            if (b.active && b.mutableBorrow && b.sourceLocal == local) return &b;
         return nullptr;
     }
 
@@ -120,10 +130,13 @@ struct Checker {
                 auto joined = old;
                 if (from.localBorrows[i].active) {
                     joined.active = true;
+                    joined.mutableBorrow = joined.mutableBorrow ||
+                                           from.localBorrows[i].mutableBorrow;
                     if (!old.active || old.sourceLocal != from.localBorrows[i].sourceLocal)
                         joined.sourceLocal = UINT32_MAX;
                 }
                 changed = changed || joined.active != old.active ||
+                          joined.mutableBorrow != old.mutableBorrow ||
                           joined.sourceLocal != old.sourceLocal;
                 into.localBorrows[i] = joined;
             }
@@ -132,10 +145,13 @@ struct Checker {
                 auto joined = old;
                 if (from.valueBorrows[i].active) {
                     joined.active = true;
+                    joined.mutableBorrow = joined.mutableBorrow ||
+                                           from.valueBorrows[i].mutableBorrow;
                     if (!old.active || old.sourceLocal != from.valueBorrows[i].sourceLocal)
                         joined.sourceLocal = UINT32_MAX;
                 }
                 changed = changed || joined.active != old.active ||
+                          joined.mutableBorrow != old.mutableBorrow ||
                           joined.sourceLocal != old.sourceLocal;
                 into.valueBorrows[i] = joined;
             }
@@ -150,7 +166,8 @@ struct Checker {
             const Block& block = f.blocks[id];
             for (const Inst& in : block.insts) {
                 const State::Borrow resultBorrow = [&] {
-                    if (in.op == Op::Unary && in.opName == "&") {
+                    if (in.op == Op::Unary &&
+                        (in.opName == "&" || in.opName == "&mut")) {
                         uint32_t source = UINT32_MAX;
                         if (!in.args.empty()) {
                             uint32_t local = 0;
@@ -164,7 +181,7 @@ struct Checker {
                                         localIndex(candidate, local))
                                         source = local;
                         }
-                        return State::Borrow{true, source, in.span};
+                        return State::Borrow{true, in.opName == "&mut", source, in.span};
                     }
                     if (in.op == Op::Load) {
                         uint32_t local = 0;
@@ -175,6 +192,20 @@ struct Checker {
                     }
                     return State::Borrow{};
                 }();
+                if (in.op == Op::Unary && resultBorrow.active &&
+                    resultBorrow.sourceLocal != UINT32_MAX) {
+                    const auto* active = borrowedLocal(state, resultBorrow.sourceLocal);
+                    if (resultBorrow.mutableBorrow && active) {
+                        bad(in, "cannot create a mutable borrow while the local is borrowed",
+                            &active->origin, "existing borrow created here");
+                    } else if (!resultBorrow.mutableBorrow &&
+                               mutableBorrowedLocal(state, resultBorrow.sourceLocal)) {
+                        const auto* mutableActive =
+                            mutableBorrowedLocal(state, resultBorrow.sourceLocal);
+                        bad(in, "cannot create a shared borrow while the local is mutably borrowed",
+                            &mutableActive->origin, "mutable borrow created here");
+                    }
+                }
                 if (in.op == Op::Move) {
                     uint32_t local = 0;
                     if (localIndex(in, local) && local < state.localMoved.size()) {

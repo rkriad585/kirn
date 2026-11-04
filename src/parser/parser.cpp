@@ -2542,6 +2542,16 @@ ast::ExprP Parser::parseUnary() {
         advance();
         return makeIncrDecr(parseUnary(), op, /*postfix=*/false, osp);
     }
+    if (atOp("&") && atIdent("mut", 1)) {
+        auto e = std::make_unique<ast::Expr>();
+        e->kind = ast::ExKind::Unary;
+        e->span = spanHere();
+        e->op = "&mut";
+        advance();
+        advance();
+        e->rhs = parseUnary();
+        return e;
+    }
     if (atOp("-") || atOp("+") || atOp("~") || atOp("&") || atOp("*") ||
         atIdent("not")) {
         auto e = std::make_unique<ast::Expr>();

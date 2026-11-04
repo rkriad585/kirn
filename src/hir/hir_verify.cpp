@@ -588,7 +588,8 @@ std::string tyName(const sema::TyP& t) {
         case sema::TyK::Error:    return "error";
         case sema::TyK::Opt:      return t->inner ? tyName(t->inner) + "?" : "opt";
         case sema::TyK::Ptr:      return t->inner ? "*" + tyName(t->inner) : "ptr";
-        case sema::TyK::Ref:      return t->inner ? "&" + tyName(t->inner) : "ref";
+        case sema::TyK::Ref:      return (t->refMut ? "&mut " : "&") +
+                                          (t->inner ? tyName(t->inner) : "ref");
         case sema::TyK::List:     return t->args.empty() ? "list" : "list<" + tyName(t->args[0]) + ">";
         case sema::TyK::Dict:     return "dict";
         case sema::TyK::Set:      return t->args.empty() ? "set" : "set<" + tyName(t->args[0]) + ">";

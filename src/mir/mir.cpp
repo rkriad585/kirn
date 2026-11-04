@@ -296,6 +296,7 @@ struct Builder {
         TypeEntry e;
         e.kind = mapTy(t->k);
         if (!t->name.empty()) e.name = t->name;
+        if (t->k == sema::TyK::Ref && t->refMut) e.name = "mut";
         for (const auto& a : t->args) e.args.push_back(tyOf(a));
         if (t->inner) e.inner = tyOf(t->inner);
         return fn->internType(e);

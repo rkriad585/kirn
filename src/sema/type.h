@@ -52,6 +52,7 @@ struct Ty {
     TyK k = TyK::Unknown;
     std::string name;                 // Int / Struct / Enum / TraitObj / TypeVar
     std::string variant;              // EnumVal variant name
+    bool refMut = false;              // Ref: &mut
     std::vector<TyP> args;            // containers/tuple/fn params
     TyP inner;                        // Opt/Ptr/Ref/Fn ret
 
@@ -69,6 +70,12 @@ struct Ty {
     }
     static TyP one(TyK k, TyP a) {
         auto t = mut(k); t->args.push_back(std::move(a)); return t;
+    }
+    static TyP ref(TyP inner, bool isMut) {
+        auto t = Ty::mut(TyK::Ref);
+        t->refMut = isMut;
+        t->inner = std::move(inner);
+        return t;
     }
     static TyP two(TyK k, TyP a, TyP b) {
         auto t = mut(k);

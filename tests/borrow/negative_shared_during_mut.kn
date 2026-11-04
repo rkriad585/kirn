@@ -1,0 +1,7 @@
+# A shared borrow may not overlap an active mutable borrow.
+fn main() -> none {
+    var x = 1;
+    p = &mut x;
+    q = &x;
+    print(*q);
+}

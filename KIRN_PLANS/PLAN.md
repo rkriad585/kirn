@@ -827,7 +827,9 @@ borrow-check pipeline and renders strict failures through the normal diagnostic 
 borrow violations retain the borrow origin as a secondary note, and
 `scripts/gates/12_borrow.sh` covers an in-scope positive borrow, call escape, move-after-`del`,
 mutation-while-borrowed, return escape, and a non-strict runtime regression. The MIR checker now
-conservatively rejects writes and moves through a borrowed local. This is an incremental checkpoint
+mutation-while-borrowed, return escape, and a non-strict runtime regression. The MIR checker now
+conservatively rejects writes and moves through a borrowed local while preserving incoming pointer
+parameters whose local-borrow provenance is unknown. This is an incremental checkpoint
 toward the full region/aliasing work; the phase is not marked complete until those rules are
 implemented.
 

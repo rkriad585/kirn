@@ -202,12 +202,11 @@ struct Checker {
 
                 if (in.op == Op::Call || in.op == Op::CallIndirect) {
                     for (Value v : in.args) {
-                        const bool isPointer =
-                            v < f.valueTypes.size() &&
-                            f.valueTypes[v] < f.types.size() &&
-                            (f.types[f.valueTypes[v]].kind == Ty::Ptr ||
-                             f.types[f.valueTypes[v]].kind == Ty::Ref);
-                        if (state.borrow(v).active || isPointer) {
+                        // A raw/reference-typed parameter is not automatically
+                        // an escaping local borrow: it may be owned by the
+                        // caller or come from an unsafe boundary. Reject only
+                        // values whose provenance proves they borrow a local.
+                        if (state.borrow(v).active) {
                             const auto origin = state.borrow(v).origin;
                             bad(in, "borrow passed to a call; strict mode requires an owned value",
                                 origin.line ? &origin : nullptr,

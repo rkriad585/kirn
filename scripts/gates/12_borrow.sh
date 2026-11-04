@@ -14,6 +14,12 @@ else
     report FAIL "strict positive" "$(head -1 "$TMP/borrow-positive.log")"
 fi
 
+if "$KN" check --strict "$ROOT/tests/borrow/positive_incoming_pointer.kn" >"$TMP/borrow-pointer.log" 2>&1; then
+    report PASS "incoming pointer" "unproven external pointer provenance is accepted"
+else
+    report FAIL "incoming pointer" "$(head -1 "$TMP/borrow-pointer.log")"
+fi
+
 for spec in \
     "negative_call_local.kn:borrow passed to a call" \
     "negative_move_after_del.kn:use of moved local after del" \

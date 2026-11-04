@@ -1,0 +1,8 @@
+# An incoming pointer has no local borrow origin. Strict mode permits passing
+# it onward; local references are rejected by negative_call_local.kn.
+fn read(p: *Int) -> Int {
+    return *p;
+}
+fn forward(p: *Int) -> Int {
+    return read(p);
+}

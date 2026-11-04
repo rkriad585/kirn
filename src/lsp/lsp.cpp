@@ -755,9 +755,29 @@ std::string formatSourceLsp(const std::string& source) {
     while (std::getline(input, line)) {
         size_t first = line.find_first_not_of(" \t");
         std::string text = first == std::string::npos ? std::string{} : line.substr(first);
-        if (!text.empty() && text.front() == '}') indent = std::max(0, indent - 1);
+        bool inString = false, escaped = false, inComment = false;
+        int opens = 0, closes = 0;
+        for (char c : text) {
+            if (inComment) continue;
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if (c == '"') inString = false;
+                continue;
+            }
+            if (c == '#') { inComment = true; continue; }
+            if (c == '"') { inString = true; continue; }
+            if (c == '{') ++opens;
+            else if (c == '}') ++closes;
+        }
+        int leadingCloses = 0;
+        for (char c : text) {
+            if (c == '}') ++leadingCloses;
+            else if (!std::isspace(static_cast<unsigned char>(c))) break;
+        }
+        if (leadingCloses) indent = std::max(0, indent - leadingCloses);
         if (!text.empty()) output << std::string(static_cast<size_t>(indent) * 4, ' ') << text;
-        if (line.find('{') != std::string::npos && line.find('}') == std::string::npos) ++indent;
+        indent = std::max(0, indent + opens - closes + leadingCloses);
         if (!input.eof()) output << '\n';
     }
     return output.str();

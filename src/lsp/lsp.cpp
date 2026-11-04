@@ -684,6 +684,9 @@ std::string checkerSemanticTokensResult(const std::string& uri, const std::strin
     kirn::driver::frontEnd(uri, source, diags, checker);
     kirn::DiagEngine lexDiags;
     auto tokens = kirn::Lexer(source, uri, lexDiags).lexAll();
+    std::map<std::pair<uint32_t, uint32_t>, kirn::sema::Checker::ResolvedIdent> resolved;
+    if (checker) for (const auto& ident : checker->resolvedIdentifiers())
+        resolved[{ident.span.line, ident.span.col}] = ident;
     std::vector<SemanticToken> semantic;
     for (size_t i = 0; i < tokens.size(); ++i) {
         const auto& token = tokens[i];
@@ -692,8 +695,21 @@ std::string checkerSemanticTokensResult(const std::string& uri, const std::strin
         if (token.kind == kirn::Tok::Int || token.kind == kirn::Tok::Float) type = 4;
         else if (token.kind == kirn::Tok::StrNormal || token.kind == kirn::Tok::StrRaw || token.kind == kirn::Tok::StrByte || token.kind == kirn::Tok::StrC) type = 5;
         else if (token.kind == kirn::Tok::Ident && kirn::isKeyword(token.text)) type = 3;
-        else if (token.kind == kirn::Tok::Ident && !token.text.empty() && std::isupper(static_cast<unsigned char>(token.text.front()))) type = 2;
         else if (token.kind == kirn::Tok::Ident) {
+            auto it = resolved.find({token.line, token.col});
+            if (it != resolved.end()) {
+                using SK = kirn::sema::SymK;
+                if (it->second.kind == SK::Func || it->second.builtin) type = 1;
+                else if (it->second.kind == SK::Struct || it->second.kind == SK::EnumName ||
+                         it->second.kind == SK::Trait) type = 2;
+            }
+            if (type != 0) {
+                // resolved checker data is authoritative
+            } else if (!token.text.empty() && std::isupper(static_cast<unsigned char>(token.text.front()))) {
+                type = 2;
+            }
+        }
+        if (token.kind == kirn::Tok::Ident && type == 0) {
             size_t next = i + 1; while (next < tokens.size() && (tokens[next].kind == kirn::Tok::Newline || tokens[next].kind == kirn::Tok::Indent)) ++next;
             if (next < tokens.size() && tokens[next].text == "(") type = 1;
         }

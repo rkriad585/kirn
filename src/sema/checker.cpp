@@ -4176,6 +4176,11 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                       "undefined variable '" + e.text + "'");
                 return errTy();
             }
+            if (!resolvedIdentifierIndex_.count(&e)) {
+                resolvedIdentifierIndex_[&e] = resolvedIdentifiers_.size();
+                resolvedIdentifiers_.push_back(
+                    ResolvedIdent{e.span, e.text, sym->kind, sym->mut, sym->builtin});
+            }
             if (sym->tempRemaining > 0) {
                 sym->tempRemaining -= 1;
                 if (sym->tempRemaining < 0) sym->tempRemaining = 0;

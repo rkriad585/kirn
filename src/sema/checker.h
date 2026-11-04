@@ -48,6 +48,13 @@ struct ConstVal {
 
 class Checker {
 public:
+    struct ResolvedIdent {
+        ast::Span span;
+        std::string name;
+        SymK kind = SymK::Var;
+        bool mut = false;
+        bool builtin = false;
+    };
     explicit Checker(DiagEngine& diags, const LintConfig* cfg = nullptr)
         : diags_(diags) {
         if (cfg) {
@@ -131,6 +138,13 @@ public:
     const FuncSig* funcSig(const ast::Stmt& def) const {
         auto it = funcSigs_.find(&def);
         return it == funcSigs_.end() ? nullptr : &it->second;
+    }
+
+    // Resolved identifier uses captured during the checked expression walk.
+    // This is intentionally a snapshot: scopes are released after checking,
+    // while LSP consumers need stable symbol identity for token classification.
+    const std::vector<ResolvedIdent>& resolvedIdentifiers() const {
+        return resolvedIdentifiers_;
     }
 
 private:
@@ -313,6 +327,8 @@ private:
     std::vector<std::string> builtinNames_;
     std::unordered_map<const ast::Stmt*, FuncSig> funcSigs_;
     std::unordered_map<const ast::Stmt*, std::vector<TyP>> structFields_;
+    std::vector<ResolvedIdent> resolvedIdentifiers_;
+    std::unordered_map<const ast::Expr*, size_t> resolvedIdentifierIndex_;
     int rootScopeId_ = 0;             // module top-level scope id (for local/global/temp)
     std::map<std::string, SymP> structs_;
     std::map<std::string, const ast::Stmt*> structDecls_;  // name -> StructDef node

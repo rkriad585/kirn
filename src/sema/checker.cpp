@@ -3207,7 +3207,7 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
         "derive", "serde", "error", "from", "source", "backtrace",
         "transparent", "main", "test", "deprecated", "inline", "pure",
         "par", "extern", "allow", "warn", "deny", "cold", "no_mangle",
-        "track_caller", "must_use", "doc", "embed", "subprocess",
+        "track_caller", "must_use", "doc", "embed", "subprocess", "packed", "align", "cb",
     };
     for (const auto& d : decs) {
         if (!d.bracket) {
@@ -3238,6 +3238,11 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
                 .msg("'embed' requires a language: use '@[embed(c)]', '@[embed(rust)]', or another foreign language")
                 .emit();
             continue;
+        }
+        if (d.name == "align" && declaration && d.args.size() != 1) {
+            diags_.error({d.span.line, d.span.col})
+                .msg("'align' requires exactly one byte alignment argument")
+                .emit();
         }
         if ((d.name == "test" || d.name == "main") && declaration && scope_) {
             // Entry-point attributes are their runtime call sites, so they

@@ -28,6 +28,19 @@ void addArgs(DiscoveredSymbol& symbol, const std::string& text,
         std::string arg = text.substr(start, comma == std::string::npos
                                               ? std::string::npos : comma - start);
         symbol.signature.args.push_back(kind(arg));
+        // Typedef-based callback parameters cannot be recovered reliably from
+        // a C source regex. Keep arity discovery, but defer type validation to
+        // the explicit Kirn sidecar rather than guessing that a typedef is an
+        // integer or string pointer.
+        if (arg.find("fn") != std::string::npos ||
+            (arg.find('*') == std::string::npos &&
+             arg.find("int") == std::string::npos &&
+             arg.find("long") == std::string::npos &&
+             arg.find("float") == std::string::npos &&
+             arg.find("double") == std::string::npos &&
+             arg.find("char") == std::string::npos &&
+             arg.find("bool") == std::string::npos))
+            symbol.argTypesKnown = false;
         if (comma == std::string::npos) break;
         start = comma + 1;
     }
@@ -99,8 +112,8 @@ std::vector<DiscoveredSymbol> discoverSymbols(const std::string& language,
         symbol.name = (*it)[4].str();
         symbol.signature.ret = cKind((*it)[3].str());
         symbol.returnKnown = true;
-        addArgs(symbol, (*it)[5].str());
         symbol.argTypesKnown = true;
+        addArgs(symbol, (*it)[5].str());
         out.push_back(std::move(symbol));
     }
     return out;

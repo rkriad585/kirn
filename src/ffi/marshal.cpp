@@ -52,6 +52,7 @@ const char* kindName(Kind kind) {
         case Kind::Handle: return "handle";
         case Kind::IntArray: return "int-array";
         case Kind::Callback: return "callback";
+        case Kind::PackedStruct: return "packed-struct";
     }
     return "unknown";
 }
@@ -59,7 +60,8 @@ const char* kindName(Kind kind) {
 bool integerLike(Kind kind) {
     return kind == Kind::Int || kind == Kind::Bool || kind == Kind::Char ||
            kind == Kind::CString || kind == Kind::Bytes || kind == Kind::Handle ||
-           kind == Kind::IntArray || kind == Kind::Callback;
+           kind == Kind::IntArray || kind == Kind::Callback ||
+           kind == Kind::PackedStruct;
 }
 
 bool pointerLike(Kind kind) {
@@ -81,8 +83,8 @@ int64_t callbackThunk(int64_t a, int64_t b) {
     std::function<interp::Value(int64_t, int64_t)> fn;
     {
         std::lock_guard<std::mutex> lock(callbackM);
-        if (!callbackSlots[N].used || !callbackSlots[N].fn ||
-            activeCallback == static_cast<int>(N)) return 0;
+        if (!callbackSlots[N].used || !callbackSlots[N].fn || activeCallback != -1)
+            return 0;
         fn = callbackSlots[N].fn;
     }
     activeCallback = static_cast<int>(N);
@@ -194,6 +196,16 @@ R callInteger(void* p, const std::vector<interp::Value>& args, FfiHandleRegistry
     }
 }
 
+struct Packed8 { I a; };
+struct Packed16 { I a; I b; };
+
+I packedField(const interp::Value& value) {
+    if (value.k == interp::VK::Int) return value.i;
+    if (value.k == interp::VK::Bool) return value.b ? 1 : 0;
+    if (value.k == interp::VK::Char) return static_cast<I>(value.ch);
+    throw std::runtime_error("packed FFI structs currently require Int, Bool, or Char fields");
+}
+
 template <class R>
 R callFloat(void* p, const std::vector<interp::Value>& args) {
     D a[4]{};
@@ -224,6 +236,36 @@ interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
     if (args.size() != signature.args.size())
         throw std::runtime_error("foreign function '" + name + "' expects " +
                                  std::to_string(signature.args.size()) + " argument(s)");
+    bool hasPacked = false;
+    size_t packedIndex = 0;
+    for (size_t i = 0; i < signature.args.size(); ++i) {
+        if (signature.args[i] == Kind::PackedStruct) {
+            hasPacked = true;
+            packedIndex = i;
+        }
+    }
+    if (hasPacked) {
+        if (signature.args.size() != 1 || !signature.packedArgs[packedIndex] ||
+            (args[packedIndex].k != interp::VK::Struct &&
+             args[packedIndex].k != interp::VK::Heap))
+            throw std::runtime_error("packed FFI currently supports one by-value struct argument");
+        const auto& fields = args[packedIndex].k == interp::VK::Struct
+            ? args[packedIndex].fields : args[packedIndex].heap->fields;
+        const auto& layout = *signature.packedArgs[packedIndex];
+        if (fields.size() != layout.fields.size() || (layout.size != 8 && layout.size != 16))
+            throw std::runtime_error("unsupported packed FFI layout: expected one or two 8-byte scalar fields");
+        I out = 0;
+        if (layout.size == 8) {
+            Packed8 value{packedField(fields[0].second)};
+            out = reinterpret_cast<I (*)(Packed8)>(address)(value);
+        } else {
+            Packed16 value{packedField(fields[0].second), packedField(fields[1].second)};
+            out = reinterpret_cast<I (*)(Packed16)>(address)(value);
+        }
+        if (signature.ret == Kind::Void) return interp::Value::none();
+        if (signature.ret == Kind::Bool) return interp::Value::boolean(out != 0);
+        return interp::Value::integer(out);
+    }
     std::vector<interp::Value> callArgs = args;
     std::vector<std::string> byteCopies;
     std::vector<std::vector<int64_t>> arrayCopies;

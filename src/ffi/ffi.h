@@ -32,10 +32,18 @@ private:
     std::string path_;
 };
 
-enum class Kind { Void, Int, Float, Bool, Char, CString, Bytes, Handle, IntArray, Callback };
+enum class Kind { Void, Int, Float, Bool, Char, CString, Bytes, Handle, IntArray,
+                  Callback, PackedStruct };
+
+struct PackedLayout {
+    size_t size = 0;
+    size_t alignment = 8;
+    std::vector<Kind> fields;
+};
 
 struct Signature {
     std::vector<Kind> args;
+    std::vector<std::shared_ptr<PackedLayout>> packedArgs;
     Kind ret = Kind::Void;
 };
 

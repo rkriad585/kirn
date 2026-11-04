@@ -1,0 +1,1 @@
+extern fn sum_pair(p: Pair) -> i64;

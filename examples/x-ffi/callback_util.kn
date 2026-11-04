@@ -1,0 +1,2 @@
+extern fn kirn_call_compare(cb: *fn(i64, i64) -> i64, a: i64, b: i64) -> i64;
+extern fn kirn_qsort_i64(values: list[Int], count: i64, cb: *fn(i64, i64) -> i64) -> none;

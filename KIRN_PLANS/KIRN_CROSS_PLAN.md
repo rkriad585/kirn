@@ -30,7 +30,7 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–15 complete; Phase 16 remains planned. Living document.
+**Status:** Phases 1–16 complete. Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.
@@ -1682,6 +1682,15 @@ qsort(arr, len, 8, callback(cmp));   # foreign calls KIRN cmp
 **Testing:** `qsort` with a KIRN comparer; by-value struct call; Go embed on Linux.
 
 **Expected result:** bidirectional native interop including callbacks and by-value structs.
+
+**Phase 16 implementation note:** Kirn now owns a bounded callback registry with C-ABI
+trampolines, explicit re-entrancy protection, `@[cb]` callback declarations, and a qsort-style
+integer-buffer integration fixture. `@[packed]` plus optional `@[align(n)]` enables the supported
+one/two 64-bit scalar by-value struct ABI and rejects layouts outside that safe subset. Go embed
+uses the existing c-shared/cgo artifact path as the thin host module and rejects a second distinct
+embedded Go guest in one process. `kirn bindgen <header.h>` emits scalar/pointer `extern fn`
+sidecars; callback typedefs remain explicitly declared because source-only regex discovery cannot
+infer their ABI safely.
 
 ---
 

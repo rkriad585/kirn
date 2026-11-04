@@ -275,6 +275,7 @@ private:
     std::map<std::string, Env> loadedModules_;
     std::map<std::string, std::shared_ptr<ffi::FfiModule>> ffiModules_;
     std::map<std::string, std::string> ffiEmbeddedPaths_;
+    std::string goEmbeddedSource_;  // one cgo Go runtime per Kirn process
     std::mutex ffiLoadM_;
     ffi::FfiHandleRegistry ffiHandles_;
     std::mutex callbackM_;

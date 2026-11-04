@@ -1,0 +1,13 @@
+use import c:packed_util;
+
+@[packed]
+struct Pair {
+    a: i64;
+    b: i64;
+}
+
+fn main() -> none {
+    p = Pair(a: 20, b: 22);
+    assert_eq(packed_util.sum_pair(p), 42);
+    print(packed_util.sum_pair(p));
+}

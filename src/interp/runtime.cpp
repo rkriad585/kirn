@@ -2016,6 +2016,15 @@ void Interpreter::registerDerivedSerdeTraits(const Stmt& s, Env env) {
 }
 
 void Interpreter::collectProgram(const Stmt& program) {
+    // Foreign sidecars may refer to packed structs declared in the importing
+    // module. Register those declarations before the parallel FFI preload so
+    // layout descriptors are available during shim construction.
+    for (const auto& sp : program.body) {
+        if (sp->kind == ast::StKind::StructDef) {
+            structs_[sp->name] = sp.get();
+            structEnv_[sp->name] = globals_;
+        }
+    }
     // Independent top-level foreign imports can compile in parallel. The
     // loader protects its shared module maps; the expensive compiler/cache
     // work remains outside that lock, so C/C++/Rust/Go modules do not serialize
@@ -2108,6 +2117,14 @@ void Interpreter::collectProgram(const Stmt& program) {
                 if (s.foreignImport) {
                     std::string module = s.moduleName;
                     if (s.foreignEmbed) {
+                        if (s.foreignLang == "go") {
+                            // Go's c-shared artifact carries a process-wide
+                            // runtime. Refuse a second distinct embedded guest
+                            // instead of risking two runtimes in one process.
+                            if (!goEmbeddedSource_.empty() && goEmbeddedSource_ != s.foreignSource)
+                                panicHere("KIRN-FFI-E0410: only one distinct embedded Go guest is allowed per process");
+                            goEmbeddedSource_ = s.foreignSource;
+                        }
                         auto hash = std::hash<std::string>{}(s.foreignLang + "\n" + s.foreignSource);
                         // Go ignores source files whose basename starts with '_' or '.'.
                         module = "kirn_embed_" + std::to_string(hash);
@@ -4466,10 +4483,52 @@ Value Interpreter::loadForeignModule(const std::string& language,
         DiagEngine diags;
         auto toks = Lexer(text, sidecar.string(), diags).lexAll();
         if (diags.errorCount() == 0) declarations = Parser(toks, diags).parseProgram();
-        if (diags.errorCount() != 0) panicHere("KIRN-FFI-E0006: ABI declaration '" +
+    if (diags.errorCount() != 0) panicHere("KIRN-FFI-E0006: ABI declaration '" +
                                                sidecar.string() + "' is invalid");
         break;
     }
+
+    auto applyPackedLayouts = [&](ffi::Signature& signature, const ast::Stmt& decl) {
+        signature.packedArgs.resize(signature.args.size());
+        for (size_t i = 0; i < decl.params.size(); ++i) {
+            const auto& type = decl.params[i].type;
+            if (!type || type->kind != ast::TyKind::Name) continue;
+            auto si = structs_.find(type->name);
+            if (si == structs_.end()) continue;
+            bool packed = false;
+            size_t requestedAlignment = 8;
+            for (const auto& d : si->second->decorators)
+                if (d.bracket && d.name == "packed") packed = true;
+            for (const auto& d : si->second->decorators) {
+                if (!d.bracket || d.name != "align" || d.args.empty() || !d.args[0].value)
+                    continue;
+                const auto& value = *d.args[0].value;
+                if (value.kind != ast::ExKind::Int)
+                    panicHere("KIRN-FFI-E0804: @[align] requires an integer byte alignment");
+                requestedAlignment = static_cast<size_t>(std::stoull(value.text));
+                if (requestedAlignment == 0 || (requestedAlignment & (requestedAlignment - 1)) != 0 ||
+                    requestedAlignment > 16)
+                    panicHere("KIRN-FFI-E0805: @[align] must be a power of two no greater than 16");
+            }
+            if (!packed) continue;
+            auto layout = std::make_shared<ffi::PackedLayout>();
+            for (const auto& field : si->second->fields) {
+                ffi::Kind kind = ffi::kindForType(field.type);
+                if (kind != ffi::Kind::Int && kind != ffi::Kind::Bool &&
+                    kind != ffi::Kind::Char)
+                    panicHere("KIRN-FFI-E0802: @[packed] struct '" + type->name +
+                              "' only supports Int, Bool, and Char fields");
+                layout->fields.push_back(kind);
+            }
+            layout->size = layout->fields.size() * sizeof(int64_t);
+            layout->alignment = requestedAlignment;
+            if (layout->size != 8 && layout->size != 16)
+                panicHere("KIRN-FFI-E0803: @[packed] struct '" + type->name +
+                          "' must contain one or two scalar fields");
+            signature.args[i] = ffi::Kind::PackedStruct;
+            signature.packedArgs[i] = std::move(layout);
+        }
+    };
 
     std::string rubySource;
     RubyApi::RValue rubyReceiver = 0;
@@ -4647,6 +4706,7 @@ Value Interpreter::loadForeignModule(const std::string& language,
         shim.address = address;
         shim.handles = &ffiHandles_;
         shim.signature = ffi::signatureFor(*decl);
+        applyPackedLayouts(shim.signature, *decl);
         ffi->functions[shim.name] = std::move(shim);
     }
     // Convenience fallback: discover the ordinary C definitions used by the

@@ -130,10 +130,11 @@ if "$KN" rt "$BRANCH_OPT" >"$branch_unopt" 2>&1 &&
    "$KN" rt --opt "$BRANCH_OPT" >"$branch_opt" 2>&1 &&
    grep -q 'condbr' "$branch_unopt" &&
    ! grep -q 'condbr' "$branch_opt" &&
-   grep -q '^    br  ; -> b' "$branch_opt"; then
-    report PASS "MIR constant branch folding" "--opt replaces a known conditional edge with an unconditional branch"
+   grep -q '^    br  ; -> b' "$branch_opt" &&
+   ! grep -q 'int:2' "$branch_opt"; then
+    report PASS "MIR constant branch folding" "--opt redirects the known edge and prunes the dead arm"
 else
-    report FAIL "MIR constant branch folding" "expected condbr in default MIR and br-only control flow in --opt MIR"
+    report FAIL "MIR constant branch folding" "expected condbr in default MIR and no dead-arm int:2 in --opt MIR"
 fi
 # `goto` must lower to a real branch, not to `unreachable`. It used to, and the
 # corpus uses forward AND backward goto (examples/42_control_goto_gather.kn), so

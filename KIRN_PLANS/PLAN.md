@@ -909,6 +909,8 @@ Constant propagation now reaches a fixed point across block order and folds triv
 PHIs; `tests/mir/optimizer_phi.kn` covers the merge case.
 Direct zero-argument calls to pure constant-returning functions are also folded conservatively;
 `tests/mir/optimizer_call.kn` covers the interprocedural case.
+Known conditional edges now prune unreachable blocks and reduce one-edge PHIs to same-typed
+casts before DCE; the branch fixture verifies that dead-arm instructions are absent.
 `scripts/bench_linux.sh --runs 3` also passes and records a reference scalar AOT run in
 `docs/BENCHMARKS.md` (Kirn 7.206 ms, Rust 7.933 ms, Go 13.476 ms in the recorded sample).
 These numbers are explicitly AOT evidence, not JIT evidence; JIT compilation, broader

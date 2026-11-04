@@ -1,5 +1,6 @@
 #include "mir/optimizer.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -156,6 +157,64 @@ std::string spelling(const Constant& c) {
 bool deadCodeEligible(Op op) {
     return op == Op::Const || op == Op::Unary || op == Op::Binary ||
            op == Op::Cast || op == Op::Phi;
+}
+
+size_t pruneUnreachableBlocks(Func& f) {
+    if (f.blocks.empty()) return 0;
+    f.rebuildSuccs();
+    std::vector<bool> reachable(f.blocks.size(), false);
+    std::vector<BlockId> work{0};
+    reachable[0] = true;
+    while (!work.empty()) {
+        BlockId block = work.back();
+        work.pop_back();
+        for (BlockId succ : f.blocks[block].succs) {
+            if (succ < reachable.size() && !reachable[succ]) {
+                reachable[succ] = true;
+                work.push_back(succ);
+            }
+        }
+    }
+
+    size_t changed = 0;
+    for (size_t bi = 0; bi < f.blocks.size(); ++bi) {
+        if (reachable[bi]) continue;
+        if (f.blocks[bi].insts.size() == 1 &&
+            f.blocks[bi].insts.front().op == Op::Unreachable) continue;
+        Inst dead;
+        dead.op = Op::Unreachable;
+        if (!f.blocks[bi].insts.empty()) dead.span = f.blocks[bi].insts.front().span;
+        f.blocks[bi].insts.clear();
+        f.blocks[bi].insts.push_back(std::move(dead));
+        ++changed;
+    }
+    if (!changed) return 0;
+
+    f.rebuildSuccs();
+    for (Block& block : f.blocks) {
+        if (!reachable[block.id]) continue;
+        const std::vector<BlockId> preds = f.predsOf(block.id);
+        std::unordered_set<BlockId> livePreds(preds.begin(), preds.end());
+        for (Inst& in : block.insts) {
+            if (in.op != Op::Phi) break;
+            in.incoming.erase(std::remove_if(in.incoming.begin(), in.incoming.end(),
+                                             [&](const PhiIncoming& inc) {
+                                                 return !livePreds.count(inc.pred);
+                                             }),
+                             in.incoming.end());
+            if (in.incoming.size() == 1) {
+                // A same-typed cast preserves the SSA result while making the
+                // one remaining edge explicit. DCE can remove it if unused.
+                Value value = in.incoming.front().val;
+                in.op = Op::Cast;
+                in.args = {value};
+                in.argTypes = {value < f.valueTypes.size() ? f.valueTypes[value] : NO_VALUE};
+                in.incoming.clear();
+                ++changed;
+            }
+        }
+    }
+    return changed;
 }
 
 size_t eliminateDeadScalarCode(Func& f) {
@@ -328,6 +387,7 @@ size_t optimizeConstants(Program& p) {
             }
         } while (progress);
         f.rebuildSuccs();
+        changed += pruneUnreachableBlocks(f);
         changed += eliminateDeadScalarCode(f);
     }
     return changed;

@@ -3644,6 +3644,19 @@ void Checker::checkStmt(const ast::Stmt& s) {
             }
             bool numericOp = (op == "-" || op == "*" || op == "/" || op == "%" ||
                               op == "**" || op == "//");
+            if (tt && (tt->is(TyK::Struct) || tt->is(TyK::TraitObj))) {
+                static const std::unordered_map<std::string, std::string> names = {
+                    {"+", "add"}, {"-", "sub"}, {"*", "mul"},
+                    {"/", "div"}, {"%", "mod"}, {"**", "pow"},
+                    {"//", "floor_div"}, {"<<", "shl"}, {">>", "shr"},
+                    {"&", "bit_and"}, {"|", "bit_or"}, {"^", "bit_xor"},
+                    {"@", "matmul"}};
+                auto it = names.find(op == "?" "=" ? std::string() : op);
+                if (it != names.end() && methodLookup(tt, it->second + "_assign")) {
+                    checkReassignable(tgt);
+                    break;
+                }
+            }
             if (op == "+") {
                 bool num = isNumeric(*tt) && isNumeric(*vt);
                 bool strcat = tt->is(TyK::Str) && vt->is(TyK::Str);
@@ -4472,10 +4485,24 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                     if (op == "/") return floatTy();
                     return intTy();
                 }
-                // user-defined operators (v1): same-named structs pass through
-                if ((op == "+" || op == "-") && lt->is(TyK::Struct) &&
-                    equal(lt, rt))
-                    return lt;
+                // User-defined operators use the existing trait/method
+                // dispatcher. A reflected hook is consulted on the right
+                // operand when the left operand has no direct hook.
+                if (lt->is(TyK::Struct) || lt->is(TyK::TraitObj) ||
+                    rt->is(TyK::Struct) || rt->is(TyK::TraitObj)) {
+                    static const std::unordered_map<std::string, std::string> names = {
+                        {"+", "add"}, {"-", "sub"}, {"*", "mul"},
+                        {"/", "div"}, {"%", "mod"}, {"**", "pow"},
+                        {"//", "floor_div"}};
+                    auto it = names.find(op);
+                    if (it != names.end()) {
+                        if (lt->is(TyK::Struct) && methodLookup(lt, it->second))
+                            return lt;
+                        if (rt->is(TyK::Struct) &&
+                            methodLookup(rt, "r_" + it->second))
+                            return rt;
+                    }
+                }
                 error(e.span,
                       "invalid operands to '" + op + "' (" + toString(*lt) +
                           " and " + toString(*rt) + ")");

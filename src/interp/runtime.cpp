@@ -8330,10 +8330,29 @@ void Interpreter::exec(const Stmt& s, Env env) {
             }
             Value cur = eval(*s.exprs[0], env);
             Value rhs = eval(*s.exprs[1], env);
+            auto opName = [](const std::string& op) -> std::string {
+                static const std::unordered_map<std::string, std::string> names = {
+                    {"+", "add"}, {"-", "sub"}, {"*", "mul"},
+                    {"/", "div"}, {"%", "mod"}, {"**", "pow"},
+                    {"//", "floor_div"}, {"<<", "shl"}, {">>", "shr"},
+                    {"&", "bit_and"}, {"|", "bit_or"}, {"^", "bit_xor"},
+                    {"@", "matmul"}};
+                auto it = names.find(op);
+                return it == names.end() ? std::string() : it->second;
+            };
             std::string op =
                 s.augOp.empty() ? "+" : s.augOp.substr(0, s.augOp.size() - 1);
-            assignTo(*s.exprs[0], binop(op, cur, rhs, s.span.line, s.span.col),
-                     env);
+            std::string name = opName(op);
+            if (!name.empty() && (cur.k == VK::Struct || cur.k == VK::Heap)) {
+                std::string assignName = name + "_assign";
+                if (hasStructMethod(cur, assignName)) {
+                    Value res = invokeMethod(cur, assignName, {rhs}, {}, env,
+                                             s.span.line, s.span.col, nullptr);
+                    assignTo(*s.exprs[0], res, env);
+                    return;
+                }
+            }
+            assignTo(*s.exprs[0], binop(op, cur, rhs, s.span.line, s.span.col), env);
             return;
         }
 
@@ -12942,10 +12961,10 @@ Value Interpreter::binop(const std::string& op, const Value& l, const Value& r,
             panicHere("E-MATMUL-SCALAR: '@' requires matrix/vector operands "
                       "(use '*' for element-wise multiplication)");
     }
+    static const std::unordered_map<std::string, std::string> ARITH = {
+        {"+", "add"}, {"-", "sub"}, {"*", "mul"}, {"/", "div"},
+        {"%", "mod"}, {"@", "matmul"}};
     if (l.k == VK::Struct || l.k == VK::Heap) {
-        static const std::unordered_map<std::string, std::string> ARITH = {
-            {"+", "add"}, {"-", "sub"}, {"*", "mul"}, {"/", "div"},
-            {"%", "mod"}, {"@", "matmul"}};
         auto nm = ARITH.find(op);
         if (nm != ARITH.end()) {
             // `@` also accepts the Python-style dunder spelling.
@@ -12958,11 +12977,15 @@ Value Interpreter::binop(const std::string& op, const Value& l, const Value& r,
                                     nullptr);
         }
     }
-    // PEP 465 reflected fallback: `a @ b` where `a` does not implement `@`
-    // calls `b.__rmatmul__(a)`.
-    if (op == "@" && hasStructMethod(r, "__rmatmul__"))
-        return invokeMethod(r, "__rmatmul__", {l}, {}, globals_, line, col,
-                            nullptr);
+    // Reflected fallback: when the left operand has no operator hook, ask the
+    // right operand for its `r_*`/`__R*` hook with the original left value.
+    auto nm = ARITH.find(op);
+    if (nm != ARITH.end() && (r.k == VK::Struct || r.k == VK::Heap)) {
+        std::string reflected = "r_" + nm->second;
+        if (hasStructMethod(r, reflected))
+            return invokeMethod(r, reflected, {l}, {}, globals_, line, col,
+                                nullptr);
+    }
 
     // Native-compatible numeric list matrix product. Nominal structs still
     // use the MatMul trait dispatch above; plain numeric vectors/matrices use

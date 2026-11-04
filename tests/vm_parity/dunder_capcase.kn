@@ -9,6 +9,18 @@ impl Add for Pair {
     }
 }
 
+struct Reflected {
+    value: Int;
+    fn __RMul(self, left: Int) -> Int { return self.value * left; }
+}
+
+struct Assignable {
+    value: Int;
+    fn __AddAssign(self, other: Assignable) -> Assignable {
+        return Assignable(value: self.value + other.value);
+    }
+}
+
 impl Eq for Pair {
     fn __Eq(self, other: Pair) -> Bool {
         return self.value == other.value;
@@ -58,6 +70,10 @@ fn main() -> none {
     b = Pair(value: 3);
     print((a + b).value);
     print(a.__Add(b).value);
+    print(5 * Reflected(value: 4));
+    var totalPair = Assignable(value: 2);
+    totalPair += Assignable(value: 6);
+    print(totalPair.value);
     print(a == Pair(value: 2));
     print(len(Bag(items: [1, 2, 3])));
     print(2 in Bag(items: [1, 2, 3]));

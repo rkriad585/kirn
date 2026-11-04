@@ -585,6 +585,13 @@ provides the current `__CapCase` spelling without changing iteration state
 semantics. Regression coverage for both paths is in the same fixture and
 gate.
 
+Reflected arithmetic now uses the same dispatcher through `r_add`, `r_sub`,
+`r_mul`, `r_div`, `r_mod`, `r_pow`, `r_floor_div`, and their `__RCapCase`
+aliases when the left operand has no matching hook. Augmented assignment first
+tries the corresponding `*_assign`/`__CapCaseAssign` hook and otherwise keeps
+the established `x = x op y` fallback. Both paths are covered by the parity
+fixture.
+
 ---
 
 ### Phase 3

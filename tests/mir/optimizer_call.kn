@@ -1,0 +1,9 @@
+# Phase 13 optimizer interprocedural fixture: a direct zero-argument function
+# with a constant scalar return can be folded at its call site.
+fn answer() -> Int {
+    return 40 + 2;
+}
+
+fn main() -> none {
+    print(answer());
+}

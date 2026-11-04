@@ -110,6 +110,19 @@ else
     report FAIL "MIR constant propagation through PHI" "expected a default PHI and a folded optimized constant"
 fi
 
+CALL_OPT="$ROOT/tests/mir/optimizer_call.kn"
+call_unopt="$TMP/optimizer-call-unopt.mir"
+call_opt="$TMP/optimizer-call-opt.mir"
+if "$KN" rt "$CALL_OPT" >"$call_unopt" 2>&1 &&
+   "$KN" rt --opt "$CALL_OPT" >"$call_opt" 2>&1 &&
+   grep -q 'call : Int64' "$call_unopt" &&
+   ! grep -q 'call : Int64' "$call_opt" &&
+   grep -q 'int:42' "$call_opt"; then
+    report PASS "MIR direct-call constant folding" "--opt folds a pure constant-returning function at its call site"
+else
+    report FAIL "MIR direct-call constant folding" "expected a default direct call and an optimized int:42 constant"
+fi
+
 BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
 branch_unopt="$TMP/optimizer-branch-unopt.mir"
 branch_opt="$TMP/optimizer-branch-opt.mir"

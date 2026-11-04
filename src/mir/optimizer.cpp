@@ -7,6 +7,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -113,6 +114,35 @@ std::optional<Constant> binary(const std::string& op, const Constant& a,
         if (op == "or" || op == "||") return Constant{Constant::Kind::Bool, 0, 0.0, a.b || b.b};
         if (op == "==") return Constant{Constant::Kind::Bool, 0, 0.0, a.b == b.b};
         if (op == "!=") return Constant{Constant::Kind::Bool, 0, 0.0, a.b != b.b};
+    }
+    return std::nullopt;
+}
+
+std::optional<Constant> constantReturn(const Func& f) {
+    if (f.blocks.size() != 1) return std::nullopt;
+    std::vector<std::optional<Constant>> values(f.valueTypes.size());
+    for (const Inst& in : f.blocks.front().insts) {
+        if (in.op == Op::Ret) {
+            if (in.args.size() != 1 || in.args[0] >= values.size() || !values[in.args[0]])
+                return std::nullopt;
+            return values[in.args[0]];
+        }
+        std::optional<Constant> result;
+        if (in.op == Op::Const) {
+            result = parseConstant(in);
+        } else if (in.op == Op::Unary && in.args.size() == 1 &&
+                   in.args[0] < values.size() && values[in.args[0]]) {
+            result = unary(in.opName, *values[in.args[0]]);
+        } else if (in.op == Op::Binary && in.args.size() == 2 &&
+                   in.args[0] < values.size() && in.args[1] < values.size() &&
+                   values[in.args[0]] && values[in.args[1]]) {
+            result = binary(in.opName, *values[in.args[0]], *values[in.args[1]]);
+        } else {
+            return std::nullopt;
+        }
+        if (!result || in.result == NO_VALUE || in.result >= values.size())
+            return std::nullopt;
+        values[in.result] = result;
     }
     return std::nullopt;
 }
@@ -230,6 +260,11 @@ size_t eliminateDeadScalarCode(Func& f) {
 
 size_t optimizeConstants(Program& p) {
     size_t changed = 0;
+    std::unordered_map<hir::DeclId, Constant> constantFunctions;
+    for (const Func& f : p.funcs) {
+        if (f.decl == hir::NO_DECL) continue;
+        if (auto result = constantReturn(f)) constantFunctions.emplace(f.decl, *result);
+    }
     for (Func& f : p.funcs) {
         std::vector<std::optional<Constant>> values(f.valueTypes.size());
         bool progress = false;
@@ -274,6 +309,10 @@ size_t optimizeConstants(Program& p) {
                                in.args[0] < values.size() && in.args[1] < values.size() &&
                                values[in.args[0]] && values[in.args[1]]) {
                         result = binary(in.opName, *values[in.args[0]], *values[in.args[1]]);
+                    } else if (in.op == Op::Call && in.args.size() == 1 &&
+                               in.calleeDecl != hir::NO_DECL) {
+                        auto it = constantFunctions.find(in.calleeDecl);
+                        if (it != constantFunctions.end()) result = it->second;
                     }
                     if (!result || in.result == NO_VALUE || in.result >= values.size()) continue;
                     values[in.result] = result;

@@ -384,10 +384,12 @@ struct Verifier {
 
         std::vector<BlockId> defBlock(f.valueTypes.size(), NO_BLOCK);
         std::vector<size_t> defIndex(f.valueTypes.size(), 0);
+        std::vector<bool> parameterValue(f.valueTypes.size(), false);
         for (Value pv : f.paramValues) {
             if (pv < defBlock.size()) {
                 defBlock[pv] = 0;
                 defIndex[pv] = 0;
+                parameterValue[pv] = true;
             }
         }
         for (const auto& block : f.blocks) {
@@ -408,7 +410,7 @@ struct Verifier {
             BlockId definition = defBlock[value];
             if (definition == NO_BLOCK || !reachable[definition]) return;
             const bool blockDominates = dom[useBlock].count(definition) != 0;
-            const bool sameBlockOrder = definition != useBlock ||
+            const bool sameBlockOrder = parameterValue[value] || definition != useBlock ||
                                         defIndex[value] < useIndex;
             if (!blockDominates || !sameBlockOrder) {
                 bad(use.span, where + ": " + context + " value " +

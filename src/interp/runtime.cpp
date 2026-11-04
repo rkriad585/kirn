@@ -2571,8 +2571,9 @@ void Interpreter::installBuiltins() {
             std::vector<Value> args = callArgs;
             if (a[0].ffiShim) {
                 auto* shim = static_cast<const ffi::FfiFuncShim*>(a[0].ffiShim);
-                const bool scalarResult = shim->scalarEligible();
-                if (scalarResult) {
+                if (shim->batch) {
+                    last = shim->batch(args, iterations);
+                } else if (shim->scalarEligible()) {
                     int64_t raw = 0;
                     for (int64_t i = 0; i < iterations; ++i)
                         raw = shim->invokeScalarRaw(args);
@@ -4272,11 +4273,7 @@ static PythonApi& pythonApi() {
     return api;
 }
 
-static Value pythonInvoke(const std::string& source, const std::string& functionName,
-                          const std::vector<Value>& args, ffi::Kind retKind) {
-    PythonApi& api = pythonApi();
-    std::lock_guard<std::mutex> lock(api.mutex);
-    int state = api.gilEnsure();
+static std::string dedentForeignSource(const std::string& source) {
     std::string code = source;
     size_t common = std::string::npos;
     size_t lineStart = 0;
@@ -4290,21 +4287,39 @@ static Value pythonInvoke(const std::string& source, const std::string& function
         if (lineEnd == code.size()) break;
         lineStart = lineEnd + 1;
     }
-    if (common != std::string::npos && common > 0) {
-        std::string dedented;
-        lineStart = 0;
-        while (lineStart < code.size()) {
-            size_t lineEnd = code.find('\n', lineStart);
-            bool last = lineEnd == std::string::npos;
-            if (last) lineEnd = code.size();
-            size_t remove = std::min(common, lineEnd - lineStart);
-            dedented.append(code, lineStart + remove, lineEnd - lineStart - remove);
-            if (!last) dedented.push_back('\n');
-            if (last) break;
-            lineStart = lineEnd + 1;
-        }
-        code = std::move(dedented);
+    if (common == std::string::npos || common == 0) return code;
+    std::string dedented;
+    lineStart = 0;
+    while (lineStart < code.size()) {
+        size_t lineEnd = code.find('\n', lineStart);
+        bool last = lineEnd == std::string::npos;
+        if (last) lineEnd = code.size();
+        size_t remove = std::min(common, lineEnd - lineStart);
+        dedented.append(code, lineStart + remove, lineEnd - lineStart - remove);
+        if (!last) dedented.push_back('\n');
+        if (last) break;
+        lineStart = lineEnd + 1;
     }
+    return dedented;
+}
+
+struct PythonCallPlan {
+    PythonApi::Obj function = nullptr;
+    ~PythonCallPlan() {
+        if (!function) return;
+        PythonApi& api = pythonApi();
+        int state = api.gilEnsure();
+        api.decRef(function);
+        api.gilRelease(state);
+    }
+};
+
+static std::shared_ptr<PythonCallPlan> pythonPrepare(const std::string& source,
+                                                     const std::string& functionName) {
+    PythonApi& api = pythonApi();
+    std::lock_guard<std::mutex> lock(api.mutex);
+    int state = api.gilEnsure();
+    const std::string code = dedentForeignSource(source);
     if (api.runSimple(code.c_str(), nullptr) != 0) {
         api.errorPrint(); api.gilRelease(state);
         panicHere("KIRN-FFI-E0503: Python source evaluation failed");
@@ -4315,6 +4330,17 @@ static Value pythonInvoke(const std::string& source, const std::string& function
         api.errorPrint(); api.gilRelease(state);
         panicHere("KIRN-FFI-E0504: Python function '" + functionName + "' was not found");
     }
+    api.gilRelease(state);
+    auto plan = std::make_shared<PythonCallPlan>();
+    plan->function = function;
+    return plan;
+}
+
+static Value pythonInvokePrepared(const std::shared_ptr<PythonCallPlan>& plan,
+                                  const std::vector<Value>& args, ffi::Kind retKind) {
+    PythonApi& api = pythonApi();
+    std::lock_guard<std::mutex> lock(api.mutex);
+    int state = api.gilEnsure();
     PythonApi::Obj tuple = api.tupleNew(args.size());
     for (size_t i = 0; i < args.size(); ++i) {
         PythonApi::Obj item = args[i].k == VK::Str
@@ -4322,7 +4348,7 @@ static Value pythonInvoke(const std::string& source, const std::string& function
             : api.longFrom(args[i].k == VK::Int ? args[i].i : 0);
         api.tupleSet(tuple, i, item);
     }
-    PythonApi::Obj result = api.call(function, tuple);
+    PythonApi::Obj result = api.call(plan->function, tuple);
     if (!result || api.errorOccurred()) {
         api.errorPrint(); api.gilRelease(state);
         panicHere("KIRN-FFI-E0505: Python call failed");
@@ -4330,16 +4356,63 @@ static Value pythonInvoke(const std::string& source, const std::string& function
     if (retKind == ffi::Kind::CString) {
         const char* text = api.unicodeAs(result);
         std::string out = text ? text : "";
-        api.decRef(result); api.decRef(function); api.decRef(tuple);
+        api.decRef(result); api.decRef(tuple);
         api.gilRelease(state);
         return Value::str(std::move(out));
     }
     long long value = api.longAs(result);
-    api.decRef(result); api.decRef(function); api.decRef(tuple);
+    api.decRef(result); api.decRef(tuple);
     api.gilRelease(state);
     if (retKind == ffi::Kind::Void) return Value::none();
     if (retKind == ffi::Kind::Float) return Value::floating(static_cast<double>(value));
     return Value::integer(static_cast<int64_t>(value));
+}
+
+static Value pythonInvokePreparedBatch(const std::shared_ptr<PythonCallPlan>& plan,
+                                       const std::vector<Value>& args,
+                                       ffi::Kind retKind, int64_t iterations) {
+    PythonApi& api = pythonApi();
+    std::lock_guard<std::mutex> lock(api.mutex);
+    int state = api.gilEnsure();
+    PythonApi::Obj tuple = api.tupleNew(args.size());
+    for (size_t i = 0; i < args.size(); ++i) {
+        PythonApi::Obj item = args[i].k == VK::Str
+            ? api.unicodeFrom(args[i].s.c_str())
+            : api.longFrom(args[i].k == VK::Int ? args[i].i : 0);
+        api.tupleSet(tuple, i, item);
+    }
+    PythonApi::Obj result = nullptr;
+    for (int64_t i = 0; i < iterations; ++i) {
+        if (result) api.decRef(result);
+        result = api.call(plan->function, tuple);
+        if (!result || api.errorOccurred()) {
+            api.errorPrint();
+            if (result) api.decRef(result);
+            api.decRef(tuple);
+            api.gilRelease(state);
+            panicHere("KIRN-FFI-E0505: Python call failed");
+        }
+    }
+    Value out;
+    if (retKind == ffi::Kind::CString) {
+        const char* text = api.unicodeAs(result);
+        out = Value::str(text ? text : "");
+    } else if (retKind == ffi::Kind::Void) {
+        out = Value::none();
+    } else if (retKind == ffi::Kind::Float) {
+        out = Value::floating(static_cast<double>(api.longAs(result)));
+    } else {
+        out = Value::integer(static_cast<int64_t>(api.longAs(result)));
+    }
+    api.decRef(result);
+    api.decRef(tuple);
+    api.gilRelease(state);
+    return out;
+}
+
+static Value pythonInvoke(const std::string& source, const std::string& functionName,
+                          const std::vector<Value>& args, ffi::Kind retKind) {
+    return pythonInvokePrepared(pythonPrepare(source, functionName), args, retKind);
 }
 
 // Ruby's public embedding API uses VALUE/ID handles and protects Ruby
@@ -4461,6 +4534,26 @@ static RubyApi::RValue rubyCallThunk(RubyApi::RValue) {
                               call.args->data());
 }
 
+struct RubyBatchContext {
+    RubyApi* api = nullptr;
+    RubyApi::RValue receiver = 0;
+    RubyApi::RId method = 0;
+    const std::vector<RubyApi::RValue>* args = nullptr;
+    int64_t iterations = 0;
+    RubyApi::RValue result = 0;
+};
+
+static thread_local RubyBatchContext* rubyBatchContext = nullptr;
+
+static RubyApi::RValue rubyBatchThunk(RubyApi::RValue) {
+    RubyBatchContext& call = *rubyBatchContext;
+    for (int64_t i = 0; i < call.iterations; ++i)
+        call.result = call.api->funcallv(call.receiver, call.method,
+                                         static_cast<int>(call.args->size()),
+                                         call.args->data());
+    return call.result;
+}
+
 static Value rubyInvoke(RubyApi::RValue receiver, const std::string& functionName,
                         const std::vector<Value>& args, ffi::Kind retKind) {
     RubyApi& api = rubyApi();
@@ -4477,6 +4570,35 @@ static Value rubyInvoke(RubyApi::RValue receiver, const std::string& functionNam
     int state = 0;
     RubyApi::RValue result = api.protect(rubyCallThunk, 0, &state);
     rubyCallContext = nullptr;
+    if (state) panicHere("KIRN-FFI-E0605: Ruby call '" + functionName + "' failed: " + rubyError(api));
+    if (retKind == ffi::Kind::Void) return Value::none();
+    if (retKind == ffi::Kind::CString) {
+        RubyApi::RValue textValue = api.objAsString(result);
+        char* text = api.stringValueCstr(&textValue);
+        return Value::str(text ? text : "");
+    }
+    if (retKind == ffi::Kind::Float) return Value::floating(api.num2dbl(result));
+    return Value::integer(static_cast<int64_t>(api.num2ll(result)));
+}
+
+static Value rubyInvokeBatch(RubyApi::RValue receiver, const std::string& functionName,
+                             const std::vector<Value>& args, ffi::Kind retKind,
+                             int64_t iterations) {
+    RubyApi& api = rubyApi();
+    std::lock_guard<std::mutex> lock(api.mutex);
+    std::vector<RubyApi::RValue> rubyArgs;
+    rubyArgs.reserve(args.size());
+    for (const auto& arg : args) {
+        if (arg.k == VK::Str) rubyArgs.push_back(api.strNewCstr(arg.s.c_str()));
+        else if (arg.k == VK::Float) rubyArgs.push_back(api.floatNew(arg.d));
+        else rubyArgs.push_back(api.ll2inum(arg.k == VK::Int ? arg.i : 0));
+    }
+    RubyBatchContext context{&api, receiver, api.intern(functionName.c_str()),
+                             &rubyArgs, iterations, 0};
+    rubyBatchContext = &context;
+    int state = 0;
+    RubyApi::RValue result = api.protect(rubyBatchThunk, 0, &state);
+    rubyBatchContext = nullptr;
     if (state) panicHere("KIRN-FFI-E0605: Ruby call '" + functionName + "' failed: " + rubyError(api));
     if (retKind == ffi::Kind::Void) return Value::none();
     if (retKind == ffi::Kind::CString) {
@@ -4852,11 +4974,21 @@ Value Interpreter::loadForeignModule(const std::string& language,
                                 (std::vector<Value>& args) -> Value {
                     return rubyInvoke(rubyReceiver, functionName, args, signature.ret);
                 };
+                shim.batch = [rubyReceiver, functionName, signature = shim.signature]
+                             (const std::vector<Value>& args, int64_t iterations) -> Value {
+                    return rubyInvokeBatch(rubyReceiver, functionName, args,
+                                           signature.ret, iterations);
+                };
             } else {
                 const std::string source = [&] { std::string text; readFileIfExists(sourcePath, text); return text; }();
-                shim.callback = [source, functionName, signature = shim.signature]
+                auto plan = pythonPrepare(source, functionName);
+                shim.callback = [plan, signature = shim.signature]
                             (std::vector<Value>& args) -> Value {
-                    return pythonInvoke(source, functionName, args, signature.ret);
+                    return pythonInvokePrepared(plan, args, signature.ret);
+                };
+                shim.batch = [plan, signature = shim.signature]
+                             (const std::vector<Value>& args, int64_t iterations) -> Value {
+                    return pythonInvokePreparedBatch(plan, args, signature.ret, iterations);
                 };
             }
             ffi->functions[shim.name] = std::move(shim);

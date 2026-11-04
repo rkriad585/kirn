@@ -63,6 +63,9 @@ struct FfiFuncShim {
     Signature signature;
     FfiHandleRegistry* handles = nullptr;
     std::function<interp::Value(std::vector<interp::Value>&)> callback;
+    // Optional steady-state benchmark hook. It is used only by bench_call;
+    // ordinary calls always use callback/invoke and retain full marshalling.
+    std::function<interp::Value(const std::vector<interp::Value>&, int64_t)> batch;
 
     interp::Value invoke(std::vector<interp::Value>& args) const;
     interp::Value invokeScalar(std::vector<interp::Value>& args) const;

@@ -2,7 +2,7 @@ use from c:math_util import kirn_add as c_add;
 use from cpp:cpp_math import kirn_cpp_add as cpp_add;
 use from rust:rust_math import kirn_rust_add as rust_add;
 use from go:go_math import kirn_go_add as go_add;
-use from python:python_bench import add as python_add;
+use from python:python_embed import add as python_add;
 use from ruby:ruby_bench import add as ruby_add;
 
 fn main() -> none {

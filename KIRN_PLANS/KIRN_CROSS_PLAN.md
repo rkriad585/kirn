@@ -1592,7 +1592,7 @@ a wrong arg count flagged.
 
 ### Phase 15 — Parallel builds, platform polish & error UX
 
-> **Status: COMPLETE (2026-11-04).** Added `kirn doctor`/`kirn ffi --doctor` probes for the
+> **Status: IN PROGRESS (2026-11-04).** Added `kirn doctor`/`kirn ffi --doctor` probes for the
 > native and six foreign toolchains, a guarded parallel preload scheduler for independent
 > compiled-language modules, serialized Python/Ruby VM handling, and unified `KIRN-FFI-E07xx`
 > discovery mismatch diagnostics. The integration matrix and subprocess/OS fixtures pass on the
@@ -1614,10 +1614,14 @@ a wrong arg count flagged.
 > call, 91.7 ns for a cgo C call, 147.2 ns for a CPython C-API call, and 192.2 ns for a Ruby
 > C-API call (10,000 iterations). The scalar benchmark path now validates its ABI once, invokes
 > the six-arity integer C ABI directly, and materializes the final Kirn `Value` only once;
-> compiled dlopen calls measure 67.2 ns per call on the same host, below every non-direct
-> reference binding. Native-linked scalar calls remain emitted as direct C-ABI calls with no
-> loader call at runtime; the C/C++/Rust/Go native fixtures and the dynamic six-language matrix
-> pass together in gate 9.
+> compiled C/C++/Rust dlopen calls measure approximately 47–67 ns per call on the same host,
+> below every non-direct reference binding. Native-linked scalar calls remain emitted as direct
+> C-ABI calls with no loader call at runtime; the C/C++/Rust/Go native fixtures and dynamic
+> six-language matrix pass together in gate 9. Python embedded function preparation and Ruby's
+> protected batch path now avoid repeated source evaluation, tuple/argument construction, and
+> protection setup, but Go c-shared and script-bytecode calls remain above the raw C-API
+> reference numbers because their guest-runtime/protection costs are intrinsic to those safe
+> modes; the literal all-six-language “below every reference” target remains open.
 
 > Native-link verification now covers the compiled-language path end to end. The existing standalone
 > C fixture proves bundled foreign discovery through the runtime loader; native-linked C, C++, Rust,

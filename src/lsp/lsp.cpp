@@ -332,6 +332,8 @@ std::string checkerHoverResult(const std::string& uri, const std::string& source
     return hoverResult(source, line, character);
 }
 
+std::vector<kirn::Token> syntaxTokens(const std::string& source, const std::string& uri);
+
 std::string completionResult(const std::string& source, int line, int character,
                              const std::map<std::string, std::vector<std::string>>& modules) {
     std::string prefix = wordAt(source, line, character);
@@ -364,20 +366,66 @@ std::string checkerCompletionResult(const std::string& uri, const std::string& s
     std::string prefix = wordAt(source, line, character);
     std::set<std::string> labels(checker->builtinNames().begin(), checker->builtinNames().end());
     std::map<std::string, std::string> details;
-    for (const auto& stmt : body) {
-        if (stmt->name.empty()) continue;
-        labels.insert(stmt->name);
-        if (stmt->kind == kirn::ast::StKind::FuncDef) {
-            if (const auto* sig = checker->funcSig(*stmt)) {
+    auto addBinding = [&](const std::string& name, std::string detail) {
+        if (name.empty()) return;
+        labels.insert(name);
+        if (!detail.empty()) details[name] = std::move(detail);
+    };
+    std::function<void(const std::vector<kirn::ast::StmtP>&)> collect;
+    collect = [&](const std::vector<kirn::ast::StmtP>& statements) {
+        for (const auto& stmt : statements) {
+            if (!stmt) continue;
+            if (!stmt->name.empty()) {
+                if (stmt->kind == kirn::ast::StKind::FuncDef) {
+                    if (const auto* sig = checker->funcSig(*stmt)) {
                 std::string detail = "(";
                 for (size_t i = 0; i < sig->params.size(); ++i) {
                     if (i) detail += ", ";
                     if (i < sig->names.size()) detail += sig->names[i] + ": ";
-                    detail += sig->params[i] ? kirn::sema::toString(*sig->params[i]) : "unknown";
+                        detail += sig->params[i] ? kirn::sema::toString(*sig->params[i]) : "unknown";
                 }
                 detail += ") -> " + (sig->ret ? kirn::sema::toString(*sig->ret) : "none");
-                details[stmt->name] = detail;
+                        addBinding(stmt->name, std::move(detail));
+                        for (size_t i = 0; i < sig->names.size(); ++i) {
+                            if (sig->names[i].empty()) continue;
+                            std::string paramDetail = "parameter";
+                            if (i < sig->params.size() && sig->params[i])
+                                paramDetail += ": " + kirn::sema::toString(*sig->params[i]);
+                            addBinding(sig->names[i], std::move(paramDetail));
+                        }
+                    } else addBinding(stmt->name, "Kirn function");
+                } else addBinding(stmt->name, "Kirn symbol");
             }
+            if (stmt->kind == kirn::ast::StKind::FuncDef) {
+                for (const auto& param : stmt->params) {
+                    std::string detail = "parameter";
+                    if (param.type) detail += ": " + kirn::sema::toString(*checker->resolveType(param.type));
+                    addBinding(param.name, std::move(detail));
+                }
+            }
+            if ((stmt->kind == kirn::ast::StKind::VarDecl || stmt->kind == kirn::ast::StKind::ConstDecl) && stmt->target) {
+                std::string detail = stmt->kind == kirn::ast::StKind::ConstDecl ? "constant" : "variable";
+                if (stmt->declType) detail += ": " + kirn::sema::toString(*checker->resolveType(stmt->declType));
+                else if (stmt->value) detail += ": " + kirn::sema::toString(*checker->typeOf(*stmt->value));
+                addBinding(stmt->target->text, std::move(detail));
+            }
+            collect(stmt->body);
+        }
+    };
+    collect(body);
+    // Keep incomplete/error-recovered function headers useful to completion:
+    // the lexer still gives us the parameter binding tokens even when the
+    // checker cannot produce a complete signature.
+    auto headerTokens = syntaxTokens(source, uri);
+    for (size_t i = 0; i + 2 < headerTokens.size(); ++i) {
+        if (headerTokens[i].text != "fn" || headerTokens[i + 1].kind != kirn::Tok::Ident) continue;
+        size_t open = i + 2;
+        while (open < headerTokens.size() && headerTokens[open].text != "(") ++open;
+        if (open == headerTokens.size()) continue;
+        for (size_t j = open + 1; j + 1 < headerTokens.size() && headerTokens[j].text != ")"; ++j) {
+            if (headerTokens[j].kind == kirn::Tok::Ident && headerTokens[j + 1].text == ":" &&
+                !kirn::isKeyword(headerTokens[j].text))
+                addBinding(headerTokens[j].text, "parameter");
         }
     }
     for (const auto& [module, names] : modules) { labels.insert(module); for (const auto& name : names) labels.insert(name); }

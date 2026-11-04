@@ -830,7 +830,8 @@ mutation-while-borrowed, return escape, and a non-strict runtime regression. The
 conservatively rejects writes and moves through a borrowed local, releases a borrow when its final
 owning local is deleted or overwritten, preserves aliased owners, and accepts incoming pointer
 parameters whose local-borrow provenance is unknown. This is an incremental checkpoint toward the
-full region/aliasing work; the phase is not marked complete until those rules are implemented.
+complete region-inference exit criteria; the phase remains open until the remaining full-region
+validation is complete.
 The checker now also preserves `&mut` through semantic and MIR types, lowers `&mut x`, and rejects
 shared-over-mutable and mutable-over-any-active-borrow aliasing with origin notes.
 Direct MIR calls now retain their resolved callee declaration, so a non-reference-returning
@@ -849,9 +850,11 @@ Expression `&x` now resolves to a shared `&T` reference, while `*T` remains the 
 surface; the call corpus covers non-escaping shared and mutable reference parameters separately
 from escaping reference-returning calls.
 Borrow provenance now also propagates through MIR aggregates, indexing, fields, casts, and phis,
-so a container such as `[p]` cannot erase a local reference before a later escape check. Existing
-runtime weak-field locking/refcount behavior remains covered by the earlier heap/weak tests; its
-strict borrow integration is still an open part of this phase.
+so a container such as `[p]` cannot erase a local reference before a later escape check. `new T(...)`
+is lowered as a `MakeStruct` plus constructor call, and the strict checker now rejects a proven local
+borrow at that heap boundary; this applies equally to `weak` fields because weak ownership cannot
+extend a stack place's lifetime. The focused `negative_weak_heap.kn` regression complements the
+existing runtime weak-field locking/refcount tests.
 
 ---
 

@@ -1603,6 +1603,13 @@ a wrong arg count flagged.
 > `examples/x-ffi/bench_matrix.kn` extends this to compiled C/C++/Rust/Go and embedded
 > Python/Ruby paths, invoking each imported foreign callable directly with fixed arguments and
 > reporting per-call nanoseconds for each path in one interpreter process.
+>
+> `scripts/bench/ffi_reference_matrix.sh` now builds host-side C, cgo, CPython C-API, and Ruby
+> C-API reference callers. On the Linux development host it measured approximately 2 ns for a
+> direct C call, 109 ns for a cgo C call, 87 ns for a CPython C-API call, and 97 ns for a Ruby
+> C-API call (10,000 iterations). Kirn's current tree-walking FFI path is approximately 10–20 µs;
+> therefore the ratified “below every reference binding” performance requirement remains an open
+> optimization task and is not claimed complete by the fixture matrix alone.
 
 **Goal:** harden build performance, diagnostics, and cross-platform robustness across all six
 languages.
@@ -1760,7 +1767,8 @@ tests for Phase 3 and must pass unchanged.
 - **Golden:** ensure existing `examples/24_ffi_unsafe.kn` and `native_main.kn` still pass unchanged
   (regression of Phase 3).
 - **Scripts:** `scripts/runall.ps1` style runner extended to build foreign examples; a new
-  `scripts/ffi_all.ps1` that runs `kirn ffi --doctor`, then each language example.
+  `scripts/ffi_all.ps1` that runs `kirn ffi --doctor`, then each language example;
+  `scripts/bench/ffi_reference_matrix.sh` supplies independent host binding baselines.
 
 > The named testing artifacts are now present: `tests/ffi/marshal_test.kn` covers scalar and
 > C-string marshalling with a sibling C fixture, and `scripts/ffi_all.ps1` runs the Windows FFI

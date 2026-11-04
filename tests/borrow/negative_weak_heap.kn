@@ -1,0 +1,11 @@
+# A weak field does not make a borrowed stack place live.
+struct Holder {
+    weak var target: Int;
+}
+
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    h = new Holder(target: p);
+    print(h);
+}

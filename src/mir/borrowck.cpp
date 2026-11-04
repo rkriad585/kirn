@@ -422,6 +422,19 @@ struct Checker {
                 }
 
                 if (in.op == Op::Call || in.op == Op::CallIndirect) {
+                    // `new T(...)` lowers as MakeStruct followed by a
+                    // constructor Call. A weak field does not extend a
+                    // borrowed stack place's lifetime, so diagnose a borrow
+                    // entering that allocation at this actual boundary rather
+                    // than reporting it as an opaque call escape.
+                    bool heapConstructor = false;
+                    if (in.op == Op::Call && !in.args.empty()) {
+                        for (const Block& scan : f.blocks)
+                            for (const Inst& candidate : scan.insts)
+                                if (candidate.result == in.args[0] &&
+                                    candidate.op == Op::MakeStruct)
+                                    heapConstructor = true;
+                    }
                     const Func* callee = nullptr;
                     if (in.calleeDecl != hir::NO_DECL) {
                         for (const Func& candidate : program.funcs)
@@ -432,6 +445,14 @@ struct Checker {
                     }
                     for (size_t argIndex = 0; argIndex < in.args.size(); ++argIndex) {
                         Value v = in.args[argIndex];
+                        if (heapConstructor && argIndex > 0 &&
+                            state.borrow(v).active) {
+                            const auto origin = state.borrow(v).origin;
+                            bad(in, "borrow cannot escape into a heap allocation",
+                                origin.line ? &origin : nullptr,
+                                "borrow created here");
+                            break;
+                        }
                         // Direct calls carry the callee value in argument zero.
                         // A declared reference parameter is a scoped borrow
                         // boundary; arbitrary pointers and indirect calls remain

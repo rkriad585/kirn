@@ -4515,8 +4515,8 @@ Value Interpreter::loadForeignModule(const std::string& language,
                     panicHere("KIRN-FFI-E0804: @[align] requires an integer byte alignment");
                 requestedAlignment = static_cast<size_t>(std::stoull(value.text));
                 if (requestedAlignment == 0 || (requestedAlignment & (requestedAlignment - 1)) != 0 ||
-                    requestedAlignment > 16)
-                    panicHere("KIRN-FFI-E0805: @[align] must be a power of two no greater than 16");
+                    requestedAlignment > 8)
+                    panicHere("KIRN-FFI-E0805: @[align] must be a power of two no greater than 8 for the scalar C ABI");
             }
             if (!packed) continue;
             auto layout = std::make_shared<ffi::PackedLayout>();

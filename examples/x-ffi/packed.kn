@@ -1,6 +1,7 @@
 use import c:packed_util;
 
 @[packed]
+@[align(8)]
 struct Pair {
     a: i64;
     b: i64;

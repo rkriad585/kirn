@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <deque>
 #include <map>
 #include <set>
 #include <sstream>
@@ -321,6 +322,114 @@ struct Verifier {
                 bad(f.span, where + ": value " + std::to_string(v) + " is defined " +
                                 std::to_string(defined[v]) +
                                 " times; a value is single-assignment");
+        }
+
+        // ---- PHASE C: SSA dominance -------------------------------------
+        // A value definition must dominate every ordinary use. A phi operand
+        // is used on its predecessor edge, not in the join block itself. This
+        // is the same edge rule used by LLVM's verifier and the MIR dataflow
+        // model used by rustc; checking it here keeps malformed SSA from
+        // poisoning borrow-region analysis later in the pipeline.
+        const size_t nBlocks = f.blocks.size();
+        std::vector<bool> reachable(nBlocks, false);
+        std::deque<BlockId> visit;
+        reachable[0] = true;
+        visit.push_back(0);
+        while (!visit.empty()) {
+            BlockId block = visit.front();
+            visit.pop_front();
+            for (BlockId succ : f.blocks[block].succs) {
+                if (succ < nBlocks && !reachable[succ]) {
+                    reachable[succ] = true;
+                    visit.push_back(succ);
+                }
+            }
+        }
+
+        std::vector<std::set<BlockId>> dom(nBlocks);
+        std::set<BlockId> allReachable;
+        for (BlockId block = 0; block < nBlocks; ++block)
+            if (reachable[block]) allReachable.insert(block);
+        for (BlockId block = 0; block < nBlocks; ++block)
+            if (reachable[block])
+                dom[block] = block == 0 ? std::set<BlockId>{0} : allReachable;
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            for (BlockId block = 1; block < nBlocks; ++block) {
+                if (!reachable[block]) continue;
+                std::set<BlockId> next = allReachable;
+                bool hasPred = false;
+                for (BlockId pred : f.predsOf(block)) {
+                    if (!reachable[pred]) continue;
+                    if (!hasPred) {
+                        next = dom[pred];
+                        hasPred = true;
+                    } else {
+                        std::set<BlockId> intersection;
+                        std::set_intersection(next.begin(), next.end(),
+                                              dom[pred].begin(), dom[pred].end(),
+                                              std::inserter(intersection,
+                                                            intersection.begin()));
+                        next = std::move(intersection);
+                    }
+                }
+                if (hasPred) next.insert(block);
+                if (next != dom[block]) {
+                    dom[block] = std::move(next);
+                    changed = true;
+                }
+            }
+        }
+
+        std::vector<BlockId> defBlock(f.valueTypes.size(), NO_BLOCK);
+        std::vector<size_t> defIndex(f.valueTypes.size(), 0);
+        for (Value pv : f.paramValues) {
+            if (pv < defBlock.size()) {
+                defBlock[pv] = 0;
+                defIndex[pv] = 0;
+            }
+        }
+        for (const auto& block : f.blocks) {
+            for (size_t i = 0; i < block.insts.size(); ++i) {
+                Value result = block.insts[i].result;
+                if (result != NO_VALUE && result < defBlock.size() &&
+                    defBlock[result] == NO_BLOCK) {
+                    defBlock[result] = block.id;
+                    defIndex[result] = i;
+                }
+            }
+        }
+
+        auto checkUse = [&](Value value, BlockId useBlock, size_t useIndex,
+                            const Inst& use, const char* context) {
+            if (value == NO_VALUE || value >= defBlock.size() ||
+                useBlock >= nBlocks || !reachable[useBlock]) return;
+            BlockId definition = defBlock[value];
+            if (definition == NO_BLOCK || !reachable[definition]) return;
+            const bool blockDominates = dom[useBlock].count(definition) != 0;
+            const bool sameBlockOrder = definition != useBlock ||
+                                        defIndex[value] < useIndex;
+            if (!blockDominates || !sameBlockOrder) {
+                bad(use.span, where + ": " + context + " value " +
+                                std::to_string(value) + " is not dominated by its definition");
+            }
+        };
+
+        for (const auto& block : f.blocks) {
+            if (!reachable[block.id]) continue;
+            for (size_t i = 0; i < block.insts.size(); ++i) {
+                const Inst& in = block.insts[i];
+                if (in.op == Op::Phi) {
+                    for (const auto& inc : in.incoming)
+                        if (inc.pred < nBlocks)
+                            checkUse(inc.val, inc.pred, f.blocks[inc.pred].insts.size(),
+                                     in, "phi incoming");
+                } else {
+                    for (Value value : in.args)
+                        checkUse(value, block.id, i, in, "operand");
+                }
+            }
         }
     }
 };

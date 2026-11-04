@@ -863,6 +863,9 @@ an explicit MIR `FieldStore`; `negative_field_alias.kn` verifies that `&pair.val
 invalidated by mutating `pair.value` while the borrow remains live.
 Indexed places follow the same rule: list/tuple/dict mutation lowers to `IndexStore`, and
 `negative_index_alias.kn` verifies that `&items[0]` cannot be invalidated by `items[0] = ...`.
+The MIR verifier now computes reachable-block dominator sets and validates ordinary SSA uses and
+phi operands on predecessor edges; its self-test includes a value defined on one branch and used
+on the other. This makes the dominance invariant real rather than only documented in `mir.h`.
 
 ---
 

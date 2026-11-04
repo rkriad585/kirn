@@ -242,6 +242,24 @@ int main() {
         expectRejected("phi in a block with no predecessors", oneFunc(std::move(f)));
     }
 
+    // 15. An SSA value defined on only one branch cannot be used on the other
+    // branch. The value is in range and defined exactly once, but its defining
+    // block does not dominate the use block.
+    {
+        auto f = baseFunc();
+        Value v = f.newValue(NO_VALUE);
+        Inst def;
+        def.op = Op::Const;
+        def.result = v;
+        f.blocks[1].insts.insert(f.blocks[1].insts.begin(), def);
+        Inst use;
+        use.op = Op::Store;
+        use.args = {v};
+        f.blocks[2].insts.insert(f.blocks[2].insts.begin(), use);
+        f.rebuildSuccs();
+        expectRejected("value use is not dominated by its definition", oneFunc(std::move(f)));
+    }
+
     if (failures) {
         std::printf("%d MIR verifier self-test case(s) FAILED\n", failures);
         return 1;

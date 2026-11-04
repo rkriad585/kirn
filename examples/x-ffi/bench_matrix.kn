@@ -1,0 +1,31 @@
+use from c:math_util import kirn_add as c_add;
+use from cpp:cpp_math import kirn_cpp_add as cpp_add;
+use from rust:rust_math import kirn_rust_add as rust_add;
+use from go:go_math import kirn_go_add as go_add;
+use from python:python_bench import add as python_add;
+use from ruby:ruby_bench import add as ruby_add;
+
+fn c_once() -> i64 { return c_add(20, 22); }
+fn cpp_once() -> i64 { return cpp_add(20, 22); }
+fn rust_once() -> i64 { return rust_add(20, 22); }
+fn go_once() -> i64 { return go_add(20, 22); }
+fn python_once() -> i64 { return python_add(20, 22); }
+fn ruby_once() -> i64 { return ruby_add(20, 22); }
+
+fn main() -> none {
+    c = bench(c_once, 1000);
+    cpp = bench(cpp_once, 1000);
+    rust = bench(rust_once, 1000);
+    go = bench(go_once, 1000);
+    python = bench(python_once, 100);
+    ruby = bench(ruby_once, 100);
+    assert_eq(c["last"], 42);
+    assert_eq(cpp["last"], 42);
+    assert_eq(rust["last"], 42);
+    assert_eq(go["last"], 42);
+    assert_eq(python["last"], 42);
+    assert_eq(ruby["last"], 42);
+    print({"c": c["per_call_ns"], "cpp": cpp["per_call_ns"],
+           "rust": rust["per_call_ns"], "go": go["per_call_ns"],
+           "python": python["per_call_ns"], "ruby": ruby["per_call_ns"]});
+}

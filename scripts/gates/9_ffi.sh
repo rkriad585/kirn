@@ -44,5 +44,10 @@ done
 benchmark=$("$RUNNER" bench examples/x-ffi/bench_add.kn 2)
 printf 'PASS  %-20s %s\n' 'bench_add.kn' "$benchmark"
 grep -Fq 'bench examples/x-ffi/bench_add.kn runs=2' <<< "$benchmark"
+matrix=$($RUNNER run examples/x-ffi/bench_matrix.kn)
+printf 'PASS  %-20s %s\n' 'bench_matrix.kn' "$matrix"
+for language in c cpp rust go python ruby; do
+  grep -Fq "'$language':" <<< "$matrix"
+done
 
 echo "GATE RESULT: FFI fixtures plus benchmark passed"

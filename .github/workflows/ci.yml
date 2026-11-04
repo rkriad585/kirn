@@ -68,7 +68,7 @@ jobs:
       - name: LSP protocol gates
         run: |
           set -euo pipefail
-          for g in scripts/gates/{12_lsp.sh,13_lsp_diagnostics.sh,14_lsp_lint.sh,15_lsp_dependencies.sh,16_lsp_language_features.sh,17_lsp_navigation.sh,18_lsp_semantics.sh,19_lsp_editing.sh,20_lsp_stdlib.sh,21_lsp_cross_file.sh,22_lsp_invalidation.sh,23_lsp_release.sh,24_lsp_incremental_sync.sh,25_lsp_rosetta.sh,26_lsp_corpus_rosetta.sh,27_lsp_token_navigation.sh,28_lsp_formatter.sh,29_lsp_watched_files.sh,30_lsp_stdlib_syntax_index.sh,31_lsp_checker_tokens.sh,32_lsp_local_completion.sh,33_lsp_diagnostic_metadata.sh,34_lsp_workspace_symbols.sh,35_lsp_formatter_spacing.sh}; do
+          for g in scripts/gates/{12_lsp.sh,13_lsp_diagnostics.sh,14_lsp_lint.sh,15_lsp_dependencies.sh,16_lsp_language_features.sh,17_lsp_navigation.sh,18_lsp_semantics.sh,19_lsp_editing.sh,20_lsp_stdlib.sh,21_lsp_cross_file.sh,22_lsp_invalidation.sh,23_lsp_release.sh,24_lsp_incremental_sync.sh,25_lsp_rosetta.sh,26_lsp_corpus_rosetta.sh,27_lsp_token_navigation.sh,28_lsp_formatter.sh,29_lsp_watched_files.sh,30_lsp_stdlib_syntax_index.sh,31_lsp_checker_tokens.sh,32_lsp_local_completion.sh,33_lsp_diagnostic_metadata.sh,34_lsp_workspace_symbols.sh,35_lsp_formatter_spacing.sh,36_lsp_semantic_delta.sh}; do
             bash "$g"
           done
 

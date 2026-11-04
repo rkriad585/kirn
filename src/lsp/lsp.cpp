@@ -743,7 +743,7 @@ struct SemanticToken { int line; int col; int length; int type; int modifiers; }
     return "{\"data\":" + data + "]}";
 }
 
-std::string checkerSemanticTokensResult(const std::string& uri, const std::string& source) {
+std::string checkerSemanticTokenData(const std::string& uri, const std::string& source) {
     kirn::DiagEngine diags; std::unique_ptr<kirn::sema::Checker> checker;
     kirn::driver::frontEnd(uri, source, diags, checker);
     kirn::DiagEngine lexDiags;
@@ -794,7 +794,11 @@ std::string checkerSemanticTokensResult(const std::string& uri, const std::strin
         data += std::to_string(dl) + "," + std::to_string(dc) + "," + std::to_string(token.length) + "," + std::to_string(token.type) + "," + std::to_string(token.modifiers);
         prevLine = token.line; prevCol = token.col;
     }
-    return "{\"data\":" + data + "]}";
+    return data + "]";
+}
+
+std::string semanticTokenResultId(const std::string& uri, const std::string& data) {
+    return std::to_string(std::hash<std::string>{}(uri + "\n" + data));
 }
 
 std::string inlayHintsResult(const std::string& source) {
@@ -943,6 +947,8 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
     std::map<std::string, std::vector<std::string>> modules;
     std::map<std::string, std::string> analysisCache;
     std::map<std::string, std::string> moduleSources;
+    std::map<std::string, std::string> semanticResults;
+    std::map<std::string, std::string> semanticResultIds;
     std::map<std::string, std::set<std::string>> reverseDeps;
     std::function<void(const std::string&, const std::string&, std::set<std::string>&)> publishTree;
     publishTree = [&](const std::string& uri, const std::string& source,
@@ -994,7 +1000,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
                 lint = readLintConfig(root);
                 modules = buildModuleIndex(root);
             }
-            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":true},\"inlayHintProvider\":{\"resolveProvider\":false},\"documentFormattingProvider\":true,\"codeActionProvider\":{\"codeActionKinds\":[\"quickfix\",\"source.fixAll\"]},\"workspaceSymbolProvider\":true}}");
+            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":{\"delta\":true}},\"inlayHintProvider\":{\"resolveProvider\":false},\"documentFormattingProvider\":true,\"codeActionProvider\":{\"codeActionKinds\":[\"quickfix\",\"source.fixAll\"]},\"workspaceSymbolProvider\":true}}");
         } else if (name == "initialized") {
             writeFrame(out, "{\"jsonrpc\":\"2.0\",\"id\":\"kirn-watch\",\"method\":\"client/registerCapability\",\"params\":{\"registrations\":[{\"id\":\"kirn-watch\",\"method\":\"workspace/didChangeWatchedFiles\",\"registerOptions\":{\"watchers\":[{\"globPattern\":\"**/*.kn\"}]}}]}}");
         } else if (name == "$/cancelRequest") {
@@ -1055,7 +1061,33 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
         } else if (name == "textDocument/semanticTokens/full" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
-            reply(checkerSemanticTokensResult(uri, open[uri]));
+            std::string data = checkerSemanticTokenData(uri, open[uri]);
+            std::string resultId = semanticTokenResultId(uri, data);
+            semanticResults[uri] = data;
+            semanticResultIds[uri] = resultId;
+            reply("{\"resultId\":" + Json{resultId}.dump() + ",\"data\":" + data + "}");
+        } else if (name == "textDocument/semanticTokens/full/delta" && params) {
+            const Json* doc = params->get("textDocument");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            std::string data = checkerSemanticTokenData(uri, open[uri]);
+            std::string resultId = semanticTokenResultId(uri, data);
+            const Json* previous = params->get("previousResultId");
+            std::string previousId = stringValue(previous);
+            if (previousId == semanticResultIds[uri]) {
+                reply("{\"resultId\":" + Json{resultId}.dump() + ",\"edits\":[]}");
+            } else {
+                size_t oldCount = 0;
+                if (!semanticResults[uri].empty()) {
+                    std::string old = semanticResults[uri];
+                    for (char c : old) if (c == ',') ++oldCount;
+                    oldCount = old == "[]" ? 0 : oldCount + 1;
+                }
+                reply("{\"resultId\":" + Json{resultId}.dump() +
+                      ",\"edits\":[{\"start\":0,\"deleteCount\":" + std::to_string(oldCount) +
+                      ",\"data\":" + data + "}]}");
+            }
+            semanticResults[uri] = data;
+            semanticResultIds[uri] = resultId;
         } else if (name == "textDocument/inlayHint" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};

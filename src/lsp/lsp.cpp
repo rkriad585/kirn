@@ -859,7 +859,9 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
                 modules = buildModuleIndex(root);
             }
             reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":true},\"inlayHintProvider\":{\"resolveProvider\":false},\"documentFormattingProvider\":true,\"codeActionProvider\":{\"codeActionKinds\":[\"quickfix\",\"source.fixAll\"]},\"workspaceSymbolProvider\":true}}");
-        } else if (name == "initialized" || name == "$/cancelRequest") {
+        } else if (name == "initialized") {
+            writeFrame(out, "{\"jsonrpc\":\"2.0\",\"id\":\"kirn-watch\",\"method\":\"client/registerCapability\",\"params\":{\"registrations\":[{\"id\":\"kirn-watch\",\"method\":\"workspace/didChangeWatchedFiles\",\"registerOptions\":{\"watchers\":[{\"globPattern\":\"**/*.kn\"}]}}]}}");
+        } else if (name == "$/cancelRequest") {
             continue;
         } else if (name == "textDocument/hover" && params) {
             const Json* doc = params->get("textDocument");

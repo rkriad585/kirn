@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <functional>
 #include <regex>
+#include <cstdlib>
 
 namespace kirn::lsp {
 namespace {
@@ -118,6 +119,54 @@ void writeFrame(std::ostream& out, const std::string& body) {
 std::string stringValue(const Json* value) {
     return value && std::holds_alternative<std::string>(value->value)
         ? std::get<std::string>(value->value) : std::string{};
+}
+
+std::string uriToPath(const std::string& uri) {
+    std::string path = uri.rfind("file://", 0) == 0 ? uri.substr(7) : uri;
+    std::string decoded;
+    for (size_t i = 0; i < path.size(); ++i) {
+        if (path[i] == '%' && i + 2 < path.size()) {
+            char hex[3] = {path[i + 1], path[i + 2], 0};
+            char* end = nullptr;
+            long value = std::strtol(hex, &end, 16);
+            if (end && *end == 0) { decoded.push_back(static_cast<char>(value)); i += 2; continue; }
+        }
+        decoded.push_back(path[i]);
+    }
+#ifdef _WIN32
+    if (decoded.size() > 2 && decoded[0] == '/' && std::isalpha(static_cast<unsigned char>(decoded[1])) && decoded[2] == ':') decoded.erase(decoded.begin());
+#endif
+    return decoded;
+}
+
+size_t positionOffset(const std::string& source, int line, int character) {
+    size_t offset = 0;
+    for (int current = 0; current < line && offset < source.size(); ++current) {
+        size_t newline = source.find('\n', offset);
+        if (newline == std::string::npos) return source.size();
+        offset = newline + 1;
+    }
+    return std::min(offset + static_cast<size_t>(std::max(character, 0)), source.size());
+}
+
+int numberValue(const Json* value, int fallback = 0) {
+    return value && std::holds_alternative<double>(value->value)
+        ? static_cast<int>(std::get<double>(value->value)) : fallback;
+}
+
+void applyContentChanges(std::string& source, const Json& changes) {
+    if (!std::holds_alternative<Json::Array>(changes.value)) return;
+    for (const auto& change : std::get<Json::Array>(changes.value)) {
+        std::string text = stringValue(change.get("text"));
+        const Json* range = change.get("range");
+        if (!range) { source = std::move(text); continue; }
+        const Json* start = range->get("start"); const Json* end = range->get("end");
+        if (!start || !end) continue;
+        size_t begin = positionOffset(source, numberValue(start->get("line")), numberValue(start->get("character")));
+        size_t finish = positionOffset(source, numberValue(end->get("line")), numberValue(end->get("character")));
+        if (finish < begin) std::swap(begin, finish);
+        source.replace(begin, finish - begin, text);
+    }
 }
 
 kirn::sema::LintConfig readLintConfig(const std::string& root) {
@@ -522,7 +571,7 @@ std::string workspaceRename(const std::string& source, int line, int character,
 
 struct SemanticToken { int line; int col; int length; int type; int modifiers; };
 
-std::string semanticTokensResult(const std::string& source) {
+[[maybe_unused]] std::string semanticTokensResult(const std::string& source) {
     std::vector<SemanticToken> tokens;
     std::regex words("[A-Za-z_][A-Za-z0-9_]*|[0-9]+|\"[^\"]*\"");
     static const std::set<std::string> keywords = {"fn","var","const","if","else","while","for","in","match","return","raise","try","catch","defer","struct","enum","trait","impl","import","pub","true","false","none","self"};
@@ -710,7 +759,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
                     rootUriText = stringValue(std::get<Json::Array>(folders->value).front().get("uri"));
             }
             if (rootUriText.rfind("file://", 0) == 0) {
-                root = rootUriText.substr(7);
+                root = uriToPath(rootUriText);
                 lint = readLintConfig(root);
                 modules = buildModuleIndex(root);
             }
@@ -801,7 +850,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             if (doc && changes && std::holds_alternative<Json::Array>(changes->value)) {
                 std::string uri = stringValue(doc->get("uri"));
                 const auto& array = std::get<Json::Array>(changes->value);
-                if (!array.empty()) open[uri] = stringValue(array.front().get("text"));
+                if (!array.empty()) applyContentChanges(open[uri], *changes);
                 std::set<std::string> visited;
                 publishTree(uri, open[uri], visited);
                 std::set<std::string> invalidated;

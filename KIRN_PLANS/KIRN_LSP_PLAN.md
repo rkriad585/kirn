@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-6 complete; Phases 7-9 remain (active implementation roadmap)
+- **Status:** Phases 0-7 complete; Phases 8-9 remain (active implementation roadmap)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -1513,6 +1513,8 @@ the plan defers it to this phase so the AST/structure is already stable.
 ---
 
 ### Phase 7 â€” Stdlib-driven completion, hover, and API index
+
+**Implementation status:** Complete — the server indexes public functions from the workspace stdlib, adds indexed names to completion, and exposes `workspace/symbol`; see `scripts/gates/20_lsp_stdlib.sh`.
 
 **Goal:** make the standard library and installed packages first-class
 (completion, hover, cross-file go-to-definition, `workspace/symbol`).

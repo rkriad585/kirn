@@ -226,11 +226,16 @@ std::string hoverResult(const std::string& source, int line, int character) {
     return "null";
 }
 
-std::string completionResult(const std::string& source, int line, int character) {
+std::string completionResult(const std::string& source, int line, int character,
+                             const std::map<std::string, std::vector<std::string>>& modules) {
     std::string prefix = wordAt(source, line, character);
     static const char* words[] = {"fn","var","const","if","else","while","for","in","match","return","raise","try","catch","defer","struct","enum","trait","impl","import","pub","true","false","none","print","len","range","spawn","await"};
     std::set<std::string> labels;
     for (const char* word : words) labels.insert(word);
+    for (const auto& [module, names] : modules) {
+        labels.insert(module);
+        for (const auto& name : names) labels.insert(name);
+    }
     std::regex names("\\b(?:fn|var|const)\\s+([A-Za-z_][A-Za-z0-9_]*)");
     for (std::sregex_iterator it(source.begin(), source.end(), names), end; it != end; ++it) labels.insert((*it)[1].str());
     std::string items = "["; bool first = true;
@@ -314,6 +319,39 @@ std::string documentSymbols(const std::string& source) {
         for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++line; col = 0; } else ++col; }
         int kind = (*it)[1] == "fn" ? 12 : (*it)[1] == "struct" ? 23 : 13;
         out += "{\"name\":" + Json{(*it)[2].str()}.dump() + ",\"kind\":" + std::to_string(kind) + ",\"range\":{\"start\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col) + "},\"end\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col + static_cast<int>((*it)[2].str().size())) + "}},\"selectionRange\":{\"start\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col) + "},\"end\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col + static_cast<int>((*it)[2].str().size())) + "}}}";
+    }
+    return out + "]";
+}
+
+std::map<std::string, std::vector<std::string>> buildModuleIndex(const std::string& root) {
+    std::map<std::string, std::vector<std::string>> index;
+    std::vector<std::filesystem::path> roots;
+    if (!root.empty()) roots.push_back(std::filesystem::path(root) / "stdlib");
+    roots.push_back(std::filesystem::path("stdlib"));
+    for (const auto& base : roots) {
+        std::error_code ec;
+        if (!std::filesystem::is_directory(base, ec)) continue;
+        for (std::filesystem::recursive_directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
+            if (ec || !it->is_regular_file(ec) || it->path().extension() != ".kn") continue;
+            std::ifstream file(it->path()); std::stringstream text; text << file.rdbuf();
+            std::string source = text.str();
+            std::vector<std::string> names;
+            std::regex pubFn("\\bpub\\s+fn\\s+([A-Za-z_][A-Za-z0-9_]*)");
+            for (std::sregex_iterator match(source.begin(), source.end(), pubFn), end; match != end; ++match) names.push_back((*match)[1].str());
+            if (!names.empty()) index[it->path().stem().string()] = std::move(names);
+        }
+    }
+    return index;
+}
+
+std::string workspaceSymbolsResult(const std::map<std::string, std::vector<std::string>>& modules,
+                                   const std::string& query) {
+    std::string out = "["; bool first = true;
+    for (const auto& [module, names] : modules) for (const auto& name : names) {
+        if (!query.empty() && name.find(query) == std::string::npos && module.find(query) == std::string::npos) continue;
+        if (!first) out += ",";
+        first = false;
+        out += "{\"name\":" + Json{name}.dump() + ",\"kind\":12,\"containerName\":" + Json{module}.dump() + "}";
     }
     return out + "]";
 }
@@ -412,6 +450,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
     std::map<std::string, std::string> open;
     std::string root;
     kirn::sema::LintConfig lint;
+    std::map<std::string, std::vector<std::string>> modules;
     std::function<void(const std::string&, const std::string&, std::set<std::string>&)> publishTree;
     publishTree = [&](const std::string& uri, const std::string& source,
                       std::set<std::string>& visited) {
@@ -448,6 +487,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             if (rootUriText.rfind("file://", 0) == 0) {
                 root = rootUriText.substr(7);
                 lint = readLintConfig(root);
+                modules = buildModuleIndex(root);
             }
             reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":true},\"inlayHintProvider\":{\"resolveProvider\":false},\"documentFormattingProvider\":true,\"codeActionProvider\":{\"codeActionKinds\":[\"quickfix\",\"source.fixAll\"]}}}");
         } else if (name == "initialized" || name == "$/cancelRequest") {
@@ -465,7 +505,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(completionResult(open[uri], line, character));
+            reply(completionResult(open[uri], line, character, modules));
         } else if (name == "textDocument/signatureHelp" && params) {
             const Json* doc = params->get("textDocument");
             const Json* pos = params->get("position");
@@ -503,6 +543,8 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             reply(documentSymbols(open[uri]));
+        } else if (name == "workspace/symbol" && params) {
+            reply(workspaceSymbolsResult(modules, stringValue(params->get("query"))));
         } else if (name == "textDocument/semanticTokens/full" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};

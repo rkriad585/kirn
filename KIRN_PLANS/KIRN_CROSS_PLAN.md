@@ -30,7 +30,8 @@ every existing `extern fn`, `use import`, marshalling, toolchain, and phase
 decision stands unchanged. This is the cross-language / FFI /
 embedding / native-linking plan — not a source-to-source transpiler.
 
-**Status:** Phases 1–16 complete. Living document.
+**Status:** Phases 1–14 and 16 complete; Phase 15 performance optimization remains in progress.
+Living document.
 
 **Audience:** a developer / coding agent who will implement cross-language interoperability in the
 existing KIRN project, phase-by-phase.

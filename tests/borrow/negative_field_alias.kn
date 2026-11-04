@@ -1,0 +1,11 @@
+# A field projection remains part of the local place being borrowed.
+struct Pair {
+    value: Int;
+}
+
+fn main() -> none {
+    pair = Pair(value: 1);
+    p = &pair.value;
+    pair.value = 2;
+    print(*p);
+}

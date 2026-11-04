@@ -1077,6 +1077,19 @@ struct Builder {
                         emit(std::move(store));
                     }
                 }
+            } else if (p.target && p.target->kind == hir::ExprKind::Member) {
+                const auto& mp = std::get<hir::payload::Member>(p.target->p);
+                Value base = mp.obj ? lower(*mp.obj) : NO_VALUE;
+                if (base != NO_VALUE) {
+                    Inst store;
+                    store.op = Op::FieldStore;
+                    store.type = fn->valueTypes[v];
+                    store.args = {base, v};
+                    store.argTypes = {fn->valueTypes[base], fn->valueTypes[v]};
+                    store.opName = mp.name;
+                    store.span = sp(s.span);
+                    emit(std::move(store));
+                }
             }
         } else if constexpr (std::is_same_v<T, hir::payload::Return>) {
             if (p.values.empty()) {

@@ -19,6 +19,27 @@ bool localIndex(const Inst& in, uint32_t& out) {
     return r.ec == std::errc{} && r.ptr == last;
 }
 
+// Recover the local place behind an address operand. Field/index projections
+// are still places owned by their base local; without this recursive lookup,
+// `&record.field` would be treated as an incoming/unknown pointer and could
+// evade the local region and alias checks that already protect `&local`.
+uint32_t placeLocal(const Func& f, Value value,
+                    std::unordered_set<Value>& visiting) {
+    if (value == NO_VALUE || !visiting.insert(value).second) return UINT32_MAX;
+    for (const Block& block : f.blocks) {
+        for (const Inst& in : block.insts) {
+            if (in.result != value) continue;
+            uint32_t local = 0;
+            if (in.op == Op::Load && localIndex(in, local)) return local;
+            if ((in.op == Op::Field || in.op == Op::Index || in.op == Op::Cast) &&
+                !in.args.empty())
+                return placeLocal(f, in.args[0], visiting);
+            return UINT32_MAX;
+        }
+    }
+    return UINT32_MAX;
+}
+
 struct FunctionBorrowState {
     struct Borrow {
         bool active = false;
@@ -307,16 +328,8 @@ struct Checker {
                         (in.opName == "&" || in.opName == "&mut")) {
                         uint32_t source = UINT32_MAX;
                         if (!in.args.empty()) {
-                            uint32_t local = 0;
-                            // The operand of `&x` is a Load carrying the local
-                            // identity. The source is recovered from that load,
-                            // which keeps regions attached to places, not names.
-                            for (const Block& scan : f.blocks)
-                                for (const Inst& candidate : scan.insts)
-                                    if (candidate.result == in.args[0] &&
-                                        candidate.op == Op::Load &&
-                                        localIndex(candidate, local))
-                                        source = local;
+                            std::unordered_set<Value> visiting;
+                            source = placeLocal(f, in.args[0], visiting);
                         }
                         return State::Borrow{true, in.opName == "&mut", source, in.span};
                     }
@@ -413,6 +426,26 @@ struct Checker {
                     if (borrow.active && !borrow.mutableBorrow)
                         bad(in, "cannot mutate through an immutable reference",
                             &borrow.origin, "immutable borrow created here");
+                }
+
+                if (in.op == Op::FieldStore && in.args.size() >= 2) {
+                    std::unordered_set<Value> visiting;
+                    const uint32_t baseLocal = placeLocal(f, in.args[0], visiting);
+                    if (baseLocal != UINT32_MAX) {
+                        if (const auto* borrow = borrowedLocal(state, baseLocal))
+                            bad(in, "cannot mutate a local while it is borrowed",
+                                &borrow->origin, "borrow created here");
+                    } else {
+                        const auto borrow = state.borrow(in.args[0]);
+                        if (borrow.active)
+                            bad(in, "cannot mutate through an immutable reference",
+                                &borrow.origin, "borrow created here");
+                    }
+                    if (state.borrow(in.args[1]).active) {
+                        const auto origin = state.borrow(in.args[1]).origin;
+                        bad(in, "borrow stored in a field; the referent may outlive its scope",
+                            &origin, "borrow created here");
+                    }
                 }
 
                 if (in.op == Op::Ret) {

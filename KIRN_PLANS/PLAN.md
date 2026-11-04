@@ -858,6 +858,9 @@ is lowered as a `MakeStruct` plus constructor call, and the strict checker now r
 borrow at that heap boundary; this applies equally to `weak` fields because weak ownership cannot
 extend a stack place's lifetime. The focused `negative_weak_heap.kn` regression complements the
 existing runtime weak-field locking/refcount tests.
+Addressing a field now also retains its base-local place provenance, and member mutation lowers to
+an explicit MIR `FieldStore`; `negative_field_alias.kn` verifies that `&pair.value` cannot be
+invalidated by mutating `pair.value` while the borrow remains live.
 
 ---
 

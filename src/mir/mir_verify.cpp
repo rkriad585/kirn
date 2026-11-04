@@ -51,6 +51,7 @@ const char* opName(Op o) {
         case Op::Load: return "load";
         case Op::Store: return "store";
         case Op::DerefStore: return "deref_store";
+        case Op::FieldStore: return "field_store";
         case Op::CaptureRef: return "captureref";
         case Op::EnvRef: return "envref";
         case Op::EnvLoad: return "envload";
@@ -232,7 +233,7 @@ struct Verifier {
 
                 // Alloca/Load/Store/Phi carry a local index as an immediate.
                 if ((in.op == Op::Alloca || in.op == Op::Load || in.op == Op::Store ||
-                     in.op == Op::DerefStore ||
+                     in.op == Op::DerefStore || in.op == Op::FieldStore ||
                      in.op == Op::CaptureRef || in.op == Op::EnvRef ||
                      in.op == Op::EnvLoad ||
                      in.op == Op::EnvStore || in.op == Op::Phi) &&

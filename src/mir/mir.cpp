@@ -1090,6 +1090,20 @@ struct Builder {
                     store.span = sp(s.span);
                     emit(std::move(store));
                 }
+            } else if (p.target && p.target->kind == hir::ExprKind::Index) {
+                const auto& ip = std::get<hir::payload::Index>(p.target->p);
+                Value base = ip.obj ? lower(*ip.obj) : NO_VALUE;
+                Value index = ip.idx ? lower(*ip.idx) : NO_VALUE;
+                if (base != NO_VALUE && index != NO_VALUE) {
+                    Inst store;
+                    store.op = Op::IndexStore;
+                    store.type = fn->valueTypes[v];
+                    store.args = {base, index, v};
+                    store.argTypes = {fn->valueTypes[base], fn->valueTypes[index],
+                                      fn->valueTypes[v]};
+                    store.span = sp(s.span);
+                    emit(std::move(store));
+                }
             }
         } else if constexpr (std::is_same_v<T, hir::payload::Return>) {
             if (p.values.empty()) {

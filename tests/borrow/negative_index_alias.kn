@@ -1,0 +1,7 @@
+# An index projection remains part of the local place being borrowed.
+fn main() -> none {
+    var items = [1];
+    p = &items[0];
+    items[0] = 2;
+    print(*p);
+}

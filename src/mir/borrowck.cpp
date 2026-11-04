@@ -448,6 +448,25 @@ struct Checker {
                     }
                 }
 
+                if (in.op == Op::IndexStore && in.args.size() >= 3) {
+                    std::unordered_set<Value> visiting;
+                    const uint32_t baseLocal = placeLocal(f, in.args[0], visiting);
+                    const auto baseBorrow = state.borrow(in.args[0]);
+                    if (baseLocal != UINT32_MAX) {
+                        if (const auto* borrow = borrowedLocal(state, baseLocal))
+                            bad(in, "cannot mutate a local while it is borrowed",
+                                &borrow->origin, "borrow created here");
+                    } else if (baseBorrow.active && !baseBorrow.mutableBorrow) {
+                        bad(in, "cannot mutate through an immutable reference",
+                            &baseBorrow.origin, "immutable borrow created here");
+                    }
+                    if (state.borrow(in.args[2]).active) {
+                        const auto origin = state.borrow(in.args[2]).origin;
+                        bad(in, "borrow stored in an indexed value; the referent may outlive its scope",
+                            &origin, "borrow created here");
+                    }
+                }
+
                 if (in.op == Op::Ret) {
                     for (Value v : in.args) {
                         if (state.borrow(v).active) {

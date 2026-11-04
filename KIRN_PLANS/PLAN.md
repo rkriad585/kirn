@@ -861,6 +861,8 @@ existing runtime weak-field locking/refcount tests.
 Addressing a field now also retains its base-local place provenance, and member mutation lowers to
 an explicit MIR `FieldStore`; `negative_field_alias.kn` verifies that `&pair.value` cannot be
 invalidated by mutating `pair.value` while the borrow remains live.
+Indexed places follow the same rule: list/tuple/dict mutation lowers to `IndexStore`, and
+`negative_index_alias.kn` verifies that `&items[0]` cannot be invalidated by `items[0] = ...`.
 
 ---
 

@@ -52,6 +52,7 @@ const char* opName(Op o) {
         case Op::Store: return "store";
         case Op::DerefStore: return "deref_store";
         case Op::FieldStore: return "field_store";
+        case Op::IndexStore: return "index_store";
         case Op::CaptureRef: return "captureref";
         case Op::EnvRef: return "envref";
         case Op::EnvLoad: return "envload";

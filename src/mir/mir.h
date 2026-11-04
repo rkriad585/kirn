@@ -120,6 +120,7 @@ enum class Op : uint8_t {
     Store,
     DerefStore,  // store through a pointer/reference value
     FieldStore,  // store through a struct/heap field
+    IndexStore,  // store through a list/tuple/dict index
     CaptureRef, // reference to an enclosing local captured by a closure
     EnvRef,     // forward an enclosing environment reference to a child closure
     EnvLoad,    // load a captured binding through the closure environment

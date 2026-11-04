@@ -62,6 +62,7 @@ for spec in \
     "negative_shared_during_mut.kn:cannot create a shared borrow while the local is mutably borrowed" \
     "negative_mut_alias.kn:cannot create a mutable borrow while the local is borrowed" \
     "negative_field_alias.kn:cannot mutate a local while it is borrowed" \
+    "negative_index_alias.kn:cannot mutate a local while it is borrowed" \
     "negative_ref_return_call.kn:borrow passed to a call" \
     "negative_ref_forward_call.kn:borrow passed to a call" \
     "negative_ref_aggregate_return.kn:borrow passed to a call" \

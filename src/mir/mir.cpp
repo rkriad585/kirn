@@ -1063,6 +1063,20 @@ struct Builder {
             if (p.target && p.target->kind == hir::ExprKind::Name) {
                 const auto& np = std::get<hir::payload::Name>(p.target->p);
                 if (np.decl != hir::NO_DECL) write(np.decl, v, s.span);
+            } else if (p.target && p.target->kind == hir::ExprKind::Unary) {
+                const auto& up = std::get<hir::payload::Unary>(p.target->p);
+                if (up.op == "*" && up.operand) {
+                    Value ptr = lower(*up.operand);
+                    if (ptr != NO_VALUE) {
+                        Inst store;
+                        store.op = Op::DerefStore;
+                        store.type = fn->valueTypes[v];
+                        store.args = {ptr, v};
+                        store.argTypes = {fn->valueTypes[ptr], fn->valueTypes[v]};
+                        store.span = sp(s.span);
+                        emit(std::move(store));
+                    }
+                }
             }
         } else if constexpr (std::is_same_v<T, hir::payload::Return>) {
             if (p.values.empty()) {

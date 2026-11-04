@@ -2934,6 +2934,28 @@ void Checker::assignTarget(const ast::Expr& tgt, const TyP& vt, bool multi) {
             }
             break;
         }
+        case ExKind::Unary: {
+            if (tgt.op != "*" || !tgt.rhs) {
+                checkExpr(tgt);
+                error(tgt.span, "invalid assignment target");
+                break;
+            }
+            TyP refTy = checkExpr(*tgt.rhs);
+            if (refTy && refTy->is(TyK::Ref) && !refTy->refMut)
+                error(tgt.span, "cannot assign through an immutable reference");
+            if (refTy && !refTy->is(TyK::Ref) && !refTy->is(TyK::Ptr) &&
+                !refTy->isUnknown() && !refTy->isError())
+                error(tgt.span, "cannot dereference assignment target of type " +
+                                  toString(*refTy));
+            TyP pointee = (refTy && (refTy->is(TyK::Ref) || refTy->is(TyK::Ptr)))
+                              ? refTy->inner : unkTy();
+            if (pointee && vt && !assignable(vt, pointee) &&
+                !vt->isUnknown() && !vt->isError() &&
+                !pointee->isUnknown() && !pointee->isError())
+                error(tgt.span, "cannot assign " + toString(*vt) +
+                                  " through reference to " + toString(*pointee));
+            break;
+        }
         case ExKind::Tuple: {
             if (vt && vt->is(TyK::Tuple) && vt->args.size() == tgt.elems.size()) {
                 for (size_t i = 0; i < tgt.elems.size(); ++i)

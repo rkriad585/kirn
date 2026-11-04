@@ -839,6 +839,9 @@ and reference-returning calls remain conservative escape points.
 Direct reference parameters now receive a MIR escape summary: returning, forwarding to another
 call, environment storage, and non-local storage mark the parameter as escaping, while local
 copies and dereference-only bodies remain callable with a scoped borrow.
+Mutable-reference writes now lower as an explicit MIR `DerefStore`; semantic checking rejects
+writes through `&T`, the borrow checker permits them only through active `&mut` provenance, and
+the interpreter executes the same lvalue operation.
 
 ---
 

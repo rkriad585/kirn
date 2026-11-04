@@ -1,0 +1,7 @@
+# A shared reference cannot be used as an assignment target.
+fn write_shared(p: &Int) -> none {
+    *p = 2;
+}
+fn main() -> none {
+    print(1);
+}

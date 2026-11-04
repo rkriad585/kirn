@@ -44,6 +44,12 @@ else
     report FAIL "reference call boundary" "$(head -1 "$TMP/borrow-ref-call.log")"
 fi
 
+if "$KN" check --strict "$ROOT/tests/borrow/positive_mut_write.kn" >"$TMP/borrow-mut-write.log" 2>&1; then
+    report PASS "mutable deref write" "&mut supports assignment through *p"
+else
+    report FAIL "mutable deref write" "$(head -1 "$TMP/borrow-mut-write.log")"
+fi
+
 for spec in \
     "negative_call_local.kn:borrow passed to a call" \
     "negative_alias_after_owner.kn:cannot mutate a local while it is borrowed" \
@@ -51,6 +57,7 @@ for spec in \
     "negative_mut_alias.kn:cannot create a mutable borrow while the local is borrowed" \
     "negative_ref_return_call.kn:borrow passed to a call" \
     "negative_ref_forward_call.kn:borrow passed to a call" \
+    "negative_mut_write_shared.kn:cannot assign through an immutable reference" \
     "negative_move_after_del.kn:use of moved local after del" \
     "negative_mutate_borrow.kn:cannot mutate a local while it is borrowed" \
     "negative_return.kn:escape:"; do

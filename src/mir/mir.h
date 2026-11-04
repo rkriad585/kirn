@@ -118,6 +118,7 @@ enum class Op : uint8_t {
     Alloca,
     Load,
     Store,
+    DerefStore,  // store through a pointer/reference value
     CaptureRef, // reference to an enclosing local captured by a closure
     EnvRef,     // forward an enclosing environment reference to a child closure
     EnvLoad,    // load a captured binding through the closure environment

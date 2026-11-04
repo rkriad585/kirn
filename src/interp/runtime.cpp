@@ -8903,7 +8903,8 @@ Value Interpreter::eval(const Expr& e, Env env) {
                 }
                 return t;
             }
-            if (e.op == "&" || e.op == "*") return eval(*e.rhs, env);
+            if (e.op == "&" || e.op == "&mut" || e.op == "*")
+                return eval(*e.rhs, env);
             Value v = eval(*e.rhs, env);
             if (v.k == VK::Struct || v.k == VK::Heap) {
                 const std::string method = e.op == "-" ? "neg" :
@@ -14053,6 +14054,17 @@ void Interpreter::assignTo(const Expr& target, Value v, Env env) {
             env->vars[target.text] = std::move(v);
             return;
         }
+
+        case ast::ExKind::Unary:
+            // Kirn's v1 pointer/reference runtime is a handle model: `&x` and
+            // `&mut x` evaluate to the same lvalue identity as x. Assignment
+            // through `*p` therefore delegates to the underlying lvalue; the
+            // strict checker enforces whether that handle is mutable.
+            if (target.op == "*" && target.rhs) {
+                assignTo(*target.rhs, std::move(v), env);
+                return;
+            }
+            panicHere("invalid unary assignment target");
 
         case ast::ExKind::Tuple:
         case ast::ExKind::List: {

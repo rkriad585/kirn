@@ -1,0 +1,7 @@
+# Mutable references support writes through dereference.
+fn main() -> none {
+    var x = 1;
+    p = &mut x;
+    *p = 2;
+    print(*p);
+}

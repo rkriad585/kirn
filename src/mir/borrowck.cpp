@@ -309,6 +309,13 @@ struct Checker {
                     }
                 }
 
+                if (in.op == Op::DerefStore && in.args.size() >= 2) {
+                    const auto borrow = state.borrow(in.args[0]);
+                    if (borrow.active && !borrow.mutableBorrow)
+                        bad(in, "cannot mutate through an immutable reference",
+                            &borrow.origin, "immutable borrow created here");
+                }
+
                 if (in.op == Op::Ret) {
                     for (Value v : in.args) {
                         if (state.borrow(v).active) {

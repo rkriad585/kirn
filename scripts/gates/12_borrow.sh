@@ -38,11 +38,18 @@ else
     report FAIL "mutable reference type" "$(head -1 "$TMP/borrow-mut-type.log")"
 fi
 
+if "$KN" check --strict "$ROOT/tests/borrow/positive_ref_call.kn" >"$TMP/borrow-ref-call.log" 2>&1; then
+    report PASS "reference call boundary" "direct &mut parameter accepts a scoped borrow"
+else
+    report FAIL "reference call boundary" "$(head -1 "$TMP/borrow-ref-call.log")"
+fi
+
 for spec in \
     "negative_call_local.kn:borrow passed to a call" \
     "negative_alias_after_owner.kn:cannot mutate a local while it is borrowed" \
     "negative_shared_during_mut.kn:cannot create a shared borrow while the local is mutably borrowed" \
     "negative_mut_alias.kn:cannot create a mutable borrow while the local is borrowed" \
+    "negative_ref_return_call.kn:borrow passed to a call" \
     "negative_move_after_del.kn:use of moved local after del" \
     "negative_mutate_borrow.kn:cannot mutate a local while it is borrowed" \
     "negative_return.kn:escape:"; do

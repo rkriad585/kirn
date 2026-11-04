@@ -167,6 +167,7 @@ struct Inst {
 
     // Op-specific immediates.
     std::string opName;        // Unary/Binary/Call name
+    hir::DeclId calleeDecl = hir::NO_DECL; // direct Call target, if resolved
     BlockId succ = NO_BLOCK;   // Br / Ret-ish successors
     BlockId elseSucc = NO_BLOCK;
     BlockId condBlock = NO_BLOCK;  // CondBr: the block holding the condition

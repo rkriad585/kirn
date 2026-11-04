@@ -1,0 +1,11 @@
+# A reference-returning callee can propagate the caller's borrow and is not a
+# non-escaping call boundary.
+fn keep_ref(p: &mut Int) -> &mut Int {
+    return p;
+}
+fn main() -> none {
+    var x = 1;
+    p = &mut x;
+    q = keep_ref(p);
+    print(*q);
+}

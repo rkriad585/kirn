@@ -833,6 +833,9 @@ parameters whose local-borrow provenance is unknown. This is an incremental chec
 full region/aliasing work; the phase is not marked complete until those rules are implemented.
 The checker now also preserves `&mut` through semantic and MIR types, lowers `&mut x`, and rejects
 shared-over-mutable and mutable-over-any-active-borrow aliasing with origin notes.
+Direct MIR calls now retain their resolved callee declaration, so a non-reference-returning
+function with a declared `&mut` parameter can receive a scoped borrow; raw-pointer, indirect,
+and reference-returning calls remain conservative escape points.
 
 ---
 

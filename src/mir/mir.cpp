@@ -575,12 +575,14 @@ struct Builder {
             return emitValue(Op::Binary, {a, b}, t, s, p.op.c_str());
         } else if constexpr (std::is_same_v<T, hir::payload::Call>) {
             std::vector<Value> args;
+            hir::DeclId directCallee = hir::NO_DECL;
             if (p.callee) {
                 Value c = NO_VALUE;
                 if (p.callee->kind == hir::ExprKind::Name) {
                     const auto& name = std::get<hir::payload::Name>(p.callee->p);
                     if (const hir::Func* target = functionFor(name.decl);
                         target && target->captures.empty()) {
+                        directCallee = target->decl;
                         c = emitValue(Op::CallIndirect, {}, tyOf(p.callee->type), s,
                                       target->name.c_str());
                     }
@@ -593,7 +595,10 @@ struct Builder {
                 Value v = lower(*a);
                 if (v != NO_VALUE) args.push_back(v);
             }
-            return emitValue(Op::Call, args, t, s);
+            Value result = emitValue(Op::Call, args, t, s);
+            if (directCallee != hir::NO_DECL && !fn->blocks[cur].insts.empty())
+                fn->blocks[cur].insts.back().calleeDecl = directCallee;
+            return result;
         } else if constexpr (std::is_same_v<T, hir::payload::Index>) {
             Value o = p.obj ? lower(*p.obj) : NO_VALUE;
             Value i = p.idx ? lower(*p.idx) : NO_VALUE;

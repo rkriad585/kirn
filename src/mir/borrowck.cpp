@@ -256,12 +256,35 @@ struct Checker {
                 }
 
                 if (in.op == Op::Call || in.op == Op::CallIndirect) {
-                    for (Value v : in.args) {
+                    const Func* callee = nullptr;
+                    if (in.calleeDecl != hir::NO_DECL) {
+                        for (const Func& candidate : program.funcs)
+                            if (candidate.decl == in.calleeDecl) {
+                                callee = &candidate;
+                                break;
+                            }
+                    }
+                    for (size_t argIndex = 0; argIndex < in.args.size(); ++argIndex) {
+                        Value v = in.args[argIndex];
+                        // Direct calls carry the callee value in argument zero.
+                        // A declared reference parameter is a scoped borrow
+                        // boundary; arbitrary pointers and indirect calls remain
+                        // conservative escape points.
+                        const size_t paramIndex = argIndex == 0 ? 0 : argIndex - 1;
+                        bool referenceParameter = false;
+                        if (callee && argIndex > 0 &&
+                            paramIndex < callee->sig.params.size()) {
+                            const auto& param = callee->sig.params[paramIndex];
+                            const bool returnsReference =
+                                callee->sig.ret && callee->sig.ret->is(sema::TyK::Ref);
+                            referenceParameter = param && param->is(sema::TyK::Ref) &&
+                                                 !returnsReference;
+                        }
                         // A raw/reference-typed parameter is not automatically
                         // an escaping local borrow: it may be owned by the
                         // caller or come from an unsafe boundary. Reject only
                         // values whose provenance proves they borrow a local.
-                        if (state.borrow(v).active) {
+                        if (state.borrow(v).active && !referenceParameter) {
                             const auto origin = state.borrow(v).origin;
                             bad(in, "borrow passed to a call; strict mode requires an owned value",
                                 origin.line ? &origin : nullptr,

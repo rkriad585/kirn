@@ -1,0 +1,8 @@
+use from c:marshal_util import add_i64, scale_f64, echo_cstr;
+
+fn main() -> none {
+    assert_eq(add_i64(20, 22), 42);
+    assert_eq(scale_f64(2.5, 4.0), 10.0);
+    assert_eq(echo_cstr("kirn"), "kirn");
+    print("ffi marshal test ok");
+}

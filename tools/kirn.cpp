@@ -1600,7 +1600,16 @@ int cmdTest(const std::vector<std::string>& args, size_t from) {
     int pass = 0, fail = 0;
     for (const auto& f : files) {
         std::cout << "test " << f.string() << " ... " << std::flush;
-        int rc = runProgram(f.string(), dirs, {}, {}, false, true);
+        // Tests may carry sibling fixtures (including foreign source and
+        // sidecar declarations). Keep the project roots, but add the test's
+        // own directory so `kirn test tests/ffi` resolves exactly like
+        // `kirn run tests/ffi/<name>_test.kn`.
+        auto testDirs = dirs;
+        std::string testDir = f.parent_path().string();
+        if (!testDir.empty() &&
+            std::find(testDirs.begin(), testDirs.end(), testDir) == testDirs.end())
+            testDirs.insert(testDirs.begin(), testDir);
+        int rc = runProgram(f.string(), testDirs, {}, {}, false, true);
         if (rc == 0) {
             std::cout << "PASS\n";
             ++pass;

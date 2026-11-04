@@ -1,0 +1,3 @@
+extern fn add_i64(a: i64, b: i64) -> i64;
+extern fn scale_f64(value: f64, factor: f64) -> f64;
+extern fn echo_cstr(value: *Char) -> *Char;

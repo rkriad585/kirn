@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-9 implemented; post-phase correctness hardening and full-corpus audit ongoing
+- **Status:** PAUSED after post-phase correctness hardening work unit 47; Phases 0-9 are implemented, gates 12-47 pass, and the full-corpus audit is green. Resume from the checkpoint recorded at the end of this file.
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -2037,6 +2037,31 @@ reuse:
 Each addition is minimal, well-scoped, and justified by the feature it enables.
 
 ---
+
+## 8. Pause checkpoint — 2026-11-04
+
+The plan is intentionally paused here at the user's request. The implementation
+is stopped after the direct-import symbol-identity hardening work unit:
+
+- Completed through post-phase gate 47. Gates `12_lsp.sh` through
+  `47_lsp_from_import_identity.sh` all pass.
+- The corpus rosetta gate reports 165 files matching `kirncheck` diagnostics.
+- The latest work unit preserves symbol identity for `from alpha import ping`:
+  definition, references, and rename resolve to `alpha.kn` and do not alter an
+  unrelated same-name declaration in `beta.kn`.
+- The regression is in
+  `scripts/gates/47_lsp_from_import_identity.sh`, and CI runs it from
+  `.github/workflows/ci.yml`.
+- The stopping commit is `9fa2825` (`fix(lsp): preserve direct import symbol identity`).
+- Unrelated pre-existing untracked files were left untouched:
+  `.kirn-ffi-cache/`, `data.txt`, and `json_writer_reader_phase.kn.tmp`.
+
+When resuming, start with the next post-phase correctness-hardening unit rather
+than restarting an earlier phase: add coverage for aliased direct imports and
+dotted module paths, then audit reference/rename result de-duplication across
+direct and qualified imports. Keep the required LLVM, CPython, Go, Rust, Zig,
+and Ruby source-anchor reread before that work unit, and continue committing
+each completed unit with its gate.
 
 _End of plan. Like every other KIRN plan, each phase should open with a short
 "research + source review" note (citing `src/sema/*`, `src/parser/*`,

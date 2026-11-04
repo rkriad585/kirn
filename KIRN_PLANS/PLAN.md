@@ -924,6 +924,10 @@ reverse-implementation precedence and dynamic fallback behavior.
 These numbers are explicitly AOT evidence, not JIT evidence; JIT compilation, broader
 optimization passes, and the Phase 13 2x benchmark exit criterion remain open.
 
+Phase 14 progress: channel length now takes the same mutex as channel send/receive, removing
+the unsynchronized `q.size()` read from the runtime; `tests/vm_parity/sync_m9.kn` covers the
+locked snapshot after a worker sends and after a receive.
+
 ---
 
 ## Phase 14 — Concurrency, Memory & GC (Go-grade goroutines/recovery)

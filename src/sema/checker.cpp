@@ -2610,6 +2610,9 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
         if (name == "close") {
             FuncSig s; s.ret = noneTy(); return s;
         }
+        if (name == "len") {
+            FuncSig s; s.ret = intTy(); return s;
+        }
         return std::nullopt;
     }
 

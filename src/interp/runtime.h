@@ -30,6 +30,7 @@ struct ChanImpl {
     void send(Value v);
     Slot recv();
     Slot tryRecv();
+    size_t size();
     void close();
     std::deque<Value> q;
     size_t cap = 0;

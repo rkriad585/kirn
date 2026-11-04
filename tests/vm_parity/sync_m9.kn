@@ -26,4 +26,15 @@ fn main() -> none {
     }
     wg2.wait();
     print(hits.load());
+
+    # Channel length is a synchronized snapshot while a worker mutates q.
+    ch = chan[Int](cap: 4);
+    sender = spawn(fn () {
+        ch.send(1);
+        ch.send(2);
+    });
+    sender.join();
+    assert_eq(ch.len(), 2);
+    assert_eq(ch.recv(), 1);
+    assert_eq(ch.len(), 1);
 }

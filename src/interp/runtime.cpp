@@ -1802,6 +1802,11 @@ ChanImpl::Slot ChanImpl::tryRecv() {
     return Slot{false, closed, Value::none()};
 }
 
+size_t ChanImpl::size() {
+    std::lock_guard<std::mutex> lk(m);
+    return q.size();
+}
+
 void ChanImpl::close() {
     { std::lock_guard<std::mutex> lk(m); closed = true; }
     cv.notify_all();
@@ -10674,7 +10679,7 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                 });
             if (name == "len")
                 return bind({}, [](std::vector<Value>& a) -> Value {
-                    return Value::integer((int64_t)a[0].chan->q.size());
+                    return Value::integer((int64_t)a[0].chan->size());
                 });
             break;
         }

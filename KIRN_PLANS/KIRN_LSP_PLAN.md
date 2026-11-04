@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-9 complete (implementation and validation complete)
+- **Status:** Phases 0-9 implemented; post-phase correctness hardening and full-corpus audit ongoing
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -1866,6 +1866,11 @@ future work (Section 7).
 ### Phase 9 â€” Client glue, publishing, Windows/CI
 
 **Implementation status:** Complete — `kirn lsp --stdio` now supports `--help`/`--version`, Windows binary-mode stdio, editor starter configurations, VS Code client glue, documentation, and explicit CI LSP gates; see `scripts/gates/23_lsp_release.sh`.
+
+Post-phase hardening adds ranged incremental document edits, percent-decoded file
+URIs, open-buffer precedence during dependency traversal, checker-backed language
+intelligence, and a CLI/LSP diagnostic rosetta fixture (`scripts/gates/24_lsp_incremental_sync.sh`,
+`scripts/gates/25_lsp_rosetta.sh`).
 
 **Goal:** every target editor connects to the same `kirn lsp --stdio` entry point on all platforms.
 

@@ -560,6 +560,15 @@ fn main() {
 
 **Dependencies:** Phase 0. Campus: `DATA_TYPE_PLAN.md` new types implement these traits.
 
+**Implementation update (2026-11-04):** Kirn now accepts the preferred
+`__CapCase` protocol spelling as an alias through the existing trait/method
+dispatcher. For example, `__Add` resolves through `Add`/`add`, `__Eq` through
+`Eq`/`eq`, and direct calls such as `value.__Add(other)` use the same checked
+impl signature and runtime target as the operator form. Lowercase protocol
+names and the existing `__lowercase__` forms remain compatible. The regression
+fixture is `tests/vm_parity/dunder_capcase.kn`, with focused validation in
+`scripts/gates/48_dunder_capcase.sh`.
+
 ---
 
 ### Phase 3

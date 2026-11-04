@@ -1,0 +1,24 @@
+# Phase 2: Kirn-style __CapCase protocol names use the existing dispatcher.
+struct Pair {
+    value: Int;
+}
+
+impl Add for Pair {
+    fn __Add(self, other: Pair) -> Pair {
+        return Pair(value: self.value + other.value);
+    }
+}
+
+impl Eq for Pair {
+    fn __Eq(self, other: Pair) -> Bool {
+        return self.value == other.value;
+    }
+}
+
+fn main() -> none {
+    a = Pair(value: 2);
+    b = Pair(value: 3);
+    print((a + b).value);
+    print(a.__Add(b).value);
+    print(a == Pair(value: 2));
+}

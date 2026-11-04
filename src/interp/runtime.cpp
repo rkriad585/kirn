@@ -10092,6 +10092,39 @@ Value Interpreter::runLambda(const Expr* lam, std::vector<Value> args,
 // methods & members
 // ---------------------------------------------------------------------------
 
+static std::string magicMethodCanonical(const std::string& name) {
+    if (name.size() < 3 || name.rfind("__", 0) != 0) return name;
+    size_t begin = 2;
+    size_t end = name.size();
+    if (end >= begin + 2 && name.compare(end - 2, 2, "__") == 0) end -= 2;
+    if (begin >= end) return name;
+    std::string out;
+    for (size_t i = begin; i < end; ++i) {
+        unsigned char c = static_cast<unsigned char>(name[i]);
+        if (std::isupper(c) && i != begin) out += '_';
+        out += static_cast<char>(std::tolower(c));
+    }
+    return out;
+}
+
+static std::vector<std::string> magicMethodCandidates(const std::string& name) {
+    std::vector<std::string> out{name};
+    std::string canonical = magicMethodCanonical(name);
+    if (canonical != name) out.push_back(canonical);
+    if (name.rfind("__", 0) != 0 && !canonical.empty()) {
+        bool upper = true;
+        std::string dunder;
+        for (char c : canonical) {
+            if (c == '_') { upper = true; continue; }
+            dunder += upper ? static_cast<char>(std::toupper(static_cast<unsigned char>(c))) : c;
+            upper = false;
+        }
+        out.push_back("__" + dunder);
+        out.push_back("__" + canonical + "__");
+    }
+    return out;
+}
+
 Value Interpreter::invokeMethod(Value obj, const std::string& name,
                                 std::vector<Value> pos, NamedArgs named,
                                 Env env, int line, int col, Value* selfOut) {
@@ -10230,12 +10263,13 @@ Value Interpreter::invokeMethod(Value obj, const std::string& name,
         }
         const Stmt* method = nullptr;
         Env menv = globals_;
+        auto candidates = magicMethodCandidates(name);
         auto si = structs_.find(tn);
         if (si != structs_.end()) {
             for (const auto& m : si->second->body)
-                if (m->kind == ast::StKind::FuncDef && m->name == name) {
-                    method = m.get();
-                    break;
+                if (m->kind == ast::StKind::FuncDef &&
+                    std::find(candidates.begin(), candidates.end(), m->name) != candidates.end()) {
+                    method = m.get(); break;
                 }
             if (method) {
                 auto se = structEnv_.find(tn);
@@ -10245,12 +10279,14 @@ Value Interpreter::invokeMethod(Value obj, const std::string& name,
         if (!method) {
             for (auto it = impls_.rbegin(); it != impls_.rend(); ++it) {
                 if (it->typeName != tn) continue;
-                auto mi = it->methods.find(name);
-                if (mi != it->methods.end()) {
+                for (const auto& candidate : candidates) {
+                    auto mi = it->methods.find(candidate);
+                    if (mi == it->methods.end()) continue;
                     method = mi->second;
                     if (it->env) menv = it->env;
                     break;
                 }
+                if (method) break;
                 // A derived serde impl may be marker-only. In that case use
                 // the default method supplied by the Serialize/Deserialize
                 // trait declaration, just as a generated impl would.
@@ -10258,7 +10294,7 @@ Value Interpreter::invokeMethod(Value obj, const std::string& name,
                 if (ti != traits_.end() && ti->second) {
                     for (const auto& m : ti->second->body)
                         if (m->kind == ast::StKind::FuncDef &&
-                            m->name == name) {
+                            std::find(candidates.begin(), candidates.end(), m->name) != candidates.end()) {
                             method = m.get();
                             if (it->env) menv = it->env;
                             break;
@@ -12836,11 +12872,15 @@ bool Interpreter::hasStructMethod(const Value& v, const std::string& name) {
     if (v.k != VK::Struct && v.k != VK::Heap) return false;
     const std::string& tn = v.k == VK::Heap ? v.heap->typeName : v.typeName;
     auto si = structs_.find(tn);
+    auto candidates = magicMethodCandidates(name);
     if (si != structs_.end())
         for (const auto& m : si->second->body)
-            if (m->kind == ast::StKind::FuncDef && m->name == name) return true;
+            if (m->kind == ast::StKind::FuncDef &&
+                std::find(candidates.begin(), candidates.end(), m->name) != candidates.end()) return true;
     for (const auto& imp : impls_)
-        if (imp.typeName == tn && imp.methods.count(name)) return true;
+        if (imp.typeName == tn)
+            for (const auto& candidate : candidates)
+                if (imp.methods.count(candidate)) return true;
     return false;
 }
 

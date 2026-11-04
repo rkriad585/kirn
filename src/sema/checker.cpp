@@ -13,6 +13,40 @@ using namespace kirn::ast;
 
 static bool dynish(const TyP& t);
 
+static std::string magicMethodCanonical(const std::string& name) {
+    if (name.size() < 3 || name.rfind("__", 0) != 0) return name;
+    size_t begin = 2;
+    size_t end = name.size();
+    if (end >= begin + 2 && name.compare(end - 2, 2, "__") == 0) end -= 2;
+    if (begin >= end) return name;
+    std::string out;
+    for (size_t i = begin; i < end; ++i) {
+        unsigned char c = static_cast<unsigned char>(name[i]);
+        if (std::isupper(c) && i != begin) out += '_';
+        out += static_cast<char>(std::tolower(c));
+    }
+    return out;
+}
+
+static std::vector<std::string> magicMethodCandidates(const std::string& name) {
+    std::vector<std::string> out{name};
+    std::string canonical = magicMethodCanonical(name);
+    if (canonical != name) out.push_back(canonical);
+    if (name.rfind("__", 0) != 0 && !canonical.empty()) {
+        std::string cap = canonical;
+        bool upper = true;
+        std::string dunder;
+        for (char c : cap) {
+            if (c == '_') { upper = true; continue; }
+            dunder += upper ? static_cast<char>(std::toupper(static_cast<unsigned char>(c))) : c;
+            upper = false;
+        }
+        out.push_back("__" + dunder);
+        out.push_back("__" + canonical + "__");
+    }
+    return out;
+}
+
 // ============================ type utilities ================================
 
 bool equal(const TyP& a, const TyP& b) {
@@ -933,8 +967,12 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
                 // though they are not merged into the struct's inherent table.
                 if (!typeN.empty())
                     for (const auto& m : st->body)
-                        if (m->kind == StKind::FuncDef)
+                        if (m->kind == StKind::FuncDef) {
                             implMethods_[typeN].insert(m->name);
+                            TvGuard tv(typeVars_, m->typeParams);
+                            implMethodSigs_[typeN][m->name] =
+                                resolveSig(m->params, m->ret, true);
+                        }
                 break;
             }
             default:
@@ -1758,8 +1796,10 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
     if (recv->is(TyK::Struct)) {
         auto it = structs_.find(recv->name);
         if (it != structs_.end()) {
-            auto mit = it->second->methods.find(name);
-            if (mit != it->second->methods.end()) return mit->second;
+            for (const auto& candidate : magicMethodCandidates(name)) {
+                auto mit = it->second->methods.find(candidate);
+                if (mit != it->second->methods.end()) return mit->second;
+            }
         }
         // Concrete values also expose methods supplied by a matching trait
         // implementation. The impl body is the runtime dispatch target, while
@@ -1767,12 +1807,31 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
         for (const auto& [traitName, structName] : impls_) {
             if (structName != recv->name) continue;
             auto tit = traits_.find(traitName);
-            if (tit == traits_.end()) continue;
-            auto sit = tit->second->methods.find(name);
-            if (sit != tit->second->methods.end()) return sit->second;
-            auto sigit = tit->second->sigs.find(name);
-            if (sigit != tit->second->sigs.end()) return sigit->second;
+            if (tit != traits_.end()) {
+                for (const auto& candidate : magicMethodCandidates(name)) {
+                    auto sit = tit->second->methods.find(candidate);
+                    if (sit != tit->second->methods.end()) return sit->second;
+                    auto sigit = tit->second->sigs.find(candidate);
+                    if (sigit != tit->second->sigs.end()) return sigit->second;
+                }
+            }
         }
+        // User-defined trait names do not necessarily have a declared trait
+        // signature yet. The impl method is still a valid member target; keep
+        // the call dynamically typed until the impl signature is available.
+        auto methods = implMethods_.find(recv->name);
+        if (methods != implMethods_.end())
+            for (const auto& candidate : magicMethodCandidates(name))
+                if (methods->second.count(candidate)) {
+                    auto sigs = implMethodSigs_.find(recv->name);
+                    if (sigs != implMethodSigs_.end()) {
+                        auto sig = sigs->second.find(candidate);
+                        if (sig != sigs->second.end()) return sig->second;
+                    }
+                    FuncSig fallback;
+                    fallback.ret = unkTy();
+                    return fallback;
+                }
         // builtin struct protocols
         if (recv->name == "TaskSetState") {
             if (name == "spawn" || name == "add") {

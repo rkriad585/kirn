@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+runner="$root/build/kirnrun"
+source="$root/tests/vm_parity/dunder_capcase.kn"
+tree="$($runner --no-vm "$source")"
+vm="$($runner --vm "$source")"
+test "$tree" = "$vm"
+test "$tree" = $'5\n5\ntrue'
+echo "dunder protocol: __CapCase aliases pass tree/VM parity"
+PYTHONHASHSEED=0 true

@@ -52,6 +52,16 @@ for f in "$ROOT"/examples/*.kn "$ROOT"/tests/vm_parity/*.kn; do
     fi
 done
 
+profile_out="$TMP/vm-profile"
+if KIRN_VM_PROFILE=1 KIRN_VM_HOT_THRESHOLD=2 "$CR" \
+       "$ROOT/tests/vm_parity/profile_hot.kn" >"$profile_out" 2>&1 &&
+   grep -q '^vm profile threshold=2 ' "$profile_out" &&
+   grep -q '^vm profile tick calls=5 hot=yes$' "$profile_out"; then
+    report PASS "VM hot-path profiling" "opt-in call counts mark recursive tick as hot"
+else
+    report FAIL "VM hot-path profiling" "expected deterministic tick call count and hot threshold report"
+fi
+
 GATE_END=$(date +%s)
 GATE_DUR=$((GATE_END - GATE_START))
 GATE_M=$((GATE_DUR / 60))

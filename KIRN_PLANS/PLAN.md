@@ -913,6 +913,9 @@ The same evaluator now handles scalar arguments flowing through local stores and
 `tests/mir/optimizer_call_args.kn` covering constant-call specialization.
 Known conditional edges now prune unreachable blocks and reduce one-edge PHIs to same-typed
 casts before DCE; the branch fixture verifies that dead-arm instructions are absent.
+The VM now has an opt-in, thread-safe hot-path profile (`KIRN_VM_PROFILE=1` with
+`KIRN_VM_HOT_THRESHOLD`) that reports deterministic function call counts; `tests/vm_parity/profile_hot.kn`
+and gate 4 verify the profile source needed by a future tiered JIT.
 `scripts/bench_linux.sh --runs 3` also passes and records a reference scalar AOT run in
 `docs/BENCHMARKS.md` (Kirn 7.206 ms, Rust 7.933 ms, Go 13.476 ms in the recorded sample).
 These numbers are explicitly AOT evidence, not JIT evidence; JIT compilation, broader

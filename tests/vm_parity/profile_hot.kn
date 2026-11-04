@@ -1,0 +1,10 @@
+# Phase 13 VM profile fixture: recursive calls cross the configurable hot
+# threshold and must appear in the opt-in profile report.
+fn tick(n: Int) -> Int {
+    if n <= 0 { return 0; }
+    return tick(n - 1) + 1;
+}
+
+fn main() -> none {
+    print(tick(4));
+}

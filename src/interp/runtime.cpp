@@ -1887,6 +1887,7 @@ Interpreter::Interpreter(const Stmt& program) {
 }
 
 Interpreter::~Interpreter() {
+    dumpVmProfile();
     shutdownThreads();
     {
         std::lock_guard<std::mutex> lock(callbackM_);
@@ -14722,6 +14723,13 @@ void Interpreter::enableVm() {
     };
     vmProg_ = std::make_unique<vm::CompileResult>(
         vm::compileProgram(program_->body, mainFn, uf, bi, mod));
+    vmProfileEnabled_ = envGet("KIRN_VM_PROFILE") != nullptr;
+    if (const char* configured = envGet("KIRN_VM_HOT_THRESHOLD")) {
+        char* end = nullptr;
+        unsigned long long threshold = std::strtoull(configured, &end, 10);
+        if (end != configured && *end == '\0' && threshold > 0)
+            vmHotThreshold_ = static_cast<uint64_t>(threshold);
+    }
     if (envGet("KIRN_VM_DUMP")) {
         for (size_t i = 0; i < vmProg_->prog.funcs.size(); ++i) {
             const vm::VmFunction& F = vmProg_->prog.funcs[i];
@@ -14733,6 +14741,25 @@ void Interpreter::enableVm() {
         }
     }
     vmEnabled_ = true;
+}
+
+void Interpreter::dumpVmProfile() const {
+    if (!vmProfileEnabled_) return;
+    std::vector<std::pair<std::string, uint64_t>> counts;
+    {
+        std::lock_guard<std::mutex> lock(vmProfileM_);
+        counts.reserve(vmCallCounts_.size());
+        for (const auto& entry : vmCallCounts_) counts.push_back(entry);
+    }
+    std::sort(counts.begin(), counts.end(), [](const auto& a, const auto& b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+    });
+    std::cerr << "vm profile threshold=" << vmHotThreshold_ << " functions="
+              << counts.size() << "\n";
+    for (const auto& [name, calls] : counts)
+        std::cerr << "vm profile " << name << " calls=" << calls
+                  << " hot=" << (calls >= vmHotThreshold_ ? "yes" : "no") << "\n";
 }
 
 const vm::VmFunction* Interpreter::vmFuncFor(const Stmt* fn) const {
@@ -14830,6 +14857,10 @@ Value Interpreter::makeEnumVPos(const std::string& enumName,
 }
 
 Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
+    if (vmProfileEnabled_) {
+        std::lock_guard<std::mutex> lock(vmProfileM_);
+        ++vmCallCounts_[vf.name];
+    }
     const auto& code = vf.code;
     const auto& SCC = vf.strConsts;
     const auto& K = vf.constants;

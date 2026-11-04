@@ -308,6 +308,11 @@ public:
     std::unique_ptr<vm::CompileResult> vmProg_;
     bool vmEnabled_ = false;
     bool gcEnabled_ = false;
+    bool vmProfileEnabled_ = false;
+    uint64_t vmHotThreshold_ = 1000;
+    mutable std::mutex vmProfileM_;
+    std::unordered_map<std::string, uint64_t> vmCallCounts_;
+    void dumpVmProfile() const;
     const vm::VmFunction* vmFuncFor(const Stmt* fn) const;
     Value vmRunBody(const vm::VmFunction& vf, Env fenv);
     Value makeEnumVPos(const std::string& enumName, const std::string& variant,

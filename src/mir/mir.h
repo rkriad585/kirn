@@ -250,6 +250,11 @@ Program build(const hir::Module& m, const hir::Context& ctx, const BuildOptions&
 struct Violation {
     ast::Span span{};
     std::string message;
+    struct Note {
+        ast::Span span{};
+        std::string message;
+    };
+    std::vector<Note> notes;
 };
 
 // Structural verification. LLVM's scope, per LangRef: the violations "indicate

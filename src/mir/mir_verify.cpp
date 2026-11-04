@@ -130,7 +130,9 @@ struct Verifier {
     std::vector<Violation> out;
     explicit Verifier(const Program& prog) : p(prog) {}
 
-    void bad(const ast::Span& s, std::string m) { out.push_back(Violation{s, std::move(m)}); }
+    void bad(const ast::Span& s, std::string m) {
+        out.push_back(Violation{s, std::move(m), {}});
+    }
 
     void run() {
         for (const auto& f : p.funcs) runFunc(f);

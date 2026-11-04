@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Phase 12 borrow-check gate.
+# Verifies that normal checking remains permissive while --strict runs the
+# verified HIR -> MIR -> borrowck pipeline and preserves source diagnostics.
+set -u
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_common.sh"
+
+echo "=== gate 12: strict MIR borrow checking ==="
+
+positive="$ROOT/tests/borrow/positive_local_deref.kn"
+if "$KN" check --strict "$positive" >"$TMP/borrow-positive.log" 2>&1; then
+    report PASS "strict positive" "local borrow remains valid in scope"
+else
+    report FAIL "strict positive" "$(head -1 "$TMP/borrow-positive.log")"
+fi
+
+for spec in \
+    "negative_call_local.kn:borrow passed to a call" \
+    "negative_move_after_del.kn:use of moved local after del" \
+    "negative_return.kn:escape:"; do
+    file="${spec%%:*}"
+    needle="${spec#*:}"
+    path="$ROOT/tests/borrow/$file"
+    if "$KN" check --strict "$path" >"$TMP/borrow-$file.log" 2>&1; then
+        report FAIL "$file" "strict check accepted a negative borrow case"
+    elif grep -Fq "$needle" "$TMP/borrow-$file.log"; then
+        report PASS "$file" "diagnostic contains '$needle'"
+    else
+        report FAIL "$file" "missing '$needle': $(head -1 "$TMP/borrow-$file.log")"
+    fi
+done
+
+if "$CR" "$ROOT/examples/01_hello.kn" >"$TMP/borrow-runtime.log" 2>&1; then
+    report PASS "runtime regression" "non-strict execution remains available"
+else
+    report FAIL "runtime regression" "$(head -1 "$TMP/borrow-runtime.log")"
+fi
+
+echo "GATE RESULT: $pass passed, $fail failed, $hung hung"
+[ "$fail" -eq 0 ]

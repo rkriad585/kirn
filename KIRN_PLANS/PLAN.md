@@ -822,6 +822,13 @@ region inference — the "advanced like Rust" differentiator.
 - A `tests/borrow/*.kn` corpus with positive (compiles) and negative (rejected with notes)
   cases; ASan-clean; runtime unaffected when not `--strict`.
 
+**Progress checkpoint (2026-11-04):** `kirnc check --strict` now runs the verified HIR → MIR →
+borrow-check pipeline and renders strict failures through the normal diagnostic renderer. MIR
+borrow violations retain the borrow origin as a secondary note, and
+`scripts/gates/12_borrow.sh` covers an in-scope positive borrow, call escape, move-after-`del`,
+return escape, and a non-strict runtime regression. This is an incremental checkpoint toward the
+full region/aliasing work; the phase is not marked complete until those rules are implemented.
+
 ---
 
 ## Phase 13 — Native JIT (optional, stretch) & compiler optimization passes

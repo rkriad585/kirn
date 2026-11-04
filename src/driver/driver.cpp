@@ -957,15 +957,58 @@ int cmdCheck(const std::vector<std::string>& args, const char* toolName) {
         toks = pp.run(std::move(toks));
         front = diags.count();
     }
-    if (front == 0) {
-        auto prog = kirn::Parser(toks, diags).parseProgram();
-        front = diags.count();
         if (front == 0) {
-            kirn::sema::Checker checker(diags);
-            checker.setStrict(strict);
-            checker.checkModule(prog);
+            auto prog = kirn::Parser(toks, diags).parseProgram();
+            front = diags.count();
+            if (front == 0) {
+                kirn::sema::Checker checker(diags);
+                checker.setStrict(strict);
+                checker.checkModule(prog);
+
+                // `--strict` is a user-facing safety mode, not merely an MIR
+                // dump option.  Run the same verified HIR -> MIR -> borrowck
+                // pipeline used by `kirnc rt --strict`, but keep diagnostics
+                // in this check's SourceMap/rendering path so the user gets
+                // normal error codes, carets, and secondary origin notes.
+                if (strict && diags.errorCount() == 0) {
+                    kirn::hir::Context ctx;
+                    auto hm = kirn::hir::lower(
+                        prog, checker, ctx, diags, kirn::hir::LowerOptions{});
+                    if (diags.errorCount() == 0) {
+                        auto hv = kirn::hir::verify(hm, ctx);
+                        if (!hv.empty()) {
+                            for (const auto& v : hv)
+                                diags.error(kirn::SpanRange::point(v.span.line, v.span.col))
+                                    .code("E-HIR")
+                                    .msg(v.message)
+                                    .emit();
+                        } else {
+                            auto mp = kirn::mir::build(
+                                hm, ctx, kirn::mir::BuildOptions{});
+                            auto mv = kirn::mir::verify(mp);
+                            if (!mv.empty()) {
+                                for (const auto& v : mv)
+                                    diags.error(kirn::SpanRange::point(v.span.line, v.span.col))
+                                        .code("E-MIR")
+                                        .msg(v.message)
+                                        .emit();
+                            } else {
+                                for (const auto& v : kirn::mir::borrowCheck(mp)) {
+                                    auto b = diags.error(
+                                        kirn::SpanRange::point(v.span.line, v.span.col))
+                                        .code("E-BORROW")
+                                        .msg(v.message);
+                                    for (const auto& n : v.notes)
+                                        b.note(kirn::SpanRange::point(n.span.line, n.span.col),
+                                               n.message);
+                                    b.emit();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-    }
 
     if (diags.count()) {
         kirn::SourceMap sm(src);

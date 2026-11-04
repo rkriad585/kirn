@@ -23,6 +23,7 @@ struct FunctionBorrowState {
     struct Borrow {
         bool active = false;
         uint32_t sourceLocal = UINT32_MAX;
+        ast::Span origin{};
     };
 
     std::vector<Borrow> valueBorrows;
@@ -44,14 +45,21 @@ struct Checker {
     std::vector<Violation> violations;
     std::unordered_set<std::string> reported;
 
-    void bad(const Inst& in, std::string message) {
+    void bad(const Inst& in, std::string message,
+             const ast::Span* noteSpan = nullptr,
+             const char* noteMessage = nullptr) {
         // CFG joins can revisit an instruction while the dataflow fixpoint is
         // converging. Keep diagnostics stable and report each source failure
         // once, like rustc's primary-span diagnostics.
         std::string key = std::to_string(in.span.line) + ":" +
                           std::to_string(in.span.col) + ":" + message;
-        if (reported.insert(key).second)
-            violations.push_back(Violation{in.span, std::move(message)});
+        if (reported.insert(key).second) {
+            Violation v{in.span, std::move(message), {}};
+            if (noteSpan && noteSpan->line != 0)
+                v.notes.push_back(Violation::Note{*noteSpan,
+                    noteMessage ? noteMessage : "borrow originates here"});
+            violations.push_back(std::move(v));
+        }
     }
 
     void run() {
@@ -124,7 +132,7 @@ struct Checker {
                                         localIndex(candidate, local))
                                         source = local;
                         }
-                        return State::Borrow{true, source};
+                        return State::Borrow{true, source, in.span};
                     }
                     if (in.op == Op::Load) {
                         uint32_t local = 0;
@@ -146,7 +154,7 @@ struct Checker {
                     uint32_t local = 0;
                     if (localIndex(in, local) && local < state.localMoved.size() &&
                         state.localMoved[local])
-                        bad(in, "use of moved local after del");
+                            bad(in, "use of moved local after del");
                 }
                 if (in.result != NO_VALUE && in.result < state.valueBorrows.size())
                     state.valueBorrows[in.result] = resultBorrow;
@@ -158,14 +166,19 @@ struct Checker {
                         state.localBorrows[local] = state.borrow(in.args[0]);
                     if (isLocalStore && local < state.localMoved.size())
                         state.localMoved[local] = false;
-                    if (!isLocalStore && state.borrow(in.args[0]).active)
-                        bad(in, "borrow stored in a local; the referent may outlive its scope");
+                    if (!isLocalStore && state.borrow(in.args[0]).active) {
+                        const auto origin = state.borrow(in.args[0]).origin;
+                        bad(in, "borrow stored in a local; the referent may outlive its scope",
+                            &origin, "borrow created here");
+                    }
                 }
 
                 if (in.op == Op::Ret) {
                     for (Value v : in.args) {
                         if (state.borrow(v).active) {
-                            bad(in, "borrow escapes through return");
+                            const auto origin = state.borrow(v).origin;
+                            bad(in, "borrow escapes through return", &origin,
+                                "borrow created here");
                             break;
                         }
                     }
@@ -179,7 +192,10 @@ struct Checker {
                             (f.types[f.valueTypes[v]].kind == Ty::Ptr ||
                              f.types[f.valueTypes[v]].kind == Ty::Ref);
                         if (state.borrow(v).active || isPointer) {
-                            bad(in, "borrow passed to a call; strict mode requires an owned value");
+                            const auto origin = state.borrow(v).origin;
+                            bad(in, "borrow passed to a call; strict mode requires an owned value",
+                                origin.line ? &origin : nullptr,
+                                "borrow created here");
                             break;
                         }
                     }

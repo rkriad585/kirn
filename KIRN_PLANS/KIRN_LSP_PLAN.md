@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-4 complete; Phases 5-9 remain (active implementation roadmap)
+- **Status:** Phases 0-5 complete; Phases 6-9 remain (active implementation roadmap)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -1167,6 +1167,8 @@ only approximately by name+span (a resolved symbol object is the precise fix).
 ---
 
 ### Phase 5 â€” Semantic highlighting + inlay hints
+
+**Implementation status:** Complete — semantic token full responses use LSP delta encoding with a stable legend, and inferred bindings produce inlay hints; see `scripts/gates/18_lsp_semantics.sh`.
 
 **Goal:** theming beyond regex, and inline type labels derived from kirnc typeOf/Symbol state.
 

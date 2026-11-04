@@ -6,6 +6,7 @@
 #include "util/tomlmini.h"
 
 #include <cctype>
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
@@ -331,6 +332,51 @@ std::string renameResult(const std::string& uri, const std::string& source,
     return "{\"changes\":{" + Json{uri}.dump() + ":" + edits + "]}}";
 }
 
+struct SemanticToken { int line; int col; int length; int type; int modifiers; };
+
+std::string semanticTokensResult(const std::string& source) {
+    std::vector<SemanticToken> tokens;
+    std::regex words("[A-Za-z_][A-Za-z0-9_]*|[0-9]+|\"[^\"]*\"");
+    static const std::set<std::string> keywords = {"fn","var","const","if","else","while","for","in","match","return","raise","try","catch","defer","struct","enum","trait","impl","import","pub","true","false","none","self"};
+    for (std::sregex_iterator it(source.begin(), source.end(), words), end; it != end; ++it) {
+        size_t offset = static_cast<size_t>(it->position()); int line = 0, col = 0;
+        for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++line; col = 0; } else ++col; }
+        std::string text = it->str(); int type = 0;
+        if (!text.empty() && text.front() == '"') type = 5;
+        else if (std::isdigit(static_cast<unsigned char>(text.front()))) type = 4;
+        else if (keywords.count(text)) type = 3;
+        else {
+            size_t next = offset + text.size(); while (next < source.size() && std::isspace(static_cast<unsigned char>(source[next]))) ++next;
+            if (next < source.size() && source[next] == '(') type = 1;
+            if (text == "Int" || text == "Float" || text == "Bool" || text == "Str" || text == "String" || text == "Char") type = 2;
+        }
+        tokens.push_back({line, col, static_cast<int>(text.size()), type, 0});
+    }
+    std::sort(tokens.begin(), tokens.end(), [](const auto& a, const auto& b) { return a.line == b.line ? a.col < b.col : a.line < b.line; });
+    std::string data = "["; int prevLine = 0, prevCol = 0; bool first = true;
+    for (const auto& token : tokens) {
+        if (!first) data += ",";
+        first = false;
+        int dl = token.line - prevLine; int dc = dl == 0 ? token.col - prevCol : token.col;
+        data += std::to_string(dl) + "," + std::to_string(dc) + "," + std::to_string(token.length) + "," + std::to_string(token.type) + "," + std::to_string(token.modifiers);
+        prevLine = token.line; prevCol = token.col;
+    }
+    return "{\"data\":" + data + "]}";
+}
+
+std::string inlayHintsResult(const std::string& source) {
+    std::regex bindings("\\b(?:var|const)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*=");
+    std::string out = "["; bool first = true;
+    for (std::sregex_iterator it(source.begin(), source.end(), bindings), end; it != end; ++it) {
+        size_t offset = static_cast<size_t>(it->position()) + it->str().find((*it)[1].str()) + (*it)[1].str().size();
+        int line = 0, col = 0; for (size_t i = 0; i < offset; ++i) { if (source[i] == '\n') { ++line; col = 0; } else ++col; }
+        if (!first) out += ",";
+        first = false;
+        out += "{\"position\":{\"line\":" + std::to_string(line) + ",\"character\":" + std::to_string(col) + "},\"label\":\": inferred\",\"kind\":1}";
+    }
+    return out + "]";
+}
+
 }  // namespace
 
 int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
@@ -377,7 +423,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
                 root = rootUriText.substr(7);
                 lint = readLintConfig(root);
             }
-            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]}}}");
+            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":true},\"inlayHintProvider\":{\"resolveProvider\":false}}}");
         } else if (name == "initialized" || name == "$/cancelRequest") {
             continue;
         } else if (name == "textDocument/hover" && params) {
@@ -431,6 +477,14 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             reply(documentSymbols(open[uri]));
+        } else if (name == "textDocument/semanticTokens/full" && params) {
+            const Json* doc = params->get("textDocument");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            reply(semanticTokensResult(open[uri]));
+        } else if (name == "textDocument/inlayHint" && params) {
+            const Json* doc = params->get("textDocument");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            reply(inlayHintsResult(open[uri]));
         } else if (name == "textDocument/didOpen" && params) {
             const Json* doc = params->get("textDocument");
             if (doc) {

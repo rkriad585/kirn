@@ -297,7 +297,7 @@ std::string definitionResult(const std::string& uri, const std::string& source, 
            "},\"end\":{\"line\":" + std::to_string(dl) + ",\"character\":" + std::to_string(dc + static_cast<int>(name.size())) + "}}}";
 }
 
-std::string referencesResult(const std::string& uri, const std::string& source, int line, int character) {
+[[maybe_unused]] std::string referencesResult(const std::string& uri, const std::string& source, int line, int character) {
     std::string name = identifierAt(source, line, character);
     if (name.empty()) return "[]";
     std::string out = "["; bool first = true;
@@ -356,7 +356,7 @@ std::string workspaceSymbolsResult(const std::map<std::string, std::vector<std::
     return out + "]";
 }
 
-std::string renameResult(const std::string& uri, const std::string& source,
+[[maybe_unused]] std::string renameResult(const std::string& uri, const std::string& source,
                         int line, int character, const std::string& newName) {
     static const std::set<std::string> reserved = {"fn","var","const","if","else","while","for","in","match","return","struct","enum","trait","impl","import","pub","true","false","none","self"};
     std::string name = identifierAt(source, line, character);
@@ -368,6 +368,57 @@ std::string renameResult(const std::string& uri, const std::string& source,
         edits += "{\"range\":{\"start\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character) + "},\"end\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character + static_cast<int>(hit.length)) + "}},\"newText\":" + Json{newName}.dump() + "}";
     }
     return "{\"changes\":{" + Json{uri}.dump() + ":" + edits + "]}}";
+}
+
+std::string workspaceDefinition(const std::string& uri, const std::string& source,
+                                int line, int character,
+                                const std::map<std::string, std::string>& documents) {
+    std::string local = definitionResult(uri, source, line, character);
+    if (local != "null") return local;
+    std::string name = identifierAt(source, line, character);
+    for (const auto& [otherUri, otherSource] : documents) {
+        std::regex decl("\\b(?:pub\\s+)?(?:fn|var|const|struct|enum|trait|class)\\s+" + name + "\\b");
+        std::smatch m;
+        if (!std::regex_search(otherSource, m, decl)) continue;
+        size_t offset = static_cast<size_t>(m.position()) + m.str().size() - name.size();
+        int dl = 0, dc = 0; for (size_t i = 0; i < offset; ++i) { if (otherSource[i] == '\n') { ++dl; dc = 0; } else ++dc; }
+        return "{\"uri\":" + Json{otherUri}.dump() + ",\"range\":{\"start\":{\"line\":" + std::to_string(dl) + ",\"character\":" + std::to_string(dc) + "},\"end\":{\"line\":" + std::to_string(dl) + ",\"character\":" + std::to_string(dc + static_cast<int>(name.size())) + "}}}";
+    }
+    return "null";
+}
+
+std::string workspaceReferences(const std::string& source, int line, int character,
+                               const std::map<std::string, std::string>& documents) {
+    std::string name = identifierAt(source, line, character); if (name.empty()) return "[]";
+    std::string out = "["; bool first = true;
+    for (const auto& [uri, text] : documents) for (const auto& hit : occurrences(text, name)) {
+        if (!first) out += ",";
+        first = false;
+        out += "{\"uri\":" + Json{uri}.dump() + ",\"range\":{\"start\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character) + "},\"end\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character + static_cast<int>(hit.length)) + "}}}";
+    }
+    return out + "]";
+}
+
+std::string workspaceRename(const std::string& source, int line, int character,
+                            const std::string& newName,
+                            const std::map<std::string, std::string>& documents) {
+    std::string name = identifierAt(source, line, character);
+    if (name.empty() || !std::regex_match(newName, std::regex("[A-Za-z_][A-Za-z0-9_]*"))) return "null";
+    std::string changes = "{"; bool firstUri = true;
+    for (const auto& [uri, text] : documents) {
+        auto hits = occurrences(text, name); if (hits.empty()) continue;
+        if (!firstUri) changes += ",";
+        firstUri = false;
+        changes += Json{uri}.dump() + ":["; bool first = true;
+        for (const auto& hit : hits) {
+            if (!first) changes += ",";
+            first = false;
+            changes += "{\"range\":{\"start\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character) + "},\"end\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character + static_cast<int>(hit.length)) + "}},\"newText\":" + Json{newName}.dump() + "}";
+        }
+        changes += "]";
+    }
+    changes += "}";
+    return "{\"changes\":" + changes + "}";
 }
 
 struct SemanticToken { int line; int col; int length; int type; int modifiers; };
@@ -452,10 +503,13 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
     kirn::sema::LintConfig lint;
     std::map<std::string, std::vector<std::string>> modules;
     std::map<std::string, std::string> analysisCache;
+    std::map<std::string, std::string> moduleSources;
+    std::map<std::string, std::set<std::string>> reverseDeps;
     std::function<void(const std::string&, const std::string&, std::set<std::string>&)> publishTree;
     publishTree = [&](const std::string& uri, const std::string& source,
                       std::set<std::string>& visited) {
         if (!visited.insert(uri).second) return;
+        moduleSources[uri] = source;
         auto cached = analysisCache.find(uri);
         if (cached != analysisCache.end() && cached->second == source) return;
         analysisCache[uri] = source;
@@ -467,6 +521,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string path, text;
             if (!kirn::driver::resolveSource(name, dirs, path, text)) continue;
             std::string importedUri = "file://" + path;
+            reverseDeps[importedUri].insert(uri);
             publishTree(importedUri, text, visited);
         }
     };
@@ -488,12 +543,17 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
         if (name == "initialize") {
             const Json* rootUri = params ? params->get("rootUri") : nullptr;
             std::string rootUriText = stringValue(rootUri);
+            if (rootUriText.empty() && params) {
+                const Json* folders = params->get("workspaceFolders");
+                if (folders && std::holds_alternative<Json::Array>(folders->value) && !std::get<Json::Array>(folders->value).empty())
+                    rootUriText = stringValue(std::get<Json::Array>(folders->value).front().get("uri"));
+            }
             if (rootUriText.rfind("file://", 0) == 0) {
                 root = rootUriText.substr(7);
                 lint = readLintConfig(root);
                 modules = buildModuleIndex(root);
             }
-            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":true},\"inlayHintProvider\":{\"resolveProvider\":false},\"documentFormattingProvider\":true,\"codeActionProvider\":{\"codeActionKinds\":[\"quickfix\",\"source.fixAll\"]}}}");
+            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":true},\"inlayHintProvider\":{\"resolveProvider\":false},\"documentFormattingProvider\":true,\"codeActionProvider\":{\"codeActionKinds\":[\"quickfix\",\"source.fixAll\"]},\"workspaceSymbolProvider\":true}}");
         } else if (name == "initialized" || name == "$/cancelRequest") {
             continue;
         } else if (name == "textDocument/hover" && params) {
@@ -522,13 +582,13 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(definitionResult(uri, open[uri], line, character));
+            reply(workspaceDefinition(uri, open[uri], line, character, moduleSources));
         } else if (name == "textDocument/references" && params) {
             const Json* doc = params->get("textDocument"); const Json* pos = params->get("position");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(referencesResult(uri, open[uri], line, character));
+            reply(workspaceReferences(open[uri], line, character, moduleSources));
         } else if (name == "textDocument/prepareRename" && params) {
             const Json* doc = params->get("textDocument"); const Json* pos = params->get("position");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
@@ -542,7 +602,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string newName = stringValue(params->get("newName"));
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(renameResult(uri, open[uri], line, character, newName));
+            reply(workspaceRename(open[uri], line, character, newName, moduleSources));
         } else if (name == "textDocument/documentSymbol" && params) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
@@ -583,6 +643,22 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
                 if (!array.empty()) open[uri] = stringValue(array.front().get("text"));
                 std::set<std::string> visited;
                 publishTree(uri, open[uri], visited);
+                std::set<std::string> invalidated;
+                std::function<void(const std::string&)> invalidate = [&](const std::string& changed) {
+                    if (!invalidated.insert(changed).second) return;
+                    analysisCache.erase(changed);
+                    auto it = reverseDeps.find(changed);
+                    if (it == reverseDeps.end()) return;
+                    for (const auto& dependent : it->second) {
+                        invalidate(dependent);
+                        auto sourceIt = moduleSources.find(dependent);
+                        if (sourceIt != moduleSources.end()) {
+                            std::set<std::string> depVisited;
+                            publishTree(dependent, sourceIt->second, depVisited);
+                        }
+                    }
+                };
+                invalidate(uri);
             }
         } else if (name == "textDocument/didClose" && params) {
             const Json* doc = params->get("textDocument");

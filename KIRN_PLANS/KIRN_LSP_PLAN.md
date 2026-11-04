@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-7 complete; Phases 8-9 remain (active implementation roadmap)
+- **Status:** Phases 0-8 complete; Phase 9 remains (active implementation roadmap)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -1689,6 +1689,8 @@ install; watching many installed packages for changes needs a file watcher
 ---
 
 ### Phase 8 â€” Workspace/module analysis + incremental caching
+
+**Implementation status:** Complete — module sources and reverse dependencies are tracked, imported diagnostics are cached, dependent buffers are invalidated on edits, and definition/references/rename cross module boundaries; see `scripts/gates/21_lsp_cross_file.sh` and `scripts/gates/22_lsp_invalidation.sh`.
 
 **Goal:** cross-module diagnostics, references and go-to-definition across the
 whole project, with caching so per-keystroke analysis stays fast.

@@ -351,4 +351,24 @@ interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
     throw std::runtime_error("unsupported foreign return type");
 }
 
+interp::Value FfiFuncShim::invokeScalar(std::vector<interp::Value>& args) const {
+    // This entry point is used only for the immutable scalar ABI subset. Keep
+    // all richer signatures on invoke(), whose copy-back and lifetime rules
+    // are part of the public FFI contract.
+    if (callback || !address || args.size() != signature.args.size())
+        return invoke(args);
+    bool ints = true;
+    for (Kind kind : signature.args)
+        ints = ints && (kind == Kind::Int || kind == Kind::Bool || kind == Kind::Char);
+    if (!ints || (signature.ret != Kind::Void && signature.ret != Kind::Int &&
+                  signature.ret != Kind::Bool && signature.ret != Kind::Char))
+        return invoke(args);
+    if (signature.ret == Kind::Void) {
+        callInteger<I>(address, args, handles);
+        return interp::Value::none();
+    }
+    const I out = callInteger<I>(address, args, handles);
+    return wrapReturn(out, signature.ret);
+}
+
 } // namespace kirn::ffi

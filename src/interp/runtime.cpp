@@ -2569,8 +2569,14 @@ void Interpreter::installBuiltins() {
             // avoids one allocator round-trip per scalar benchmark call while
             // preserving the existing copy-back path for array arguments.
             std::vector<Value> args = callArgs;
-            for (int64_t i = 0; i < iterations; ++i)
-                last = a[0].bi(args);
+            if (a[0].ffiShim) {
+                auto* shim = static_cast<const ffi::FfiFuncShim*>(a[0].ffiShim);
+                for (int64_t i = 0; i < iterations; ++i)
+                    last = shim->invokeScalar(args);
+            } else {
+                for (int64_t i = 0; i < iterations; ++i)
+                    last = a[0].bi(args);
+            }
         } else {
             for (int64_t i = 0; i < iterations; ++i) {
                 std::vector<Value> args = callArgs;
@@ -5086,6 +5092,9 @@ Value Interpreter::loadForeignModule(const std::string& language,
         Value fn;
         fn.k = VK::Builtin;
         fn.bi = [shim](std::vector<Value>& args) { return shim.invoke(args); };
+        // `ffi->functions` is complete and will not rehash after module load;
+        // retain the stable shim address for scalar benchmark/call dispatch.
+        fn.ffiShim = const_cast<ffi::FfiFuncShim*>(&shim);
         env->vars[name] = std::move(fn);
     }
     Value m = Value::module(key);

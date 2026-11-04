@@ -65,6 +65,7 @@ struct FfiFuncShim {
     std::function<interp::Value(std::vector<interp::Value>&)> callback;
 
     interp::Value invoke(std::vector<interp::Value>& args) const;
+    interp::Value invokeScalar(std::vector<interp::Value>& args) const;
 };
 
 struct FfiModule {

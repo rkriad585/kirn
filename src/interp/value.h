@@ -140,6 +140,9 @@ struct Value {
     BuiltinFn bi;                             // Builtin impl
     std::vector<std::string> biParams;        // named-arg positions for builtins
     std::vector<Value> boundSelf;             // receiver for bound methods (slot 0)
+    // Stable pointer to a foreign scalar shim. It is only an optimization hint;
+    // generic BuiltinFn dispatch remains the semantic fallback.
+    void* ffiShim = nullptr;
 
     // runtime objects
     std::shared_ptr<ChanImpl> chan;

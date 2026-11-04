@@ -5,6 +5,9 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 RUNNER="$ROOT/build/kirn"
 cd "$ROOT"
 
+NATIVE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/kirn-ffi-native.XXXXXX")"
+trap 'rm -rf "$NATIVE_TMP"' EXIT
+
 if [[ ! -x "$RUNNER" ]]; then
   echo "FAIL ffi: build/kirn is missing; build the project first" >&2
   exit 1
@@ -49,5 +52,15 @@ printf 'PASS  %-20s %s\n' 'bench_matrix.kn' "$matrix"
 for language in c cpp rust go python ruby; do
   grep -Fq "'$language':" <<< "$matrix"
 done
+
+native_output="$NATIVE_TMP/c_basic"
+KIRN_NO_CACHE=1 "$RUNNER" build --native examples/x-ffi/c_basic.kn \
+  -o "$native_output" >/dev/null
+native_result="$($native_output 2>&1)"
+if ! grep -Fq '42' <<< "$native_result"; then
+  echo "FAIL  native c_basic: expected 42, got '$native_result'" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s\n' 'native c_basic.kn' "$native_result"
 
 echo "GATE RESULT: FFI fixtures plus benchmark passed"

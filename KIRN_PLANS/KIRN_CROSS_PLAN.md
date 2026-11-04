@@ -1611,6 +1611,10 @@ a wrong arg count flagged.
 > therefore the ratified “below every reference binding” performance requirement remains an open
 > optimization task and is not claimed complete by the fixture matrix alone.
 
+> Native-link verification now also covers a standalone `kirn build --native` C fixture: the build
+> path links `libkirn_ffi.a` and bundles foreign source sections so `use from c:...` works after the
+> executable is moved away from the source tree.
+
 **Goal:** harden build performance, diagnostics, and cross-platform robustness across all six
 languages.
 

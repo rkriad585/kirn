@@ -4429,6 +4429,22 @@ Value Interpreter::loadForeignModule(const std::string& language,
     std::string libraryPath;
     auto embedded = ffiEmbeddedPaths_.find(key);
     if (embedded != ffiEmbeddedPaths_.end()) sourcePath = embedded->second;
+    auto bundledForeign = embeddedSources_.find("@ffi/" + language + "/" + rel);
+    if (sourcePath.empty() && bundledForeign != embeddedSources_.end()) {
+        fs::path dir = fs::temp_directory_path() / "kirn-ffi" / "bundled";
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+        const auto hash = std::hash<std::string>{}(language + "\n" + rel + "\n" + bundledForeign->second);
+        fs::path source = dir / (std::string("kirn-") + std::to_string(hash) +
+                                 (language == "cpp" ? ".cpp" : language == "rust" ? ".rs" :
+                                  language == "go" ? ".go" : language == "python" ? ".py" :
+                                  language == "ruby" ? ".rb" : ".c"));
+        if (!fs::is_regular_file(source)) {
+            std::ofstream out(source, std::ios::binary | std::ios::trunc);
+            out << bundledForeign->second;
+        }
+        sourcePath = source.string();
+    }
     for (const auto& dir : stdlibDirs_) {
         fs::path base = fs::path(dir) / rel;
         fs::path c = base;
@@ -4454,7 +4470,16 @@ Value Interpreter::loadForeignModule(const std::string& language,
     // important for Go: an explicit subprocess declaration must never cause a
     // c-shared Go runtime to be built or loaded into the Kirn process.
     std::vector<ast::StmtP> declarations;
+    auto bundledSidecar = embeddedSources_.find(rel);
+    if (bundledSidecar != embeddedSources_.end()) {
+        DiagEngine diags;
+        auto toks = Lexer(bundledSidecar->second, rel + ".kn", diags).lexAll();
+        if (diags.errorCount() == 0) declarations = Parser(toks, diags).parseProgram();
+        if (diags.errorCount() != 0)
+            panicHere("KIRN-FFI-E0006: ABI declaration '" + rel + ".kn' is invalid");
+    }
     for (const auto& dir : stdlibDirs_) {
+        if (!declarations.empty()) break;
         fs::path sidecar = fs::path(dir) / rel;
         sidecar += ".kn";
         std::string text;

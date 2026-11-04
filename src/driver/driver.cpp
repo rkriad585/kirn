@@ -2654,8 +2654,41 @@ void collectImports(const std::string& path, const std::string& src,
     auto body = kirn::Parser(toks, diags).parseProgram();
     for (const auto& s : body)
         if (s->kind == kirn::ast::StKind::Import &&
-            !s->fromImport && !s->moduleName.empty())
+            !s->moduleName.empty())
             names.push_back(s->moduleName);
+}
+
+void collectForeignImports(const std::string& path, const std::string& src,
+                           std::vector<std::pair<std::string, std::string>>& out) {
+    kirn::DiagEngine diags;
+    auto toks = kirn::Lexer(src, path, diags).lexAll();
+    if (diags.errorCount()) return;
+    auto body = kirn::Parser(toks, diags).parseProgram();
+    for (const auto& s : body) {
+        if (s->kind != kirn::ast::StKind::Import || !s->foreignImport ||
+            s->foreignEmbed || s->foreignLang.empty() || s->moduleName.empty())
+            continue;
+        out.emplace_back(s->foreignLang, s->moduleName);
+    }
+}
+
+void embedForeignSource(const std::string& language, const std::string& module,
+                        const std::vector<std::string>& dirs,
+                        std::map<std::string, std::string>& embedded) {
+    std::string rel;
+    for (char c : module) rel += (c == '.' || c == '/') ? '/' : c;
+    const std::string ext = language == "cpp" ? ".cpp" : language == "rust" ? ".rs" :
+                            language == "go" ? ".go" : language == "python" ? ".py" :
+                            language == "ruby" ? ".rb" : ".c";
+    for (const auto& dir : dirs) {
+        fs::path source = fs::path(dir) / rel;
+        source += ext;
+        std::string foreignText;
+        if (!fs::is_regular_file(source) || !readFile(source.string(), foreignText)) continue;
+        std::string foreignKey = "@ffi/" + language + "/" + rel;
+        embedded[foreignKey] = std::move(foreignText);
+        return;
+    }
 }
 
 std::string cppRawLiteral(const std::string& s) {
@@ -3000,6 +3033,11 @@ bool gatherEmbedded(const std::string& entry, const std::string& mainSrc,
         std::vector<std::string> names;
         collectImports(entry, mainSrc, names);
         for (const auto& n : names) queue.push_back({n, ""});
+        std::vector<std::pair<std::string, std::string>> foreignImports;
+        collectForeignImports(entry, mainSrc, foreignImports);
+        for (const auto& [language, module] : foreignImports) {
+            embedForeignSource(language, module, dirs, embedded);
+        }
     }
     while (!queue.empty()) {
         auto [nameRaw, _] = queue.back();
@@ -3016,6 +3054,10 @@ bool gatherEmbedded(const std::string& entry, const std::string& mainSrc,
         std::string p, s;
         if (!resolveSource(name, dirs, p, s)) continue;   // native stub etc.
         embedded[key] = s;
+        std::vector<std::pair<std::string, std::string>> foreignImports;
+        collectForeignImports(p, s, foreignImports);
+        for (const auto& [language, module] : foreignImports)
+            embedForeignSource(language, module, dirs, embedded);
         std::vector<std::string> names;
         collectImports(p, s, names);
         for (const auto& n : names) queue.push_back({n, ""});
@@ -3748,7 +3790,7 @@ int buildProgram(const std::string& name, const std::string& version,
     const std::vector<std::string> prebuiltRuntimeLibs = {
         "libkirn_interp.a", "libkirn_vm.a",     "libkirn_sema.a",
         "libkirn_parser.a", "libkirn_ast.a",    "libkirn_lex.a",
-        "libkirn_prepro.a"};
+        "libkirn_prepro.a", "libkirn_ffi.a"};
     bool havePrebuiltRuntime = isHost && !opts.asan && !crossCxx.empty();
     for (const auto& lib : prebuiltRuntimeLibs)
         havePrebuiltRuntime =
@@ -3831,7 +3873,7 @@ int buildProgram(const std::string& name, const std::string& version,
             } else {
                 fast << " -L\"" << fs::absolute(binRoot).generic_string() << "\""
                      << " -lkirn_interp -lkirn_vm -lkirn_sema -lkirn_parser"
-                     << " -lkirn_ast -lkirn_lex -lkirn_prepro"
+                     << " -lkirn_ast -lkirn_lex -lkirn_prepro -lkirn_ffi"
                      << " -pthread -lcrypto -lz -lsqlite3 -ldl";
             }
             appendForeignGnu(fast);

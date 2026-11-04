@@ -3864,20 +3864,30 @@ int buildProgram(const std::string& name, const std::string& version,
     };
     std::vector<fs::path> nativeForeignArtifacts;
     if (!nativeForeignSources.empty() && !opts.dryRun) {
+        const std::string hostCl = resolveHostCl();
+        const bool useMsvcForeign = crossCxx.empty() && !hostCl.empty();
         for (const auto& source : nativeForeignSources) {
             const std::string stem = std::to_string(std::hash<std::string>{}(source.string()));
             fs::path artifact = outDir / "ffi" / "native" / stem;
             std::string command;
             if (source.extension() == ".c" || source.extension() == ".cpp") {
-                artifact += ".o";
-                command = "cd . && \"" + crossCxx + "\" " +
-                          (source.extension() == ".c" ? "-std=c11 " : "-std=c++20 ") +
-                          "-O3 -c ";
-                if (source.extension() == ".c") command += "-x c ";
-                command += "\"" + fs::absolute(source).generic_string() +
-                           "\" -o \"" + fs::absolute(artifact).generic_string() + "\"";
+                if (useMsvcForeign) {
+                    artifact += ".obj";
+                    command = "cd . && \"" + hostCl + "\" /nologo /c /O2 /EHsc ";
+                    if (source.extension() == ".c") command += "/TC ";
+                    command += "/Fo\"" + fs::absolute(artifact).generic_string() +
+                               "\" \"" + fs::absolute(source).generic_string() + "\"";
+                } else {
+                    artifact += ".o";
+                    command = "cd . && \"" + crossCxx + "\" " +
+                              (source.extension() == ".c" ? "-std=c11 " : "-std=c++20 ") +
+                              "-O3 -c ";
+                    if (source.extension() == ".c") command += "-x c ";
+                    command += "\"" + fs::absolute(source).generic_string() +
+                               "\" -o \"" + fs::absolute(artifact).generic_string() + "\"";
+                }
             } else if (source.extension() == ".rs") {
-                artifact += ".a";
+                artifact += useMsvcForeign ? ".lib" : ".a";
                 const char* configured = std::getenv("KIRN_RUSTC");
                 const std::string compiler = configured && *configured ? configured : "rustc";
                 command = "cd . && \"" + compiler +
@@ -4248,7 +4258,10 @@ int buildProgram(const std::string& name, const std::string& version,
     std::string cmd =
         "cd . && \"" + clPath + "\" /nologo /EHsc " + flags + " /std:c++20" +
         " /I\"" + (fs::path(resourceRoot()) / "src").generic_string() + "\""
-        " /Fobuild\\ " + genCpp +
+        " /Fobuild\\ " + genCpp;
+    for (const auto& artifact : nativeForeignArtifacts)
+        cmd += " \"" + fs::absolute(artifact).generic_string() + "\"";
+    cmd +=
         " /Fe:" + exeOut + " /link /LIBPATH:\"" + binRoot +
         "\" kirn_interp.lib kirn_vm.lib kirn_sema.lib kirn_parser.lib"
         " kirn_ast.lib kirn_lex.lib";

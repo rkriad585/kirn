@@ -392,14 +392,22 @@ int64_t FfiFuncShim::invokeScalarRaw(
         if (value.k == interp::VK::Char) return static_cast<I>(value.ch);
         throw std::runtime_error("foreign scalar fast path expects scalar values");
     };
-    switch (args.size()) {
+    I values[6]{};
+    for (size_t i = 0; i < args.size(); ++i) values[i] = raw(args[i]);
+    return invokeScalarRawValues(values, args.size());
+}
+
+int64_t FfiFuncShim::invokeScalarRawValues(const int64_t* args, size_t count) const {
+    if (!address || !args || count != signature.args.size())
+        throw std::runtime_error("foreign scalar fast path is unavailable");
+    switch (count) {
         case 0: return call0<I>(address);
-        case 1: return call1<I>(address, raw(args[0]));
-        case 2: return call2<I>(address, raw(args[0]), raw(args[1]));
-        case 3: return call3<I>(address, raw(args[0]), raw(args[1]), raw(args[2]));
-        case 4: return call4<I>(address, raw(args[0]), raw(args[1]), raw(args[2]), raw(args[3]));
-        case 5: return call5<I>(address, raw(args[0]), raw(args[1]), raw(args[2]), raw(args[3]), raw(args[4]));
-        case 6: return call6<I>(address, raw(args[0]), raw(args[1]), raw(args[2]), raw(args[3]), raw(args[4]), raw(args[5]));
+        case 1: return call1<I>(address, args[0]);
+        case 2: return call2<I>(address, args[0], args[1]);
+        case 3: return call3<I>(address, args[0], args[1], args[2]);
+        case 4: return call4<I>(address, args[0], args[1], args[2], args[3]);
+        case 5: return call5<I>(address, args[0], args[1], args[2], args[3], args[4]);
+        case 6: return call6<I>(address, args[0], args[1], args[2], args[3], args[4], args[5]);
         default: throw std::runtime_error("C FFI supports at most six arguments");
     }
 }

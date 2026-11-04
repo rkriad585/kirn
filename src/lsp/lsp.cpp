@@ -336,6 +336,59 @@ std::string checkerHoverResult(const std::string& uri, const std::string& source
 
 std::vector<kirn::Token> syntaxTokens(const std::string& source, const std::string& uri);
 
+std::string importedHoverResult(const std::string& uri, const std::string& source,
+                                int line, int character,
+                                const std::map<std::string, std::string>& documents) {
+    const std::string word = wordAt(source, line, character);
+    if (word.empty()) return "null";
+    auto tokens = syntaxTokens(source, uri);
+    std::string module;
+    for (size_t i = 2; i < tokens.size(); ++i) {
+        if (tokens[i].kind != kirn::Tok::Ident || tokens[i].text != word ||
+            tokens[i].line != static_cast<uint32_t>(line + 1)) continue;
+        if (tokens[i - 1].text == "." && tokens[i - 2].kind == kirn::Tok::Ident)
+            module = tokens[i - 2].text;
+        break;
+    }
+    if (module.empty()) return "null";
+    for (const auto& [otherUri, otherSource] : documents) {
+        std::string stem = std::filesystem::path(uriToPath(otherUri)).stem().string();
+        if (stem != module) continue;
+        kirn::DiagEngine diags;
+        std::unique_ptr<kirn::sema::Checker> checker;
+        auto body = kirn::driver::frontEnd(otherUri, otherSource, diags, checker);
+        if (!checker) continue;
+        for (const auto& stmt : body) {
+            if (!stmt || stmt->name != word || stmt->kind != kirn::ast::StKind::FuncDef) continue;
+            const auto* sig = checker->funcSig(*stmt);
+            if (!sig) continue;
+            std::string label = "fn " + word + "(";
+            for (size_t i = 0; i < sig->params.size(); ++i) {
+                if (i) label += ", ";
+                if (i < sig->names.size() && !sig->names[i].empty()) label += sig->names[i] + ": ";
+                label += sig->params[i] ? kirn::sema::toString(*sig->params[i]) : "unknown";
+            }
+            label += ") -> " + (sig->ret ? kirn::sema::toString(*sig->ret) : "none");
+            std::vector<std::string> lines;
+            std::stringstream input(otherSource); std::string text;
+            while (std::getline(input, text)) lines.push_back(text);
+            std::string docs;
+            for (int i = static_cast<int>(stmt->span.line) - 2; i >= 0; --i) {
+                std::string comment = lines[static_cast<size_t>(i)];
+                size_t first = comment.find_first_not_of(" \t");
+                if (first == std::string::npos || comment[first] != '#') break;
+                comment = comment.substr(first + 1);
+                if (!comment.empty() && comment.front() == ' ') comment.erase(0, 1);
+                docs = comment + (docs.empty() ? "" : "\n") + docs;
+            }
+            std::string value = "```kirn\n" + label + "\n```";
+            if (!docs.empty()) value += "\n\n" + docs;
+            return "{\"contents\":{\"kind\":\"markdown\",\"value\":" + Json{value}.dump() + "}}";
+        }
+    }
+    return "null";
+}
+
 std::string completionResult(const std::string& source, int line, int character,
                              const std::map<std::string, std::vector<std::string>>& modules) {
     std::string prefix = wordAt(source, line, character);
@@ -1035,7 +1088,8 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(checkerHoverResult(uri, open[uri], line, character));
+            std::string imported = importedHoverResult(uri, open[uri], line, character, moduleSources);
+            reply(imported == "null" ? checkerHoverResult(uri, open[uri], line, character) : imported);
         } else if (name == "textDocument/completion" && params) {
             const Json* doc = params->get("textDocument");
             const Json* pos = params->get("position");

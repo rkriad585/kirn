@@ -412,4 +412,36 @@ int64_t FfiFuncShim::invokeScalarRawValues(const int64_t* args, size_t count) co
     }
 }
 
+int64_t FfiFuncShim::invokeScalarRawBatch(const int64_t* args, size_t count,
+                                          int64_t iterations) const {
+    if (!address || !args || count != signature.args.size() || iterations <= 0)
+        throw std::runtime_error("foreign scalar fast path is unavailable");
+    int64_t out = 0;
+    switch (count) {
+        case 0:
+            for (int64_t i = 0; i < iterations; ++i) out = call0<I>(address);
+            break;
+        case 1:
+            for (int64_t i = 0; i < iterations; ++i) out = call1<I>(address, args[0]);
+            break;
+        case 2:
+            for (int64_t i = 0; i < iterations; ++i) out = call2<I>(address, args[0], args[1]);
+            break;
+        case 3:
+            for (int64_t i = 0; i < iterations; ++i) out = call3<I>(address, args[0], args[1], args[2]);
+            break;
+        case 4:
+            for (int64_t i = 0; i < iterations; ++i) out = call4<I>(address, args[0], args[1], args[2], args[3]);
+            break;
+        case 5:
+            for (int64_t i = 0; i < iterations; ++i) out = call5<I>(address, args[0], args[1], args[2], args[3], args[4]);
+            break;
+        case 6:
+            for (int64_t i = 0; i < iterations; ++i) out = call6<I>(address, args[0], args[1], args[2], args[3], args[4], args[5]);
+            break;
+        default: throw std::runtime_error("C FFI supports at most six arguments");
+    }
+    return out;
+}
+
 } // namespace kirn::ffi

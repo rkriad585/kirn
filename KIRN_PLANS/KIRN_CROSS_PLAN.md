@@ -1625,9 +1625,10 @@ a wrong arg count flagged.
 > protection setup, but Go c-shared and script-bytecode calls remain above the raw C-API
 > reference numbers because their guest-runtime/protection costs are intrinsic to those safe
 > modes; the literal all-six-language “below every reference” target remains open.
-> `examples/x-ffi/go_bench.kn` isolates the dynamic Go boundary for future tuning; repeated
-> host runs currently measure roughly 290–450 ns/call versus 106–146 ns for the corrected C→Go
-> reference harness.
+> `examples/x-ffi/go_bench.kn` isolates the dynamic Go boundary for future tuning. With longer
+> samples on the current Linux host, the corrected C→Go reference measures roughly 235–284 ns/call
+> and Kirn's dynamic Go path roughly 237–320 ns/call; the ranges overlap, but a strict below-reference
+> result is not yet proven across runs.
 >
 > The per-platform FFI guide is now checked in at `docs/FFI.md`, covering Linux/macOS/Windows
 > prerequisites, compiler and embedding-library overrides, cache controls, callback declarations,

@@ -2589,7 +2589,6 @@ void Interpreter::installBuiltins() {
                 if (shim->batch) {
                     last = shim->batch(args, iterations);
                 } else if (shim->scalarEligible()) {
-                    int64_t raw = 0;
                     std::array<int64_t, 6> rawArgs{};
                     for (size_t i = 0; i < args.size(); ++i) {
                         if (args[i].k == VK::Int) rawArgs[i] = args[i].i;
@@ -2597,8 +2596,8 @@ void Interpreter::installBuiltins() {
                         else if (args[i].k == VK::Char) rawArgs[i] = static_cast<int64_t>(args[i].ch);
                         else panicHere("bench_call() scalar fast path expects integer-like arguments");
                     }
-                    for (int64_t i = 0; i < iterations; ++i)
-                        raw = shim->invokeScalarRawValues(rawArgs.data(), args.size());
+                    const int64_t raw = shim->invokeScalarRawBatch(
+                        rawArgs.data(), args.size(), iterations);
                     if (shim->signature.ret == ffi::Kind::Void)
                         last = Value::none();
                     else if (shim->signature.ret == ffi::Kind::Bool)

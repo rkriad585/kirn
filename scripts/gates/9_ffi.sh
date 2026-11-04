@@ -66,6 +66,14 @@ if ! printf '%s\n' "$collision_output" | grep -Fq 'KIRN-FFI-E0410'; then
 fi
 printf 'PASS  %-20s %s\n' 'go embed collision' 'KIRN-FFI-E0410'
 
+callback_output="$($RUNNER run examples/x-ffi/callback_missing_attr.kn 2>&1 || true)"
+if ! printf '%s\n' "$callback_output" | grep -Fq 'KIRN-FFI-E0411'; then
+  echo "FAIL  callback_missing_attr.kn: expected KIRN-FFI-E0411" >&2
+  printf '%s\n' "$callback_output" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s\n' 'callback attribute' 'KIRN-FFI-E0411'
+
 go_benchmark="$($RUNNER run examples/x-ffi/go_bench.kn)"
 if ! printf '%s\n' "$go_benchmark" | grep -Eq '^[0-9]+(\.[0-9]+)?$'; then
   echo "FAIL  go_bench.kn: expected numeric per-call measurement" >&2

@@ -2516,8 +2516,22 @@ void Interpreter::installBuiltins() {
     // receives two i64 values and returns i64/bool; the registry owns the
     // trampoline until this interpreter is destroyed.
     globals_->vars["callback"] = biFn({"fn"}, [this](std::vector<Value>& a) -> Value {
-        if (a.size() != 1 || (a[0].k != VK::Fn && a[0].k != VK::Builtin))
+        if (a.size() != 1 || a[0].k != VK::Fn)
             panicHere("callback() expects a function value");
+        if (!a[0].fn) {
+            panicHere("KIRN-FFI-E0411: callback target must be a named function declared @[cb]");
+        }
+        bool callbackDecl = false;
+        for (const auto& d : a[0].fn->decorators) {
+            if (d.bracket && d.name == "cb") {
+                callbackDecl = true;
+                break;
+            }
+        }
+        if (!callbackDecl) {
+            panicHere("KIRN-FFI-E0411: callback target '" + a[0].fn->name +
+                      "' must be declared @[cb]");
+        }
         Value target = a[0];
         std::string error;
         void* address = ffi::registerCallback(

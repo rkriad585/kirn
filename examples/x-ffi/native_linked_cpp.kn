@@ -1,0 +1,5 @@
+use from cpp:cpp_math import kirn_cpp_add;
+
+fn main() -> none {
+    print(kirn_cpp_add(20, 22));
+}

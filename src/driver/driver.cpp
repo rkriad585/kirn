@@ -3572,6 +3572,45 @@ int buildProgram(const std::string& name, const std::string& version,
     if (lowerNative) {
         auto toks = kirn::Lexer(mainSrc, entry, natDiags).lexAll();
         natBody = kirn::Parser(toks, natDiags).parseProgram();
+        // Native lowering needs the typed declarations from foreign sidecars
+        // in the same analysis unit as the entry function.  The normal
+        // interpreter discovers these declarations while loading the foreign
+        // module; the AOT analyzer must see them before it decides whether a
+        // call can use the direct C ABI.
+        std::set<std::string> foreignSidecars;
+        std::vector<std::pair<std::string, std::string>> foreignImports;
+        collectForeignImports(entry, mainSrc, foreignImports);
+        for (const auto& [_, src] : embedded)
+            collectForeignImports(_, src, foreignImports);
+        for (const auto& [language, module] : foreignImports) {
+            if (language != "c" && language != "cpp") continue;
+            std::string rel;
+            for (char c : module) rel += (c == '.' || c == '/') ? '/' : c;
+            foreignSidecars.insert(rel);
+        }
+        for (const auto& rel : foreignSidecars) {
+            auto it = embedded.find(rel);
+            if (it == embedded.end()) continue;
+            kirn::DiagEngine sideDiags;
+            auto sideToks = kirn::Lexer(it->second, rel + ".kn", sideDiags).lexAll();
+            if (sideDiags.errorCount()) continue;
+            auto sideBody = kirn::Parser(sideToks, sideDiags).parseProgram();
+            for (auto& statement : sideBody)
+                if (statement->kind == kirn::ast::StKind::FuncDef && statement->externDef)
+                    natBody.push_back(std::move(statement));
+        }
+        // The normal checker resolves a foreign import's sidecar itself.  In
+        // this private AOT analysis unit the sidecar declarations are appended
+        // explicitly, so discard the import nodes to avoid reporting their
+        // declarations as duplicate definitions.
+        if (!foreignSidecars.empty()) {
+            std::vector<kirn::ast::StmtP> filtered;
+            for (auto& statement : natBody)
+                if (statement->kind != kirn::ast::StKind::Import ||
+                    !statement->foreignImport)
+                    filtered.push_back(std::move(statement));
+            natBody.swap(filtered);
+        }
         if (!natDiags.errorCount()) {
             natChk = std::make_unique<kirn::sema::Checker>(natDiags);
             natChk->checkModule(natBody);

@@ -73,4 +73,14 @@ if ! grep -Fq '42' <<< "$linked_result"; then
 fi
 printf 'PASS  %-20s %s\n' 'native linked FFI' "$linked_result"
 
+linked_cpp_output="$NATIVE_TMP/native_linked_cpp"
+KIRN_NO_CACHE=1 "$RUNNER" build --release --native \
+  examples/x-ffi/native_linked_cpp.kn -o "$linked_cpp_output" >/dev/null
+linked_cpp_result="$($linked_cpp_output 2>&1)"
+if ! grep -Fq '42' <<< "$linked_cpp_result"; then
+  echo "FAIL  native linked C++ FFI: expected 42, got '$linked_cpp_result'" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s\n' 'native linked C++' "$linked_cpp_result"
+
 echo "GATE RESULT: FFI fixtures plus benchmark passed"

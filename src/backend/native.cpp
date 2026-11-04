@@ -307,16 +307,17 @@ public:
         // the same fixed-point analysis as Kirn-to-Kirn calls, while the
         // declaration itself is emitted as an unmangled C-ABI prototype.
         for (const auto& s : *prog_) {
-            if (s->kind != StKind::FuncDef || !s->externDef ||
-                s->externSymbol.empty() || !validCAbiName(s->externSymbol))
+            if (s->kind != StKind::FuncDef || !s->externDef)
                 continue;
+            const std::string symbol = s->externSymbol.empty() ? s->name : s->externSymbol;
+            if (!validCAbiName(symbol)) continue;
             TyP rt = s->ret ? declTy(s->ret, &traitNames_) : sema::noneTy();
             if (!isNoneTy(rt) && !directExternTy(rt)) continue;
             NativeFunc nf;
             nf.fn = s.get();
             nf.name = s->name;
-            nf.cName = s->externSymbol;
-            nf.externSymbol = s->externSymbol;
+            nf.cName = symbol;
+            nf.externSymbol = symbol;
             nf.isExtern = true;
             nf.retCpp = (rt && rt->k != TyK::None) ? cppTy(rt) : std::string();
             bool ok = true;
@@ -496,9 +497,20 @@ private:
         // lets a release `main` stay entirely native without changing the
         // interpreter's behavior for strings, floats, or dynamic values.
         if (e.lhs->kind == ExKind::Ident && e.lhs->text == "print") {
-            return e.args.size() == 1 && e.args[0].name.empty() &&
-                   e.args[0].value &&
-                   exprLowerable(*e.args[0].value, cur) &&
+            if (e.args.size() != 1 || !e.args[0].name.empty() || !e.args[0].value)
+                return false;
+            if (e.args[0].value->kind == ExKind::Call &&
+                e.args[0].value->lhs &&
+                e.args[0].value->lhs->kind == ExKind::Ident) {
+                auto it = topFuncs_.find(e.args[0].value->lhs->text);
+                if (it != topFuncs_.end()) {
+                    auto lf = lowered_.find(it->second);
+                    if (lf != lowered_.end() && lf->second.isExtern &&
+                        lf->second.retCpp == "int64_t")
+                        return callLowerable(*e.args[0].value, cur);
+                }
+            }
+            return exprLowerable(*e.args[0].value, cur) &&
                    typeOf(*e.args[0].value) &&
                    typeOf(*e.args[0].value)->k == TyK::Int;
         }
@@ -756,6 +768,12 @@ private:
         auto lf = lowered_.find(it->second);
         if (lf == lowered_.end()) return false;
         if (e.args.size() != lf->second.params.size()) return false;
+        if (lf->second.isExtern) {
+            for (const auto& a : e.args)
+                if (a.name != "" || !a.value || !exprLowerable(*a.value, cur))
+                    return false;
+            return true;
+        }
         for (const auto& a : e.args)
             if (a.name != "" || !a.value || !exprLowerable(*a.value, cur))
                 return false;
@@ -1177,21 +1195,27 @@ public:
     }
 
     void emitFunctions(const std::vector<ast::StmtP>& prog) {
+        // Prototypes must precede lowered bodies: a direct call can occur in
+        // the first function emitted even when its sidecar declaration appears
+        // later in the analysis unit.
+        for (const auto& s : prog) {
+            if (s->kind != StKind::FuncDef) continue;
+            auto it = lowered_->find(s.get());
+            if (it == lowered_->end() || !it->second.isExtern) continue;
+            const auto& nf = it->second;
+            out_ << "extern \"C\" "
+                 << (nf.retCpp.empty() ? "void" : nf.retCpp)
+                 << " " << nf.externSymbol << "(";
+            for (size_t i = 0; i < nf.pTypes.size(); ++i)
+                out_ << (i ? ", " : "") << nf.pTypes[i];
+            out_ << ");\n";
+        }
         for (const auto& s : prog) {
             if (s->kind == StKind::FuncDef) {
                 auto it = lowered_->find(s.get());
                 if (it != lowered_->end()) {
-                    if (it->second.isExtern) {
-                        const auto& nf = it->second;
-                        out_ << "extern \"C\" "
-                             << (nf.retCpp.empty() ? "void" : nf.retCpp)
-                             << " " << nf.externSymbol << "(";
-                        for (size_t i = 0; i < nf.pTypes.size(); ++i)
-                            out_ << (i ? ", " : "") << nf.pTypes[i];
-                        out_ << ");\n";
-                    } else {
+                    if (!it->second.isExtern)
                         emitFunction(*s, it->second);
-                    }
                 }
             } else if (s->kind == StKind::StructDef || s->kind == StKind::ImplDef) {
                 for (const auto& m : s->body) {

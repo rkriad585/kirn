@@ -1615,7 +1615,7 @@ a wrong arg count flagged.
 > C-API call (10,000 iterations). After scalar argument-copy elimination, Kirn's current
 > tree-walking FFI path is approximately 4–7 µs;
 > A typed scalar-shim fast path now bypasses generic FFI marshalling checks inside `bench_call`;
-> current compiled dlopen calls are approximately 4–6 µs on the development host. Native-linked
+> current compiled dlopen calls are approximately 3–6 µs on the development host. Native-linked
 > scalar calls are emitted as direct C-ABI calls (the C/C++/Rust/Go fixtures have no loader call at
 > runtime), but the ratified “below every reference binding” requirement for the dynamic path
 > remains an open optimization task and is not claimed complete by the fixture matrix alone.

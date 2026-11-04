@@ -1607,7 +1607,9 @@ a wrong arg count flagged.
 > checked-in scalar call benchmark used by the integration gate.
 > `examples/x-ffi/bench_matrix.kn` extends this to compiled C/C++/Rust/Go and embedded
 > Python/Ruby paths, invoking each imported foreign callable directly with fixed arguments and
-> reporting per-call nanoseconds for each path in one interpreter process.
+> reporting per-call nanoseconds for each path in one interpreter process. The embedded Python
+> and Ruby rows use 10,000 steady-state calls so startup/timer noise does not dominate their
+> measurements.
 >
 > `scripts/bench/ffi_reference_matrix.sh` builds host-side C, cgo, CPython C-API, and Ruby
 > C-API reference callers. A fresh Linux development-host run measured 2.1 ns for a direct C

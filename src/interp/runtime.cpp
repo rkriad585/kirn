@@ -4385,13 +4385,20 @@ static Value pythonInvokePreparedBatch(const std::shared_ptr<PythonCallPlan>& pl
     for (int64_t i = 0; i < iterations; ++i) {
         if (result) api.decRef(result);
         result = api.call(plan->function, tuple);
-        if (!result || api.errorOccurred()) {
+        if (!result) {
             api.errorPrint();
             if (result) api.decRef(result);
             api.decRef(tuple);
             api.gilRelease(state);
             panicHere("KIRN-FFI-E0505: Python call failed");
         }
+    }
+    if (api.errorOccurred()) {
+        api.errorPrint();
+        if (result) api.decRef(result);
+        api.decRef(tuple);
+        api.gilRelease(state);
+        panicHere("KIRN-FFI-E0505: Python call failed");
     }
     Value out;
     if (retKind == ffi::Kind::CString) {

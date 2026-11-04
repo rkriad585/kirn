@@ -28,6 +28,7 @@ fi
 
 for spec in \
     "negative_call_local.kn:borrow passed to a call" \
+    "negative_alias_after_owner.kn:cannot mutate a local while it is borrowed" \
     "negative_move_after_del.kn:use of moved local after del" \
     "negative_mutate_borrow.kn:cannot mutate a local while it is borrowed" \
     "negative_return.kn:escape:"; do

@@ -1,0 +1,9 @@
+# A copied local borrow keeps the region alive after the original owner moves.
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    q = p;
+    del p;
+    x = 2;
+    print(*q);
+}

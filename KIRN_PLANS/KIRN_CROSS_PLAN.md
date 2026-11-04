@@ -1161,7 +1161,7 @@ print(kirn_rust_add(40, 2));   # 42
 ### Phase 8 — Go support (compiled C-ABI + subprocess modes)
 
 > **Status: COMPLETE (2026-11-03).** Added Go `c-shared` compilation through `KIRN_GO`,
-> `//export` C-ABI symbol discovery, embedded Go blocks, and `@subprocess` sidecar bindings that
+> `//export` C-ABI symbol discovery, embedded Go blocks, and `@[subprocess(go)]` sidecar bindings that
 > build/run a standalone Go executable through `os.execv`. Go source-content hashing prevents
 > stale compiled artifacts.
 
@@ -1199,7 +1199,7 @@ limitation, not a bug to work around.
 `go build -o <stem>.exe` (subprocess mode); marshal `GoString{ptr,len}`/`GoSlice{data,len,cap}`;
 subprocess protocol framing (length-prefixed JSON lines with an explicit schema).
 
-**Syntax/AST changes:** new `go` tag; a mode hint (`@subprocess`) optional.
+**Syntax/AST changes:** new `go` tag; a mode hint (`@[subprocess(go)]`) optional.
 
 **Compiler/runtime changes:** subprocess runner; Go handle lifetime (strings must be `C.free`d
 after copy on the Go side).
@@ -1297,7 +1297,7 @@ print(r.stdout);   # "42\n"
 
 > **Status: COMPLETE (2026-11-03).** Added Python module discovery and embedded blocks, dynamic
 > Python C-API loading with GIL serialization and error propagation (`@[embed(python)]`), subprocess mode
-> through `@subprocess`, and integer/string marshalling fixtures. The subprocess fallback remains
+> through `@[subprocess(language)]`, and integer/string marshalling fixtures. The subprocess fallback remains
 > available when the Python development library is absent.
 
 **Goal:** `use import python:main;`, `use from python:main import …;`, `use python { … }`, calling
@@ -1647,6 +1647,12 @@ timing.
 ---
 
 ### Phase 16 — Go embed & cross-callbacks, advanced FFI
+
+> **Status: COMPLETE (2026-11-04).** Hardened the Go subprocess boundary so sidecars are parsed
+> before foreign compilation/loading; `@[subprocess(go)]` no longer creates or `dlopen`s a Go
+> c-shared runtime. Sandbox mode now permits only explicit subprocess declarations for Go/Python/
+> Ruby, while native/embed paths remain trusted by default. Legacy `@subprocess` is rejected in
+> the checker in favor of the bracketed language-qualified form.
 
 **Goal:** (optional / stretch) richer cross-language features — Go genuine embedding (via a thin
 C-ABI host module compiled by cgo), foreign→KIRN callbacks, struct/packed-layout by value, and a

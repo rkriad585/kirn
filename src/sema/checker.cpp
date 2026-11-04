@@ -3226,6 +3226,12 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
                     .emit();
                 continue;
             }
+            if (d.name == "subprocess") {
+                diags_.error({d.span.line, d.span.col})
+                    .msg("legacy '@subprocess' syntax was removed; use '@[subprocess(language)]'")
+                    .emit();
+                continue;
+            }
             // Tier-2: a runtime decorator. Mark the name used so it does not
             // trip the unused-declaration lint (it is referenced only by the
             // decorator application pass in the interpreter).

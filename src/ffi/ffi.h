@@ -66,6 +66,8 @@ struct FfiFuncShim {
 
     interp::Value invoke(std::vector<interp::Value>& args) const;
     interp::Value invokeScalar(std::vector<interp::Value>& args) const;
+    bool scalarEligible() const;
+    int64_t invokeScalarRaw(const std::vector<interp::Value>& args) const;
 };
 
 struct FfiModule {

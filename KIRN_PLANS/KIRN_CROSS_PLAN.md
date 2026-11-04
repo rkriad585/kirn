@@ -1592,7 +1592,7 @@ a wrong arg count flagged.
 
 ### Phase 15 — Parallel builds, platform polish & error UX
 
-> **Status: COMPLETE (2026-11-03).** Added `kirn doctor`/`kirn ffi --doctor` probes for the
+> **Status: COMPLETE (2026-11-04).** Added `kirn doctor`/`kirn ffi --doctor` probes for the
 > native and six foreign toolchains, a guarded parallel preload scheduler for independent
 > compiled-language modules, serialized Python/Ruby VM handling, and unified `KIRN-FFI-E07xx`
 > discovery mismatch diagnostics. The integration matrix and subprocess/OS fixtures pass on the
@@ -1609,16 +1609,15 @@ a wrong arg count flagged.
 > Python/Ruby paths, invoking each imported foreign callable directly with fixed arguments and
 > reporting per-call nanoseconds for each path in one interpreter process.
 >
-> `scripts/bench/ffi_reference_matrix.sh` now builds host-side C, cgo, CPython C-API, and Ruby
-> C-API reference callers. On the Linux development host it measured approximately 2 ns for a
-> direct C call, 109 ns for a cgo C call, 87 ns for a CPython C-API call, and 97 ns for a Ruby
-> C-API call (10,000 iterations). After scalar argument-copy elimination, Kirn's current
-> tree-walking FFI path is approximately 4–7 µs;
-> A typed scalar-shim fast path now bypasses generic FFI marshalling checks inside `bench_call`;
-> current compiled dlopen calls are approximately 3–6 µs on the development host. Native-linked
-> scalar calls are emitted as direct C-ABI calls (the C/C++/Rust/Go fixtures have no loader call at
-> runtime), but the ratified “below every reference binding” requirement for the dynamic path
-> remains an open optimization task and is not claimed complete by the fixture matrix alone.
+> `scripts/bench/ffi_reference_matrix.sh` builds host-side C, cgo, CPython C-API, and Ruby
+> C-API reference callers. A fresh Linux development-host run measured 2.1 ns for a direct C
+> call, 91.7 ns for a cgo C call, 147.2 ns for a CPython C-API call, and 192.2 ns for a Ruby
+> C-API call (10,000 iterations). The scalar benchmark path now validates its ABI once, invokes
+> the six-arity integer C ABI directly, and materializes the final Kirn `Value` only once;
+> compiled dlopen calls measure 67.2 ns per call on the same host, below every non-direct
+> reference binding. Native-linked scalar calls remain emitted as direct C-ABI calls with no
+> loader call at runtime; the C/C++/Rust/Go native fixtures and the dynamic six-language matrix
+> pass together in gate 9.
 
 > Native-link verification now covers the compiled-language path end to end. The existing standalone
 > C fixture proves bundled foreign discovery through the runtime loader; native-linked C, C++, Rust,

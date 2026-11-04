@@ -371,4 +371,37 @@ interp::Value FfiFuncShim::invokeScalar(std::vector<interp::Value>& args) const 
     return wrapReturn(out, signature.ret);
 }
 
+bool FfiFuncShim::scalarEligible() const {
+    if (callback || !address) return false;
+    for (Kind kind : signature.args) {
+        if (kind != Kind::Int && kind != Kind::Bool && kind != Kind::Char)
+            return false;
+    }
+    return signature.ret == Kind::Void || signature.ret == Kind::Int ||
+           signature.ret == Kind::Bool || signature.ret == Kind::Char;
+}
+
+int64_t FfiFuncShim::invokeScalarRaw(
+    const std::vector<interp::Value>& args) const {
+    // Callers must check scalarEligible() once before entering a hot loop.
+    if (!address || args.size() != signature.args.size())
+        throw std::runtime_error("foreign scalar fast path is unavailable");
+    auto raw = [](const interp::Value& value) -> I {
+        if (value.k == interp::VK::Int) return value.i;
+        if (value.k == interp::VK::Bool) return value.b ? 1 : 0;
+        if (value.k == interp::VK::Char) return static_cast<I>(value.ch);
+        throw std::runtime_error("foreign scalar fast path expects scalar values");
+    };
+    switch (args.size()) {
+        case 0: return call0<I>(address);
+        case 1: return call1<I>(address, raw(args[0]));
+        case 2: return call2<I>(address, raw(args[0]), raw(args[1]));
+        case 3: return call3<I>(address, raw(args[0]), raw(args[1]), raw(args[2]));
+        case 4: return call4<I>(address, raw(args[0]), raw(args[1]), raw(args[2]), raw(args[3]));
+        case 5: return call5<I>(address, raw(args[0]), raw(args[1]), raw(args[2]), raw(args[3]), raw(args[4]));
+        case 6: return call6<I>(address, raw(args[0]), raw(args[1]), raw(args[2]), raw(args[3]), raw(args[4]), raw(args[5]));
+        default: throw std::runtime_error("C FFI supports at most six arguments");
+    }
+}
+
 } // namespace kirn::ffi

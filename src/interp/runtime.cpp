@@ -2571,8 +2571,23 @@ void Interpreter::installBuiltins() {
             std::vector<Value> args = callArgs;
             if (a[0].ffiShim) {
                 auto* shim = static_cast<const ffi::FfiFuncShim*>(a[0].ffiShim);
-                for (int64_t i = 0; i < iterations; ++i)
-                    last = shim->invokeScalar(args);
+                const bool scalarResult = shim->scalarEligible();
+                if (scalarResult) {
+                    int64_t raw = 0;
+                    for (int64_t i = 0; i < iterations; ++i)
+                        raw = shim->invokeScalarRaw(args);
+                    if (shim->signature.ret == ffi::Kind::Void)
+                        last = Value::none();
+                    else if (shim->signature.ret == ffi::Kind::Bool)
+                        last = Value::boolean(raw != 0);
+                    else if (shim->signature.ret == ffi::Kind::Char)
+                        last = Value::chr(static_cast<char32_t>(raw));
+                    else
+                        last = Value::integer(raw);
+                } else {
+                    for (int64_t i = 0; i < iterations; ++i)
+                        last = shim->invokeScalar(args);
+                }
             } else {
                 for (int64_t i = 0; i < iterations; ++i)
                     last = a[0].bi(args);

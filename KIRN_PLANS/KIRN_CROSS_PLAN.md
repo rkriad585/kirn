@@ -1594,7 +1594,8 @@ a wrong arg count flagged.
 > provide repeatable FFI timing without process-start noise; `examples/x-ffi/bench_add.kn` is the
 > checked-in scalar call benchmark used by the integration gate.
 > `examples/x-ffi/bench_matrix.kn` extends this to compiled C/C++/Rust/Go and embedded
-> Python/Ruby paths, reporting per-call nanoseconds for each path in one interpreter process.
+> Python/Ruby paths, invoking each imported foreign callable directly with fixed arguments and
+> reporting per-call nanoseconds for each path in one interpreter process.
 
 **Goal:** harden build performance, diagnostics, and cross-platform robustness across all six
 languages.

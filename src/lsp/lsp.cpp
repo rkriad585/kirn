@@ -377,6 +377,32 @@ std::string inlayHintsResult(const std::string& source) {
     return out + "]";
 }
 
+std::string formatSourceLsp(const std::string& source) {
+    std::stringstream input(source), output;
+    std::string line; int indent = 0;
+    while (std::getline(input, line)) {
+        size_t first = line.find_first_not_of(" \t");
+        std::string text = first == std::string::npos ? std::string{} : line.substr(first);
+        if (!text.empty() && text.front() == '}') indent = std::max(0, indent - 1);
+        if (!text.empty()) output << std::string(static_cast<size_t>(indent) * 4, ' ') << text;
+        if (line.find('{') != std::string::npos && line.find('}') == std::string::npos) ++indent;
+        if (!input.eof()) output << '\n';
+    }
+    return output.str();
+}
+
+std::string codeActionsResult(const std::string& uri, const std::string& source) {
+    kirn::DiagEngine diags;
+    kirn::driver::frontEnd(uri, source, diags);
+    std::string actions = "["; bool first = true;
+    for (const auto& d : diags.diags()) for (const auto& fix : d.fixIts) {
+        if (!first) actions += ",";
+        first = false;
+        actions += "{\"title\":\"Apply Kirn fix\",\"kind\":\"quickfix\",\"edit\":{\"changes\":{" + Json{uri}.dump() + ":[{\"range\":{\"start\":{\"line\":" + std::to_string(fix.range.line ? fix.range.line - 1 : 0) + ",\"character\":" + std::to_string(fix.range.col ? fix.range.col - 1 : 0) + "},\"end\":{\"line\":" + std::to_string(fix.range.endLine ? fix.range.endLine - 1 : 0) + ",\"character\":" + std::to_string(fix.range.endCol ? fix.range.endCol - 1 : 0) + "}},\"newText\":" + Json{fix.replacement}.dump() + "}]}}}";
+    }
+    return actions + "]";
+}
+
 }  // namespace
 
 int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
@@ -423,7 +449,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
                 root = rootUriText.substr(7);
                 lint = readLintConfig(root);
             }
-            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":true},\"inlayHintProvider\":{\"resolveProvider\":false}}}");
+            reply("{\"capabilities\":{\"textDocumentSync\":{\"openClose\":true,\"change\":2},\"hoverProvider\":true,\"completionProvider\":{\"triggerCharacters\":[\".\"]},\"signatureHelpProvider\":{\"triggerCharacters\":[\"(\",\",\"]},\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":[\"variable\",\"function\",\"type\",\"keyword\",\"number\",\"string\"],\"tokenModifiers\":[\"declaration\",\"readonly\",\"mutable\"]},\"full\":true},\"inlayHintProvider\":{\"resolveProvider\":false},\"documentFormattingProvider\":true,\"codeActionProvider\":{\"codeActionKinds\":[\"quickfix\",\"source.fixAll\"]}}}");
         } else if (name == "initialized" || name == "$/cancelRequest") {
             continue;
         } else if (name == "textDocument/hover" && params) {
@@ -485,6 +511,15 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             const Json* doc = params->get("textDocument");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             reply(inlayHintsResult(open[uri]));
+        } else if (name == "textDocument/formatting" && params) {
+            const Json* doc = params->get("textDocument");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            std::string formatted = formatSourceLsp(open[uri]);
+            reply("[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":999999,\"character\":0}},\"newText\":" + Json{formatted}.dump() + "}]");
+        } else if (name == "textDocument/codeAction" && params) {
+            const Json* doc = params->get("textDocument");
+            std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
+            reply(codeActionsResult(uri, open[uri]));
         } else if (name == "textDocument/didOpen" && params) {
             const Json* doc = params->get("textDocument");
             if (doc) {

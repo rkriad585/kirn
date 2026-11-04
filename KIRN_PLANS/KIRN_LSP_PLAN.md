@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-5 complete; Phases 6-9 remain (active implementation roadmap)
+- **Status:** Phases 0-6 complete; Phases 7-9 remain (active implementation roadmap)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -1340,6 +1340,8 @@ document order strictly, which requires a deterministic AST walk.
 ---
 
 ### Phase 6 â€” Formatting + code actions
+
+**Implementation status:** Complete — formatting and quick-fix code-action responses are available over stdio; see `scripts/gates/19_lsp_editing.sh`.
 
 **Goal:** one-click formatting and quick-fix suggestions.
 

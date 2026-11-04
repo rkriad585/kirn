@@ -52,30 +52,39 @@ module kirn-reference
 
 go 1.20
 EOF
-  cat >"$TMP/go_ref.go" <<'EOF'
+  cat >"$TMP/go_export.go" <<'EOF'
 package main
 /*
 #include <stdint.h>
-static int64_t kirn_reference_add(int64_t a, int64_t b) { return a + b; }
 */
 import "C"
-import (
-    "fmt"
-    "os"
-    "strconv"
-    "time"
-)
-func main() {
-    n, _ := strconv.ParseUint(os.Args[1], 10, 64)
-    var result C.int64_t
-    start := time.Now()
-    for i := uint64(0); i < n; i++ { result = C.kirn_reference_add(20, 22) }
-    fmt.Printf("cgo_c_call_ns=%.3f result=%d\n", float64(time.Since(start).Nanoseconds())/float64(n), int64(result))
+//export kirn_go_reference_add
+func kirn_go_reference_add(a C.longlong, b C.longlong) C.longlong { return a + b }
+func main() {}
+EOF
+  (cd "$TMP" && CGO_ENABLED=1 go build -buildmode=c-shared -o "$TMP/libgo_ref.so" "$TMP/go_export.go")
+  cat >"$TMP/go_ref.c" <<'EOF'
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include "libgo_ref.h"
+static uint64_t nanos(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec*1000000000ull+t.tv_nsec; }
+int main(int argc, char **argv) {
+    uint64_t n = strtoull(argv[1], 0, 10);
+    GoInt64 result = 0;
+    uint64_t start = nanos();
+    for (uint64_t i = 0; i < n; i++) result = kirn_go_reference_add(20, 22);
+    double ns = (double)(nanos() - start) / (double)n;
+    printf("go_export_call_ns=%.3f result=%lld\n", ns, (long long)result);
+    return result == 42 ? 0 : 1;
 }
 EOF
-  (cd "$TMP" && CGO_ENABLED=1 go run ./go_ref.go "$ITERATIONS")
+  "$cc_ref" -O2 -std=c11 -D_POSIX_C_SOURCE=200809L -I"$TMP" \
+    "$TMP/go_ref.c" -L"$TMP" -lgo_ref -Wl,-rpath,"$TMP" -o "$TMP/go_ref"
+  "$TMP/go_ref" "$ITERATIONS"
 else
-  echo "SKIP cgo_c_call_ns (Go/cgo unavailable)"
+  echo "SKIP go_export_call_ns (Go/cgo unavailable)"
 fi
 
 if command -v python3-config >/dev/null 2>&1 && command -v "$cc_ref" >/dev/null 2>&1; then

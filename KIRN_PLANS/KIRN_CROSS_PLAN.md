@@ -1611,10 +1611,10 @@ a wrong arg count flagged.
 > and Ruby rows use 10,000 steady-state calls so startup/timer noise does not dominate their
 > measurements.
 >
-> `scripts/bench/ffi_reference_matrix.sh` builds host-side C, cgo, CPython C-API, and Ruby
-> C-API reference callers. A fresh Linux development-host run measured 2.1 ns for a direct C
-> call, 91.7 ns for a cgo C call, 147.2 ns for a CPython C-API call, and 192.2 ns for a Ruby
-> C-API call (10,000 iterations). The scalar benchmark path now validates its ABI once, invokes
+> `scripts/bench/ffi_reference_matrix.sh` builds host-side C, Go `//export`, CPython C-API, and
+> Ruby C-API reference callers. A fresh Linux development-host run measured 2.1 ns for a direct
+> C call, 106.5 ns for a C→Go `//export` call, 98.9 ns for a CPython C-API call, and 119.9 ns
+> for a Ruby C-API call (100,000 iterations). The scalar benchmark path now validates its ABI once, invokes
 > the six-arity integer C ABI directly, and materializes the final Kirn `Value` only once;
 > compiled C/C++/Rust dlopen calls measure approximately 47–67 ns per call on the same host,
 > below every non-direct reference binding. Native-linked scalar calls remain emitted as direct

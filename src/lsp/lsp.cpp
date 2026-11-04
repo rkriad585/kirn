@@ -80,7 +80,32 @@ class Parser {
         auto& v = std::get<std::string>(out.value);
         while (p < s.size() && s[p] != '"') {
             char c = s[p++];
-            if (c == '\\' && p < s.size()) { char e = s[p++]; if (e == 'n') v += '\n'; else if (e == 'r') v += '\r'; else if (e == 't') v += '\t'; else v += e; }
+            if (c == '\\' && p < s.size()) {
+                char e = s[p++];
+                if (e == 'n') v += '\n';
+                else if (e == 'r') v += '\r';
+                else if (e == 't') v += '\t';
+                else if (e == 'b') v += '\b';
+                else if (e == 'f') v += '\f';
+                else if (e == 'u' && p + 4 <= s.size()) {
+                    unsigned value = 0;
+                    for (int i = 0; i < 4; ++i) {
+                        char digit = s[p++];
+                        value = value * 16 + (digit >= '0' && digit <= '9' ? digit - '0' :
+                                              digit >= 'a' && digit <= 'f' ? digit - 'a' + 10 :
+                                              digit - 'A' + 10);
+                    }
+                    if (value < 0x80) v.push_back(static_cast<char>(value));
+                    else if (value < 0x800) {
+                        v.push_back(static_cast<char>(0xc0 | (value >> 6)));
+                        v.push_back(static_cast<char>(0x80 | (value & 0x3f)));
+                    } else {
+                        v.push_back(static_cast<char>(0xe0 | (value >> 12)));
+                        v.push_back(static_cast<char>(0x80 | ((value >> 6) & 0x3f)));
+                        v.push_back(static_cast<char>(0x80 | (value & 0x3f)));
+                    }
+                } else v += e;
+            }
             else v += c;
         }
         if (!take('"')) throw 1;

@@ -266,7 +266,8 @@ interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
         if (signature.ret == Kind::Bool) return interp::Value::boolean(out != 0);
         return interp::Value::integer(out);
     }
-    std::vector<interp::Value> callArgs = args;
+    const std::vector<interp::Value>* callArgs = &args;
+    std::vector<interp::Value> copiedArgs;
     std::vector<std::string> byteCopies;
     std::vector<std::vector<int64_t>> arrayCopies;
     std::vector<size_t> arrayIndices;
@@ -274,7 +275,11 @@ interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
     for (size_t i = 0; i < signature.args.size(); ++i) {
         if (signature.args[i] != Kind::Bytes || args[i].k != interp::VK::Bytes) continue;
         byteCopies.push_back(args[i].s);
-        callArgs[i] = interp::Value::str(byteCopies.back());
+        if (callArgs == &args) {
+            copiedArgs = args;
+            callArgs = &copiedArgs;
+        }
+        copiedArgs[i] = interp::Value::str(byteCopies.back());
     }
     for (size_t i = 0; i < signature.args.size(); ++i) {
         if (signature.args[i] != Kind::IntArray) continue;
@@ -288,7 +293,11 @@ interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
                 throw std::runtime_error("foreign array argument '" + name + "' expects list[Int]");
             copy.push_back(item.i);
         }
-        callArgs[i] = interp::Value::ffiPointer(copy.empty() ? nullptr : copy.data());
+        if (callArgs == &args) {
+            copiedArgs = args;
+            callArgs = &copiedArgs;
+        }
+        copiedArgs[i] = interp::Value::ffiPointer(copy.empty() ? nullptr : copy.data());
         arrayIndices.push_back(i);
     }
     auto finish = [&](interp::Value result) {
@@ -309,26 +318,26 @@ interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
     if (!ints && !floats)
         throw std::runtime_error("foreign function '" + name + "' mixes unsupported C ABI argument classes");
     if (signature.ret == Kind::Void) {
-        if (ints) callInteger<I>(address, callArgs, handles);
-        else callFloat<D>(address, callArgs);
+        if (ints) callInteger<I>(address, *callArgs, handles);
+        else callFloat<D>(address, *callArgs);
         return finish(interp::Value::none());
     }
     if (signature.ret == Kind::Float) {
-        D out = ints ? static_cast<D>(callInteger<I>(address, callArgs, handles))
-                     : callFloat<D>(address, callArgs);
+        D out = ints ? static_cast<D>(callInteger<I>(address, *callArgs, handles))
+                     : callFloat<D>(address, *callArgs);
         return finish(interp::Value::floating(out));
     }
     if (pointerLike(signature.ret)) {
-        I out = ints ? callInteger<I>(address, callArgs, handles)
-                     : static_cast<I>(callFloat<D>(address, callArgs));
+        I out = ints ? callInteger<I>(address, *callArgs, handles)
+                     : static_cast<I>(callFloat<D>(address, *callArgs));
         const char* text = reinterpret_cast<const char*>(out);
         if (!text) return finish(interp::Value::none());
         return finish(signature.ret == Kind::Bytes ? interp::Value::bytes(std::string(text))
                                                    : interp::Value::str(std::string(text)));
     }
     if (signature.ret == Kind::Handle) {
-        I out = ints ? callInteger<I>(address, callArgs, handles)
-                     : static_cast<I>(callFloat<D>(address, callArgs));
+        I out = ints ? callInteger<I>(address, *callArgs, handles)
+                     : static_cast<I>(callFloat<D>(address, *callArgs));
         if (!handles || out == 0) return finish(interp::Value::none());
         return finish(interp::Value::ffiHandleV(
             handles->add(reinterpret_cast<void*>(out), [](void* pointer) {
@@ -336,8 +345,8 @@ interp::Value FfiFuncShim::invoke(std::vector<interp::Value>& args) const {
             })));
     }
     if (signature.ret == Kind::Bool || signature.ret == Kind::Char || signature.ret == Kind::Int) {
-        if (ints) return finish(wrapReturn(callInteger<I>(address, callArgs, handles), signature.ret));
-        return finish(wrapReturn(static_cast<I>(callFloat<D>(address, callArgs)), signature.ret));
+        if (ints) return finish(wrapReturn(callInteger<I>(address, *callArgs, handles), signature.ret));
+        return finish(wrapReturn(static_cast<I>(callFloat<D>(address, *callArgs)), signature.ret));
     }
     throw std::runtime_error("unsupported foreign return type");
 }

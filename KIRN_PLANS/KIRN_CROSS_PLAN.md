@@ -1612,7 +1612,8 @@ a wrong arg count flagged.
 > `scripts/bench/ffi_reference_matrix.sh` now builds host-side C, cgo, CPython C-API, and Ruby
 > C-API reference callers. On the Linux development host it measured approximately 2 ns for a
 > direct C call, 109 ns for a cgo C call, 87 ns for a CPython C-API call, and 97 ns for a Ruby
-> C-API call (10,000 iterations). Kirn's current tree-walking FFI path is approximately 10–20 µs;
+> C-API call (10,000 iterations). After scalar argument-copy elimination, Kirn's current
+> tree-walking FFI path is approximately 4–7 µs;
 > therefore the ratified “below every reference binding” performance requirement remains an open
 > optimization task and is not claimed complete by the fixture matrix alone.
 

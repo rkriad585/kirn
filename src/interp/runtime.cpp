@@ -2564,9 +2564,18 @@ void Interpreter::installBuiltins() {
         const std::vector<Value> callArgs = *a[1].vec;
         Value last = Value::none();
         auto start = std::chrono::steady_clock::now();
-        for (int64_t i = 0; i < iterations; ++i) {
+        if (a[0].k == VK::Builtin) {
+            // Builtin/FFI shims consume their vector by reference. Reusing it
+            // avoids one allocator round-trip per scalar benchmark call while
+            // preserving the existing copy-back path for array arguments.
             std::vector<Value> args = callArgs;
-            last = callValue(a[0], std::move(args), 0, 0);
+            for (int64_t i = 0; i < iterations; ++i)
+                last = a[0].bi(args);
+        } else {
+            for (int64_t i = 0; i < iterations; ++i) {
+                std::vector<Value> args = callArgs;
+                last = callValue(a[0], std::move(args), 0, 0);
+            }
         }
         auto end = std::chrono::steady_clock::now();
         const auto nanos = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();

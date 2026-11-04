@@ -685,6 +685,38 @@ std::string identifierAt(const std::string& source, int line, int character) {
     return wordAt(source, line, character);
 }
 
+std::string qualifiedModuleAt(const std::string& source, int line, int character,
+                              const std::string& name) {
+    auto tokens = syntaxTokens(source, "<lsp>");
+    for (size_t i = 2; i < tokens.size(); ++i) {
+        const auto& token = tokens[i];
+        int col = token.col ? static_cast<int>(token.col) - 1 : 0;
+        if (token.kind != kirn::Tok::Ident || token.text != name ||
+            static_cast<int>(token.line) != line + 1 ||
+            character < col || character > col + static_cast<int>(name.size()))
+            continue;
+        if (tokens[i - 1].text == "." &&
+            tokens[i - 2].kind == kirn::Tok::Ident)
+            return tokens[i - 2].text;
+    }
+    return {};
+}
+
+std::vector<Occurrence> qualifiedOccurrences(const std::string& source,
+                                             const std::string& module,
+                                             const std::string& name) {
+    std::vector<Occurrence> out;
+    auto tokens = syntaxTokens(source, "<lsp>");
+    for (size_t i = 2; i < tokens.size(); ++i) {
+        if (tokens[i].kind != kirn::Tok::Ident || tokens[i].text != name ||
+            tokens[i - 1].text != "." || tokens[i - 2].text != module)
+            continue;
+        out.push_back({0, name.size(), static_cast<int>(tokens[i].line) - 1,
+                       static_cast<int>(tokens[i].col) - 1});
+    }
+    return out;
+}
+
 std::string definitionResult(const std::string& uri, const std::string& source, int line, int character) {
     std::string name = identifierAt(source, line, character);
     if (name.empty()) return "null";
@@ -823,8 +855,24 @@ std::string workspaceDefinition(const std::string& uri, const std::string& sourc
                                 int line, int character,
                                 const std::map<std::string, std::string>& documents) {
     std::string local = definitionResult(uri, source, line, character);
-    if (local != "null") return local;
     std::string name = identifierAt(source, line, character);
+    std::string module = qualifiedModuleAt(source, line, character, name);
+    if (!module.empty()) {
+        for (const auto& [otherUri, otherSource] : documents) {
+            if (std::filesystem::path(uriToPath(otherUri)).stem().string() != module)
+                continue;
+            for (const auto& decl : declarations(otherSource, otherUri)) {
+                if (decl.name != name) continue;
+                return "{\"uri\":" + Json{otherUri}.dump() +
+                       ",\"range\":{\"start\":{\"line\":" + std::to_string(decl.line) +
+                       ",\"character\":" + std::to_string(decl.character) +
+                       "},\"end\":{\"line\":" + std::to_string(decl.line) +
+                       ",\"character\":" + std::to_string(decl.character + static_cast<int>(name.size())) + "}}}";
+            }
+        }
+        return "null";
+    }
+    if (local != "null") return local;
     for (const auto& [otherUri, otherSource] : documents) {
         auto decls = declarations(otherSource, otherUri);
         auto it = std::find_if(decls.begin(), decls.end(), [&](const Declaration& decl) {
@@ -840,11 +888,25 @@ std::string workspaceDefinition(const std::string& uri, const std::string& sourc
 std::string workspaceReferences(const std::string& source, int line, int character,
                                const std::map<std::string, std::string>& documents) {
     std::string name = identifierAt(source, line, character); if (name.empty()) return "[]";
+    std::string module = qualifiedModuleAt(source, line, character, name);
     std::string out = "["; bool first = true;
-    for (const auto& [uri, text] : documents) for (const auto& hit : occurrences(text, name)) {
+    for (const auto& [uri, text] : documents) {
+        std::vector<Occurrence> hits;
+        if (!module.empty()) {
+            if (std::filesystem::path(uriToPath(uri)).stem().string() == module)
+                for (const auto& decl : declarations(text, uri))
+                    if (decl.name == name)
+                        hits.push_back({0, name.size(), decl.line, decl.character});
+            auto qualified = qualifiedOccurrences(text, module, name);
+            hits.insert(hits.end(), qualified.begin(), qualified.end());
+        } else {
+            hits = occurrences(text, name);
+        }
+        for (const auto& hit : hits) {
         if (!first) out += ",";
         first = false;
         out += "{\"uri\":" + Json{uri}.dump() + ",\"range\":{\"start\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character) + "},\"end\":{\"line\":" + std::to_string(hit.line) + ",\"character\":" + std::to_string(hit.character + static_cast<int>(hit.length)) + "}}}";
+        }
     }
     return out + "]";
 }
@@ -854,9 +916,21 @@ std::string workspaceRename(const std::string& source, int line, int character,
                             const std::map<std::string, std::string>& documents) {
     std::string name = identifierAt(source, line, character);
     if (name.empty() || !std::regex_match(newName, std::regex("[A-Za-z_][A-Za-z0-9_]*"))) return "null";
+    std::string module = qualifiedModuleAt(source, line, character, name);
     std::string changes = "{"; bool firstUri = true;
     for (const auto& [uri, text] : documents) {
-        auto hits = occurrences(text, name); if (hits.empty()) continue;
+        std::vector<Occurrence> hits;
+        if (!module.empty()) {
+            if (std::filesystem::path(uriToPath(uri)).stem().string() == module)
+                for (const auto& decl : declarations(text, uri))
+                    if (decl.name == name)
+                        hits.push_back({0, name.size(), decl.line, decl.character});
+            auto qualified = qualifiedOccurrences(text, module, name);
+            hits.insert(hits.end(), qualified.begin(), qualified.end());
+        } else {
+            hits = occurrences(text, name);
+        }
+        if (hits.empty()) continue;
         if (!firstUri) changes += ",";
         firstUri = false;
         changes += Json{uri}.dump() + ":["; bool first = true;

@@ -927,6 +927,9 @@ optimization passes, and the Phase 13 2x benchmark exit criterion remain open.
 Phase 14 progress: channel length now takes the same mutex as channel send/receive, removing
 the unsynchronized `q.size()` read from the runtime; `tests/vm_parity/sync_m9.kn` covers the
 locked snapshot after a worker sends and after a receive.
+Channel sends now deep-snapshot mutable vector/map/heap payload graphs (preserving aliases and
+cycles) while retaining shared channel/task/sync handles, so approved sendable containers do not
+share mutable backing storage across workers; `sync_m9.kn` verifies post-send mutation isolation.
 
 ---
 

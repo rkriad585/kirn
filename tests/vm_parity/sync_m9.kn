@@ -37,4 +37,19 @@ fn main() -> none {
     assert_eq(ch.len(), 2);
     assert_eq(ch.recv(), 1);
     assert_eq(ch.len(), 1);
+
+    # Channel sends snapshot mutable payloads instead of sharing their storage.
+    chList = chan[list[Int]](cap: 1);
+    payload = [7];
+    chList.send(payload);
+    payload[0] = 9;
+    received = chList.recv();
+    assert_eq(received[0], 7);
+
+    # The send snapshot also terminates on recursive payload graphs.
+    var cyclic: any = [];
+    cyclic.append(cyclic);
+    chAny = chan[any](cap: 1);
+    chAny.send(cyclic);
+    assert_eq(repr(chAny.recv()), "[[...]]");
 }

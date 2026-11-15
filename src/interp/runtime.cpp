@@ -1771,7 +1771,99 @@ static void numericAdd(Value& acc, const Value& item) {
 // channels
 // ---------------------------------------------------------------------------
 
+// Channel payloads cross worker boundaries.  Value's ordinary copy semantics
+// intentionally share mutable containers, which is useful inside one task but
+// would let a sender and receiver mutate the same vector/map/heap concurrently.
+// Take a graph-preserving snapshot at the channel boundary.  Runtime handles
+// (channels, tasks, locks, files, etc.) remain shared synchronization points;
+// mutable language data gets independent backing storage.
+struct SendClone {
+    std::unordered_map<const void*, std::shared_ptr<std::vector<Value>>> vecs;
+    std::unordered_map<const void*, std::shared_ptr<std::vector<std::pair<Value, Value>>>> maps;
+    std::unordered_map<const void*, std::shared_ptr<HeapObj>> heaps;
+};
+
+static Value cloneForSend(const Value& source, SendClone& state) {
+    Value out = source;
+    switch (source.k) {
+        case VK::ByteArray:
+            if (source.bstr) out.bstr = std::make_shared<std::string>(*source.bstr);
+            break;
+        case VK::View:
+            if (source.bstr)
+                out.bstr = std::make_shared<std::string>(*source.bstr);
+            break;
+        case VK::List:
+        case VK::Set:
+        case VK::Tuple:
+        case VK::Deque:
+        case VK::Gen: {
+            if (!source.vec) break;
+            auto it = state.vecs.find(source.vec.get());
+            if (it != state.vecs.end()) {
+                out.vec = it->second;
+                break;
+            }
+            out.vec = std::make_shared<std::vector<Value>>();
+            state.vecs.emplace(source.vec.get(), out.vec);
+            trackValueVec(out.vec);
+            out.vec->reserve(source.vec->size());
+            for (const auto& item : *source.vec)
+                out.vec->push_back(cloneForSend(item, state));
+            break;
+        }
+        case VK::Dict:
+        case VK::Counter: {
+            if (!source.map) break;
+            auto it = state.maps.find(source.map.get());
+            if (it != state.maps.end()) {
+                out.map = it->second;
+                break;
+            }
+            out.map = std::make_shared<std::vector<std::pair<Value, Value>>>();
+            state.maps.emplace(source.map.get(), out.map);
+            trackValueMap(out.map);
+            out.map->reserve(source.map->size());
+            for (const auto& item : *source.map)
+                out.map->push_back({cloneForSend(item.first, state),
+                                    cloneForSend(item.second, state)});
+            break;
+        }
+        case VK::Struct:
+        case VK::EnumV:
+        case VK::Result:
+            for (auto& field : out.fields)
+                field.second = cloneForSend(field.second, state);
+            for (auto& item : out.payload)
+                item = cloneForSend(item, state);
+            break;
+        case VK::Heap: {
+            if (!source.heap) break;
+            auto it = state.heaps.find(source.heap.get());
+            if (it != state.heaps.end()) {
+                out.heap = it->second;
+                break;
+            }
+            out.heap = std::make_shared<HeapObj>();
+            state.heaps.emplace(source.heap.get(), out.heap);
+            registerHeapObject(out.heap);
+            out.heap->typeName = source.heap->typeName;
+            out.heap->weakFields = source.heap->weakFields;
+            out.heap->fields.reserve(source.heap->fields.size());
+            for (const auto& field : source.heap->fields)
+                out.heap->fields.push_back({field.first,
+                                            cloneForSend(field.second, state)});
+            break;
+        }
+        default:
+            break;
+    }
+    return out;
+}
+
 void ChanImpl::send(Value v) {
+    SendClone clone;
+    v = cloneForSend(v, clone);
     std::unique_lock<std::mutex> lk(m);
     cv.wait(lk, [&] { return closed || q.size() < cap || cap == 0; });
     if (closed) panicHere("send on closed channel");

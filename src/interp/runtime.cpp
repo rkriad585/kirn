@@ -8208,6 +8208,12 @@ void Interpreter::execBlock(const std::vector<ast::StmtP>& body, Env env) {
 void Interpreter::exec(const Stmt& s, Env env) {
     if (g_currentTask && g_currentTask->aborted.load())
         throw SignalCancel{};
+    // A statement is the interpreter's mutation boundary.  Waking select
+    // waiters here lets guards over mutable containers use the same generation
+    // based condition variable as channels/tasks instead of a periodic poll.
+    struct SelectMutationPulse {
+        ~SelectMutationPulse() { notifySelectWaiters(); }
+    } selectMutationPulse;
     switch (s.kind) {
         case ast::StKind::Pass:
         case ast::StKind::Export:
@@ -14722,12 +14728,13 @@ Value Interpreter::selectExec(const Stmt& s, Env env) {
             execBlock(s.elseBody, makeChild(env));
             return Value::none();
         }
-        // A gate backed by shared mutable state has no notification source (it
-        // is evaluated once, before the loop), so it keeps the short poll.
-        // Everything else sleeps until a channel/task event or the nearest
-        // timer deadline.
+        // Mutable gates are woken by the interpreter statement-generation
+        // pulse above. Everything else sleeps until a channel/task event or
+        // the nearest timer deadline.
         if (hasGate) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            SelectBus& bus = selectBus();
+            std::unique_lock<std::mutex> lk(bus.m);
+            bus.cv.wait(lk, [&] { return bus.gen != seen; });
             continue;
         }
         SelectBus& bus = selectBus();

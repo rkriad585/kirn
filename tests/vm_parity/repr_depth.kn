@@ -1,0 +1,13 @@
+# vm_parity — repr must bound deep, acyclic container rendering as well as
+# detect recursive container identity cycles.
+fn main() -> none {
+    var nested = [0];
+    var i = 0;
+    while i < 256 {
+        nested = [nested];
+        i += 1;
+    }
+    rendered = repr(nested);
+    assert(rendered.contains("..."));
+    print(rendered.contains("..."));
+}

@@ -1350,7 +1350,14 @@ static std::string bytesData(const Value& v) {
     return std::string();
 }
 
-static std::string reprImpl(const Value& v, std::set<const void*>& active) {
+static constexpr int kReprMaxDepth = 128;
+
+static std::string reprImpl(const Value& v, std::set<const void*>& active,
+                            int depth) {
+    // Identity tracking handles cycles; a depth cap also protects rendering of
+    // huge acyclic graphs from exhausting the C++ call stack or producing an
+    // unbounded diagnostic/print string.
+    if (depth >= kReprMaxDepth) return "...";
     auto escBytes = [](const std::string& s) {
         std::string o = "b'";
         for (unsigned char c : s) {
@@ -1374,7 +1381,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             if (!active.insert(v.vec.get()).second) return "[...]";
             std::string o = "[";
             for (size_t i = 0; i < v.vec->size(); ++i)
-                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active);
+                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active, depth + 1);
             active.erase(v.vec.get());
             return o + "]";
         }
@@ -1383,7 +1390,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             if (!active.insert(v.vec.get()).second) return "(...)";
             std::string o = "(";
             for (size_t i = 0; i < v.vec->size(); ++i)
-                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active);
+                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active, depth + 1);
             if (v.vec->size() == 1) o += ",";
             active.erase(v.vec.get());
             return o + ")";
@@ -1393,7 +1400,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             if (!active.insert(v.vec.get()).second) return "{...}";
             std::string o = "{";
             for (size_t i = 0; i < v.vec->size(); ++i)
-                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active);
+                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active, depth + 1);
             active.erase(v.vec.get());
             return o + "}";
         }
@@ -1402,8 +1409,8 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             if (!active.insert(v.map.get()).second) return "{...}";
             std::string o = "{";
             for (size_t i = 0; i < v.map->size(); ++i)
-                o += (i ? ", " : "") + reprImpl((*v.map)[i].first, active) + ": " +
-                     reprImpl((*v.map)[i].second, active);
+                o += (i ? ", " : "") + reprImpl((*v.map)[i].first, active, depth + 1) + ": " +
+                     reprImpl((*v.map)[i].second, active, depth + 1);
             active.erase(v.map.get());
             return o + "}";
         }
@@ -1415,7 +1422,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             if (!active.insert(v.vec.get()).second) return "deque([...])";
             std::string o = "deque([";
             for (size_t i = 0; i < v.vec->size(); ++i)
-                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active);
+                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active, depth + 1);
             active.erase(v.vec.get());
             o += "]";
             if (v.i >= 0) o += ", maxlen=" + std::to_string(v.i);
@@ -1430,7 +1437,8 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
                 if (kv.second.k == VK::Int && kv.second.i == 0) continue;
                 if (!first) o += ", ";
                 first = false;
-                o += reprImpl(kv.first, active) + ": " + reprImpl(kv.second, active);
+                o += reprImpl(kv.first, active, depth + 1) + ": " +
+                     reprImpl(kv.second, active, depth + 1);
             }
             active.erase(v.map.get());
             return o + "})";
@@ -1439,7 +1447,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             std::string o = v.typeName + "(";
             for (size_t i = 0; i < v.fields.size(); ++i)
                 o += (i ? ", " : "") + v.fields[i].first + ": " +
-                     reprImpl(v.fields[i].second, active);
+                     reprImpl(v.fields[i].second, active, depth + 1);
             return o + ")";
         }
         case VK::Heap: {
@@ -1449,7 +1457,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             auto& f = v.heap->fields;
             for (size_t i = 0; i < f.size(); ++i)
                 o += (i ? ", " : "") + f[i].first + ": " +
-                     reprImpl(f[i].second, active);
+                     reprImpl(f[i].second, active, depth + 1);
             active.erase(v.heap.get());
             return o + ")";
         }
@@ -1458,7 +1466,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             if (!v.payload.empty()) {
                 o += "(";
                 for (size_t i = 0; i < v.payload.size(); ++i)
-                    o += (i ? ", " : "") + reprImpl(v.payload[i], active);
+                    o += (i ? ", " : "") + reprImpl(v.payload[i], active, depth + 1);
                 o += ")";
             }
             return o;
@@ -1467,14 +1475,14 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
             if (v.payload.empty())
                 return v.variant == "ok" ? "ok()" : "err()";
             return v.variant == "ok"
-                       ? "ok(" + reprImpl(v.payload[0], active) + ")"
-                       : "err(" + reprImpl(v.payload[0], active) + ")";
+                       ? "ok(" + reprImpl(v.payload[0], active, depth + 1) + ")"
+                       : "err(" + reprImpl(v.payload[0], active, depth + 1) + ")";
         case VK::Gen: {
             if (!v.vec) return "gen()";
             if (!active.insert(v.vec.get()).second) return "gen(...)";
             std::string o = "gen(";
             for (size_t i = 0; i < v.vec->size(); ++i)
-                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active);
+                o += (i ? ", " : "") + reprImpl((*v.vec)[i], active, depth + 1);
             active.erase(v.vec.get());
             return o + ")";
         }
@@ -1484,7 +1492,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active) {
 
 std::string repr(const Value& v) {
     std::set<const void*> active;
-    return reprImpl(v, active);
+    return reprImpl(v, active, 0);
 }
 
 bool truthy(const Value& v) {

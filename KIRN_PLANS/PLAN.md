@@ -938,6 +938,10 @@ The sync surface now derives `Mutex.locked()` from the mutex itself rather than 
 bookkeeping; `Once` waits for its selected callback before returning to peers; and floating
 `Atomic` swap/add/CAS use atomic exchange/CAS operations. `sync_m9.kn` exercises concurrent Once
 and floating-atomic updates through `WaitGroup.go`.
+`repr` now has an explicit 128-level depth cap in addition to identity-based cycle detection;
+`tests/vm_parity/repr_depth.kn` verifies a 256-level acyclic list renders safely with truncation.
+The local TSan corpus (`scripts/tsanall.sh`) passed all 91 examples with no race or lock-order
+reports, including `91_10k_crawler.kn`; the dedicated `sync_m9.kn` fixture also passes under TSan.
 
 ---
 

@@ -885,6 +885,9 @@ The new field-sensitive positive and same-field negative cases also pass on ASan
 Constant index projections now receive the same treatment (`items[0]` does not overlap
 `items[1]`), while dynamic indices remain conservative; `positive_disjoint_indices.kn` extends
 the gate to 32 passing checks.
+Closure capture now propagates local-borrow provenance through `CaptureRef` and rejects a
+`MakeClosure` that would retain the borrowed place; `negative_closure_capture.kn` extends the
+strict corpus to 33 passing checks.
 
 ---
 

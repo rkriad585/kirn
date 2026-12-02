@@ -1,0 +1,8 @@
+# Capturing a local reference in a closure may extend the referent beyond the
+# stack scope, so strict checking rejects the closure boundary.
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    f = fn () -> Int { return *p; };
+    print(f());
+}

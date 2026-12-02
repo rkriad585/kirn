@@ -285,7 +285,8 @@ struct Checker {
                     if (in.op == Op::Store) {
                         uint32_t local = 0;
                         if (localIndex(in, local)) locals.erase(local);
-                    } else if (in.op == Op::Load || in.op == Op::Move) {
+                    } else if (in.op == Op::Load || in.op == Op::Move ||
+                               in.op == Op::CaptureRef) {
                         uint32_t local = 0;
                         if (localIndex(in, local)) locals.insert(local);
                     }
@@ -317,7 +318,8 @@ struct Checker {
                 if (in.op == Op::Store) {
                     uint32_t local = 0;
                     if (localIndex(in, local)) locals.erase(local);
-                } else if (in.op == Op::Load || in.op == Op::Move) {
+                } else if (in.op == Op::Load || in.op == Op::Move ||
+                           in.op == Op::CaptureRef) {
                     uint32_t local = 0;
                     if (localIndex(in, local)) locals.insert(local);
                 }
@@ -398,11 +400,19 @@ struct Checker {
                                    ? state.localBorrows[local]
                                    : State::Borrow{};
                     }
+                    if (in.op == Op::CaptureRef) {
+                        uint32_t local = 0;
+                        return localIndex(in, local) &&
+                               local < state.localBorrows.size()
+                                   ? state.localBorrows[local]
+                                   : State::Borrow{};
+                    }
                     const bool carriesBorrow =
                         in.op == Op::Cast || in.op == Op::Index || in.op == Op::Field ||
                         in.op == Op::MakeList || in.op == Op::MakeSet ||
                         in.op == Op::MakeTuple || in.op == Op::MakeDict ||
                         in.op == Op::MakeStruct || in.op == Op::MakeEnum ||
+                        in.op == Op::MakeClosure ||
                         in.op == Op::Aggregate || in.op == Op::Phi;
                     if (carriesBorrow) {
                         State::Borrow joined;
@@ -464,6 +474,11 @@ struct Checker {
                 }
                 if (in.result != NO_VALUE && in.result < state.valueBorrows.size())
                     state.valueBorrows[in.result] = resultBorrow;
+
+                if (in.op == Op::MakeClosure && resultBorrow.active) {
+                    bad(in, "borrow captured by a closure; the referent may outlive its scope",
+                        &resultBorrow.origin, "borrow created here");
+                }
 
                 if (in.op == Op::Store && !in.args.empty()) {
                     uint32_t local = 0;

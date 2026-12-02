@@ -31,6 +31,13 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
             out7=$(cd "$T7/app" && timeout "$WATCH" "$KIRN" run "$T7/app" 2>&1); c7=$?
             if [ "$c7" = 0 ] && echo "$out7" | grep -q "hi from pats, world!"; then report PASS "consume .pat" "$out7"
             else report FAIL "consume .pat" "rc=$c7: $out7"; fi
+            printf '[pats."mypat"]\nrepo = "%s"\n' "$T7/mypat" > "$T7/registry.toml"
+            if (cd "$T7/app" && KIRN_REGISTRY="$T7/registry.toml" "$KIRN" install mypat >/dev/null 2>&1) &&
+               [ -f "$T7/app/pats/mypat/code/pin.kn" ]; then
+                report PASS "private registry" "local registry override resolved"
+            else
+                report FAIL "private registry" "KIRN_REGISTRY override failed"
+            fi
             cp "$PUBLISHED" "$T7/tampered.pat"
             printf 'tampered\n' >> "$T7/tampered.pat"
             cp "$PUBLISHED.sha256" "$T7/tampered.pat.sha256"

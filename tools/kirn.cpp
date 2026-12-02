@@ -995,6 +995,9 @@ bool parsePkgRef(const std::string& raw, PkgRef& ref) {
 // pipeline expects ("https://" + spec + ".git")
 static std::string patUrl(const std::string& repo) {
     std::string u = repo;
+    if (fs::path(u).is_absolute() || u.rfind("./", 0) == 0 ||
+        u.rfind("../", 0) == 0 || u.rfind("file://", 0) == 0)
+        return u;
     if (u.find('/') != std::string::npos && u.rfind("github.com/", 0) != 0)
         u = "github.com/" + u;
     return u;
@@ -1030,12 +1033,30 @@ enumPats(const Doc& d) {
 // (github.com/pats-regestry/pats -> registry.toml, [pats."<name>"] sections)
 bool lookupRegistry(const std::string& name, std::string& url) {
     const std::string cache = ".pats-regestry.toml";
-    // refresh the cached registry copy; fall back to it when offline
-    std::system("curl -s --max-time 15 -o .pats-regestry.toml "
-                "https://raw.githubusercontent.com/pats-regestry/pats/main/"
-                "registry.toml");
     std::string text;
-    if (!readFile(cache, text)) return false;
+    const char* configured = std::getenv("KIRN_REGISTRY");
+    if (configured && *configured) {
+        const fs::path source(configured);
+        if (fs::is_regular_file(source)) {
+            if (!readFile(source.string(), text)) return false;
+        } else {
+            std::string endpoint = configured;
+            while (!endpoint.empty() && endpoint.back() == '/') endpoint.pop_back();
+            if (endpoint.size() < 5 || endpoint.substr(endpoint.size() - 5) != ".toml")
+                endpoint += "/registry.toml";
+            const std::string command =
+                "curl -fsSL --max-time 15 -o \"" + cache + "\" \"" +
+                endpoint + "\"";
+            if (std::system(command.c_str()) != 0) return false;
+            if (!readFile(cache, text)) return false;
+        }
+    } else {
+        // Refresh the default cache; keep the last good copy when offline.
+        std::system("curl -fsSL --max-time 15 -o .pats-regestry.toml "
+                    "https://raw.githubusercontent.com/pats-regestry/pats/main/"
+                    "registry.toml");
+        if (!readFile(cache, text)) return false;
+    }
     Doc d = kirn::tomlmini::parse(text);
     for (const auto& [pname, kv] : enumPats(d)) {
         if (pname != name) continue;
@@ -1311,8 +1332,13 @@ static bool resolveRaw(const std::string& raw, PkgRef& ref) {
                       << "  browse: https://github.com/pats-regestry/pats\n";
             return false;
         }
-        ref.kind = PkgRef::Kind::Git;
-        ref.spec = url;
+        if (fs::is_directory(url)) {
+            ref.kind = PkgRef::Kind::Path;
+            ref.spec = fs::absolute(url).string();
+        } else {
+            ref.kind = PkgRef::Kind::Git;
+            ref.spec = url;
+        }
         ref.destName = raw;
         return true;
     }

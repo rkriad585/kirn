@@ -54,14 +54,13 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
             out7=$(cd "$T7/app" && timeout "$WATCH" "$KIRN" run "$T7/app" 2>&1); c7=$?
             if [ "$c7" = 0 ] && echo "$out7" | grep -q "hi from pats, world!"; then report PASS "consume .pat" "$out7"
             else report FAIL "consume .pat" "rc=$c7: $out7"; fi
-            printf '[pats."mypat"]\nrepo = "%s"\n' "$T7/mypat" > "$T7/registry.toml"
-            if (cd "$T7/app" && KIRN_REGISTRY="$T7/registry.toml" "$KIRN" install mypat >/dev/null 2>&1) &&
+            if (cd "$T7/app" && KIRN_REGISTRY="$T7/registry/registry.toml" "$KIRN" install mypat >/dev/null 2>&1) &&
                [ -f "$T7/app/pats/mypat/code/pin.kn" ]; then
-                report PASS "private registry" "local registry override resolved"
+                report PASS "private registry" "published artifact resolved"
             else
                 report FAIL "private registry" "KIRN_REGISTRY override failed"
             fi
-            if (cd "$T7/app" && KIRN_REGISTRY="$T7/registry.toml" "$KIRN" list online 2>/dev/null | grep -q '^mypat'); then
+            if (cd "$T7/app" && KIRN_REGISTRY="$T7/registry/registry.toml" "$KIRN" list online 2>/dev/null | grep -q '^mypat'); then
                 report PASS "registry browse" "local registry listed"
             else
                 report FAIL "registry browse" "KIRN_REGISTRY browse failed"

@@ -1024,7 +1024,7 @@ struct PkgRef {
     std::string spec;      // normalized repo path or local dir
     std::string tag;
     std::string destName;  // directory name under pats/ or ~/.kirn/pats
-    enum class Kind { Path, Git } kind = Kind::Git;
+    enum class Kind { Path, Git, Artifact } kind = Kind::Git;
 };
 
 bool parsePkgRef(const std::string& raw, PkgRef& ref) {
@@ -1118,13 +1118,14 @@ enumPats(const Doc& d) {
     return out;
 }
 
-bool loadRegistryText(std::string& text) {
+bool loadRegistryText(std::string& text, fs::path* sourceRoot = nullptr) {
     const std::string cache = ".pats-regestry.toml";
     const char* configured = std::getenv("KIRN_REGISTRY");
     if (configured && *configured) {
         const fs::path source(configured);
         if (fs::is_regular_file(source)) {
             if (!readFile(source.string(), text)) return false;
+            if (sourceRoot) *sourceRoot = source.parent_path();
         } else {
             std::string endpoint = configured;
             while (!endpoint.empty() && endpoint.back() == '/') endpoint.pop_back();
@@ -1148,12 +1149,21 @@ bool loadRegistryText(std::string& text) {
 
 // resolve a bare library name through the Pats Registry
 // (github.com/pats-regestry/pats -> registry.toml, [pats."<name>"] sections)
-bool lookupRegistry(const std::string& name, std::string& url) {
+bool lookupRegistry(const std::string& name, std::string& url,
+                    std::string* artifact = nullptr) {
     std::string text;
-    if (!loadRegistryText(text)) return false;
+    fs::path sourceRoot;
+    if (!loadRegistryText(text, &sourceRoot)) return false;
     Doc d = kirn::tomlmini::parse(text);
     for (const auto& [pname, kv] : enumPats(d)) {
         if (pname != name) continue;
+        if (artifact) artifact->clear();
+        auto a = kv.find("artifact");
+        if (a != kv.end() && !a->second.empty() && !sourceRoot.empty()) {
+            fs::path candidate = sourceRoot / a->second;
+            if (fs::is_regular_file(candidate))
+                *artifact = fs::absolute(candidate).string();
+        }
         auto u = kv.find("repo");
         if (u != kv.end() && !u->second.empty()) {
             url = patUrl(u->second);
@@ -1304,6 +1314,8 @@ static void installPkgDeps(const Manifest& pkg, const fs::path& pkgDir,
 //          ./pats/bin, global ~/.kirn/apps/bin (+ PATH entry for global)
 int installOne(const PkgRef& ref, const std::string& raw, bool global_,
                bool record, int depth) {
+    if (ref.kind == PkgRef::Kind::Artifact)
+        return installPatBundle(ref.spec, global_);
     fs::path base = pkgBase(global_);
     const fs::path libDest = pkgBase(global_) / ref.destName;
     const fs::path appBin = appsBinDir(global_);
@@ -1450,13 +1462,17 @@ static bool resolveRaw(const std::string& raw, PkgRef& ref) {
         !raw.empty() && raw[0] != '.' && !fs::is_directory(raw);
     if (isBareName) {
         std::string url;
-        if (!lookupRegistry(raw, url)) {
+        std::string artifact;
+        if (!lookupRegistry(raw, url, &artifact)) {
             std::cerr << "kirn install: '" << raw
                       << "' not found in the Pats Registry\n"
                       << "  browse: https://github.com/pats-regestry/pats\n";
             return false;
         }
-        if (fs::is_directory(url)) {
+        if (!artifact.empty()) {
+            ref.kind = PkgRef::Kind::Artifact;
+            ref.spec = artifact;
+        } else if (fs::is_directory(url)) {
             ref.kind = PkgRef::Kind::Path;
             ref.spec = fs::absolute(url).string();
         } else {

@@ -989,6 +989,9 @@ Registry lookup also accepts `KIRN_REGISTRY` as either a local `registry.toml`
 path or a remote registry endpoint, while the default registry keeps its
 offline cache fallback. The package gate resolves a local registry entry
 (`5 passed`).
+The same gate now covers the CJE application stages (`kirn build`, `kirn test .`,
+and `kirn bench . 1`) before runtime consumption; the complete gate reports
+`8 passed`.
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 

@@ -28,6 +28,21 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
             if [ -f "$T7/app/pats/mypat/code/pin.kn" ] && [ -f "$T7/app/pats/mypat/kirn.toml" ]; then report PASS "install .pat" "pats/mypat"
             else report FAIL "install .pat" "destination pats/mypat missing"; fi
             printf 'import mypat;\nfn main() -> none { print(mypat.hello("world")); }\n' > "$T7/app/code/main.kn"
+            if (cd "$T7/app" && "$KIRN" build >/dev/null 2>&1); then
+                report PASS "app build" "standalone application built"
+            else
+                report FAIL "app build" "kirn build failed"
+            fi
+            if (cd "$T7/app" && "$KIRN" test . >/dev/null 2>&1); then
+                report PASS "app test" "project tests passed"
+            else
+                report FAIL "app test" "kirn test failed"
+            fi
+            if (cd "$T7/app" && "$KIRN" bench . 1 >/dev/null 2>&1); then
+                report PASS "app bench" "single-run benchmark completed"
+            else
+                report FAIL "app bench" "kirn bench failed"
+            fi
             out7=$(cd "$T7/app" && timeout "$WATCH" "$KIRN" run "$T7/app" 2>&1); c7=$?
             if [ "$c7" = 0 ] && echo "$out7" | grep -q "hi from pats, world!"; then report PASS "consume .pat" "$out7"
             else report FAIL "consume .pat" "rc=$c7: $out7"; fi

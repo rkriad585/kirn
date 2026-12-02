@@ -962,6 +962,9 @@ MIR expressions before liveness DCE; `tests/mir/optimizer_cse.kn` and `scripts/g
 cover the pass while preserving the unoptimized dump.
 The same pipeline now forwards conservative integer identity expressions (`x+0`, `x*1`, zero
 shifts, and related bitwise identities); `tests/mir/optimizer_identity.kn` covers the rewrite.
+Small pure direct scalar calls are now inlined after constant propagation, including their
+alloca/store/load parameter plumbing; `tests/mir/optimizer_inline.kn` covers the non-constant
+caller-parameter case.
 
 Phase 14 progress: channel length now takes the same mutex as channel send/receive, removing
 the unsynchronized `q.size()` read from the runtime; `tests/vm_parity/sync_m9.kn` covers the

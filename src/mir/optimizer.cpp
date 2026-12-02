@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <string>
@@ -451,6 +453,115 @@ size_t simplifyIntegerIdentities(Func& f) {
     return changed;
 }
 
+size_t inlinePureScalarCalls(Program& p) {
+    std::unordered_map<hir::DeclId, const Func*> functions;
+    for (const Func& f : p.funcs)
+        if (f.decl != hir::NO_DECL) functions.emplace(f.decl, &f);
+
+    size_t changed = 0;
+    for (Func& caller : p.funcs) {
+        for (Block& block : caller.blocks) {
+            for (size_t index = 0; index < block.insts.size(); ++index) {
+                Inst& call = block.insts[index];
+                if (call.op != Op::Call || call.result == NO_VALUE ||
+                    call.calleeDecl == hir::NO_DECL || call.args.empty()) continue;
+                auto fit = functions.find(call.calleeDecl);
+                if (fit == functions.end()) continue;
+                const Func& callee = *fit->second;
+                if (callee.blocks.size() != 1 ||
+                    call.args.size() != callee.paramValues.size() + 1) continue;
+
+                std::vector<Type> typeMap(callee.types.size(), NO_VALUE);
+                std::function<Type(Type)> mapType = [&](Type type) -> Type {
+                    if (type == NO_VALUE || type >= callee.types.size()) return type;
+                    if (typeMap[type] != NO_VALUE) return typeMap[type];
+                    TypeEntry entry = callee.types[type];
+                    for (Type& arg : entry.args) arg = mapType(arg);
+                    entry.inner = mapType(entry.inner);
+                    Type mapped = caller.internType(entry);
+                    typeMap[type] = mapped;
+                    return mapped;
+                };
+
+                std::vector<Value> values(callee.valueTypes.size(), NO_VALUE);
+                bool valid = true;
+                for (size_t i = 0; i < callee.paramValues.size(); ++i) {
+                    Value parameter = callee.paramValues[i];
+                    if (parameter >= values.size()) { valid = false; break; }
+                    values[parameter] = call.args[i + 1];
+                }
+                std::unordered_map<uint32_t, Value> locals;
+                std::vector<Inst> cloned;
+                Value result = NO_VALUE;
+                for (const Inst& source : callee.blocks.front().insts) {
+                    if (source.op == Op::Alloca) continue;
+                    if (source.op == Op::Store && source.args.size() == 1) {
+                        char* end = nullptr;
+                        unsigned long local = std::strtoul(source.opName.c_str(), &end, 10);
+                        if (!end || *end != '\0' || values[source.args[0]] == NO_VALUE) {
+                            valid = false; break;
+                        }
+                        locals[static_cast<uint32_t>(local)] = values[source.args[0]];
+                        continue;
+                    }
+                    if (source.op == Op::Load && source.result != NO_VALUE) {
+                        char* end = nullptr;
+                        unsigned long local = std::strtoul(source.opName.c_str(), &end, 10);
+                        auto found = end && *end == '\0'
+                            ? locals.find(static_cast<uint32_t>(local)) : locals.end();
+                        if (found == locals.end() || source.result >= values.size()) {
+                            valid = false; break;
+                        }
+                        values[source.result] = found->second;
+                        continue;
+                    }
+                    if (source.op == Op::Ret) {
+                        if (source.args.size() != 1 || source.args[0] >= values.size() ||
+                            values[source.args[0]] == NO_VALUE) valid = false;
+                        else result = values[source.args[0]];
+                        break;
+                    }
+                    if (source.op != Op::Const && source.op != Op::Unary &&
+                        source.op != Op::Binary && source.op != Op::Cast) {
+                        valid = false; break;
+                    }
+                    Inst copy = source;
+                    copy.args.clear();
+                    copy.argTypes.clear();
+                    for (Value operand : source.args) {
+                        if (operand >= values.size() || values[operand] == NO_VALUE) {
+                            valid = false; break;
+                        }
+                        copy.args.push_back(values[operand]);
+                    }
+                    if (!valid || source.result == NO_VALUE || source.result >= values.size()) {
+                        valid = false; break;
+                    }
+                    copy.type = mapType(source.type);
+                    for (Type type : source.argTypes) copy.argTypes.push_back(mapType(type));
+                    copy.result = caller.newValue(copy.type, copy.span);
+                    values[source.result] = copy.result;
+                    cloned.push_back(std::move(copy));
+                }
+                if (!valid || result == NO_VALUE) continue;
+                if (result == NO_VALUE) continue;
+                // The cloned list is in source order; convert the original call
+                // to a forwarding cast so all existing uses keep their SSA id.
+                block.insts[index].op = Op::Cast;
+                block.insts[index].args = {result};
+                block.insts[index].argTypes = {caller.valueTypes[result]};
+                block.insts[index].calleeDecl = hir::NO_DECL;
+                block.insts.insert(block.insts.begin() + static_cast<std::ptrdiff_t>(index),
+                                   std::make_move_iterator(cloned.begin()),
+                                   std::make_move_iterator(cloned.end()));
+                index += cloned.size();
+                ++changed;
+            }
+        }
+    }
+    return changed;
+}
+
 }  // namespace
 
 size_t optimizeConstants(Program& p) {
@@ -540,6 +651,7 @@ size_t optimizeConstants(Program& p) {
         changed += eliminateCommonScalarExpressions(f);
         changed += eliminateDeadScalarCode(f);
     }
+    changed += inlinePureScalarCalls(p);
     return changed;
 }
 

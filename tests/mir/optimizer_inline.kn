@@ -1,0 +1,13 @@
+# Phase 13 optimizer fixture: a small pure direct call is inlined even when
+# its caller parameter is not a compile-time constant.
+fn add(a: Int, b: Int) -> Int {
+    return a + b;
+}
+
+fn use(x: Int) -> Int {
+    return add(x, 2);
+}
+
+fn main() -> none {
+    print(use(40));
+}

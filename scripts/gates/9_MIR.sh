@@ -158,6 +158,19 @@ else
     report FAIL "MIR integer identities" "expected identity binaries to disappear from optimized MIR"
 fi
 
+INLINE_OPT="$ROOT/tests/mir/optimizer_inline.kn"
+inline_dump="$TMP/optimizer-inline-opt.mir"
+if "$KN" rt --opt "$INLINE_OPT" >"$inline_dump" 2>&1; then
+    inline_use="$(sed -n '/func use /,/func main /p' "$inline_dump")"
+else
+    inline_use=""
+fi
+if [[ "$inline_use" == *binary* && "$inline_use" != *"call : Int64"* ]]; then
+    report PASS "MIR scalar inlining" "--opt clones a small pure direct call"
+else
+    report FAIL "MIR scalar inlining" "expected pure call removal and cloned scalar binary"
+fi
+
 BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
 branch_unopt="$TMP/optimizer-branch-unopt.mir"
 branch_opt="$TMP/optimizer-branch-opt.mir"

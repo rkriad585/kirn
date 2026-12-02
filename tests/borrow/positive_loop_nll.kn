@@ -1,0 +1,12 @@
+# A borrow used at the top of a loop may end before a later mutation in the
+# same iteration and after the loop has exited.
+fn main() -> none {
+    var x = 0;
+    p = &x;
+    while x < 1 {
+        print(*p);
+        break;
+    }
+    x = 2;
+    print(x);
+}

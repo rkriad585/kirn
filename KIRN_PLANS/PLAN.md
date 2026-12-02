@@ -872,7 +872,13 @@ from hiding a caller's local borrow in an aggregate place.
 CFG joins now preserve soundness when different incoming paths carry borrows from different local
 places: the merged unknown-origin region conservatively protects every possible local instead of
 matching no local. `negative_branch_join_alias.kn` covers mutation after such a branch join, and
-the Phase-12 gate reports 28 passing checks.
+the Phase-12 gate reports 28 passing checks. Loop/back-edge validation now covers both release after
+the final derived use (`positive_loop_nll.kn`) and mutation before a later loop use
+(`negative_loop_alias.kn`); the expanded strict gate reports 30 passing checks. The strict gate
+also passes on the ASan build; the full 89-example ASan
+corpus also passes with leak detection disabled because this sandbox runs under ptrace, while the
+unmodified leak-detecting script remains an environment limitation rather than an application
+sanitizer report.
 
 ---
 

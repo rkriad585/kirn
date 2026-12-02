@@ -1,0 +1,10 @@
+# A loop back-edge must not erase a borrow that is still used later in the
+# iteration; mutation before that use remains an aliasing violation.
+fn main() -> none {
+    var x = 0;
+    p = &x;
+    while x < 1 {
+        x = 1;
+        print(*p);
+    }
+}

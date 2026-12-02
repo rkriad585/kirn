@@ -991,7 +991,8 @@ offline cache fallback. The package gate resolves a local registry entry
 (`5 passed`).
 The same gate now covers the CJE application stages (`kirn build`, `kirn test .`,
 and `kirn bench . 1`) before runtime consumption; the complete gate reports
-`8 passed`.
+`8 passed`. Registry browsing now uses the same `KIRN_REGISTRY` source as
+installation; the complete package/CJE gate reports `9 passed`.
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 

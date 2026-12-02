@@ -53,6 +53,11 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
             else
                 report FAIL "private registry" "KIRN_REGISTRY override failed"
             fi
+            if (cd "$T7/app" && KIRN_REGISTRY="$T7/registry.toml" "$KIRN" list online 2>/dev/null | grep -q '^mypat'); then
+                report PASS "registry browse" "local registry listed"
+            else
+                report FAIL "registry browse" "KIRN_REGISTRY browse failed"
+            fi
             cp "$PUBLISHED" "$T7/tampered.pat"
             printf 'tampered\n' >> "$T7/tampered.pat"
             cp "$PUBLISHED.sha256" "$T7/tampered.pat.sha256"

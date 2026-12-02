@@ -1029,11 +1029,8 @@ enumPats(const Doc& d) {
     return out;
 }
 
-// resolve a bare library name through the Pats Registry
-// (github.com/pats-regestry/pats -> registry.toml, [pats."<name>"] sections)
-bool lookupRegistry(const std::string& name, std::string& url) {
+bool loadRegistryText(std::string& text) {
     const std::string cache = ".pats-regestry.toml";
-    std::string text;
     const char* configured = std::getenv("KIRN_REGISTRY");
     if (configured && *configured) {
         const fs::path source(configured);
@@ -1057,6 +1054,14 @@ bool lookupRegistry(const std::string& name, std::string& url) {
                     "registry.toml");
         if (!readFile(cache, text)) return false;
     }
+    return true;
+}
+
+// resolve a bare library name through the Pats Registry
+// (github.com/pats-regestry/pats -> registry.toml, [pats."<name>"] sections)
+bool lookupRegistry(const std::string& name, std::string& url) {
+    std::string text;
+    if (!loadRegistryText(text)) return false;
     Doc d = kirn::tomlmini::parse(text);
     for (const auto& [pname, kv] : enumPats(d)) {
         if (pname != name) continue;
@@ -1589,14 +1594,9 @@ int cmdClone(const std::string& spec, bool full) {
 // ---------------------------------------------------------------------------
 
 int cmdListOnline() {
-    const std::string cache = ".pats-regestry.toml";
-    std::system("curl -s --max-time 15 -o .pats-regestry.toml "
-                "https://raw.githubusercontent.com/pats-regestry/pats/main/"
-                "registry.toml");
     std::string text;
-    if (!readFile(cache, text)) {
-        std::cerr << "kirn list online: cannot reach "
-                     "raw.githubusercontent.com/pats-regestry/pats\n";
+    if (!loadRegistryText(text)) {
+        std::cerr << "kirn list online: cannot load configured registry\n";
         return 1;
     }
     Doc d = kirn::tomlmini::parse(text);

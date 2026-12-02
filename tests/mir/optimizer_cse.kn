@@ -1,0 +1,5 @@
+# Phase 13 local CSE fixture: repeated pure scalar expressions collapse to one
+# definition after --opt, while the ordinary MIR remains unchanged.
+fn main() -> none {
+    print(1 + 2, 1 + 2);
+}

@@ -136,6 +136,18 @@ else
     report FAIL "MIR constant-call specialization" "expected parameterized direct call to fold to int:42"
 fi
 
+CSE_OPT="$ROOT/tests/mir/optimizer_cse.kn"
+cse_unopt="$TMP/optimizer-cse-unopt.mir"
+cse_opt="$TMP/optimizer-cse-opt.mir"
+if "$KN" rt "$CSE_OPT" >"$cse_unopt" 2>&1 &&
+   "$KN" rt --opt "$CSE_OPT" >"$cse_opt" 2>&1 &&
+   [ "$(grep -c 'binary' "$cse_unopt")" -ge 2 ] &&
+   [ "$(grep -c 'int:3' "$cse_opt")" -eq 1 ]; then
+    report PASS "MIR local CSE" "--opt shares repeated pure scalar expressions"
+else
+    report FAIL "MIR local CSE" "expected two default binaries and one optimized int:3 definition"
+fi
+
 BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
 branch_unopt="$TMP/optimizer-branch-unopt.mir"
 branch_opt="$TMP/optimizer-branch-opt.mir"

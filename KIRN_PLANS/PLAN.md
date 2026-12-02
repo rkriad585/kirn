@@ -957,6 +957,9 @@ reverse-implementation precedence and dynamic fallback behavior.
 `docs/BENCHMARKS.md` (Kirn 7.206 ms, Rust 7.933 ms, Go 13.476 ms in the recorded sample).
 These numbers are explicitly AOT evidence, not JIT evidence; JIT compilation, broader
 optimization passes, and the Phase 13 2x benchmark exit criterion remain open.
+The optional optimizer now also performs local common-subexpression elimination for pure scalar
+MIR expressions before liveness DCE; `tests/mir/optimizer_cse.kn` and `scripts/gates/9_MIR.sh`
+cover the pass while preserving the unoptimized dump.
 
 Phase 14 progress: channel length now takes the same mutex as channel send/receive, removing
 the unsynchronized `q.size()` read from the runtime; `tests/vm_parity/sync_m9.kn` covers the

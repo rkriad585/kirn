@@ -341,6 +341,63 @@ size_t eliminateDeadScalarCode(Func& f) {
     return removedCount;
 }
 
+bool commonExpression(const Inst& in) {
+    return in.result != NO_VALUE &&
+           (in.op == Op::Const || in.op == Op::Unary || in.op == Op::Binary ||
+            in.op == Op::Cast);
+}
+
+std::string commonExpressionKey(const Inst& in) {
+    std::string key = std::to_string(static_cast<unsigned>(in.op)) + ":" +
+                      std::to_string(in.type) + ":" + in.opName;
+    for (Value arg : in.args) key += ":" + std::to_string(arg);
+    return key;
+}
+
+// Local value numbering for pure scalar expressions. Restricting the table to
+// one block gives the same dominance guarantee as LLVM's local CSE without
+// needing a second CFG analysis: the first expression dominates every later
+// instruction in that block and its successors. Calls, stores, and memory
+// reads are deliberately excluded; the existing liveness DCE then removes the
+// now-unused duplicate definitions.
+size_t eliminateCommonScalarExpressions(Func& f) {
+    std::unordered_map<std::string, Value> available;
+    std::vector<Value> replacement(f.valueTypes.size(), NO_VALUE);
+    size_t changed = 0;
+    for (Block& block : f.blocks) {
+        available.clear();
+        for (Inst& in : block.insts) {
+            for (Value& arg : in.args)
+                if (arg < replacement.size() && replacement[arg] != NO_VALUE)
+                    arg = replacement[arg];
+            for (auto& incoming : in.incoming)
+                if (incoming.val < replacement.size() &&
+                    replacement[incoming.val] != NO_VALUE)
+                    incoming.val = replacement[incoming.val];
+            if (!commonExpression(in)) continue;
+            const std::string key = commonExpressionKey(in);
+            auto [it, inserted] = available.emplace(key, in.result);
+            if (!inserted && it->second != in.result) {
+                replacement[in.result] = it->second;
+                ++changed;
+            }
+        }
+    }
+    if (changed == 0) return 0;
+    for (Block& block : f.blocks) {
+        for (Inst& in : block.insts) {
+            for (Value& arg : in.args)
+                if (arg < replacement.size() && replacement[arg] != NO_VALUE)
+                    arg = replacement[arg];
+            for (auto& incoming : in.incoming)
+                if (incoming.val < replacement.size() &&
+                    replacement[incoming.val] != NO_VALUE)
+                    incoming.val = replacement[incoming.val];
+        }
+    }
+    return changed;
+}
+
 }  // namespace
 
 size_t optimizeConstants(Program& p) {
@@ -426,6 +483,7 @@ size_t optimizeConstants(Program& p) {
         } while (progress);
         f.rebuildSuccs();
         changed += pruneUnreachableBlocks(f);
+        changed += eliminateCommonScalarExpressions(f);
         changed += eliminateDeadScalarCode(f);
     }
     return changed;

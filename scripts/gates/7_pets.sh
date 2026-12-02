@@ -20,7 +20,11 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
         (cd "$T7" && "$KIRN" new app >/dev/null 2>&1)
         if (cd "$T7/mypat" && KIRNCACHE="$T7/cache" "$KIRN" publish >/dev/null 2>&1) &&
            PUBLISHED=$(find "$T7/cache" -name '*.pat' -print -quit) &&
-           [ -n "$PUBLISHED" ] && (cd "$T7/app" && "$KIRN" install "$PUBLISHED" >/dev/null 2>&1); then
+           [ -n "$PUBLISHED" ] &&
+           [ -f "$PUBLISHED.sha256" ] && [ -f "$PUBLISHED.toml" ] &&
+           grep -q 'schema = "kirn.package.v1"' "$PUBLISHED.toml" &&
+           grep -q 'sha256 = ' "$PUBLISHED.toml" &&
+           (cd "$T7/app" && "$KIRN" install "$PUBLISHED" >/dev/null 2>&1); then
             if [ -f "$T7/app/pats/mypat/code/pin.kn" ] && [ -f "$T7/app/pats/mypat/kirn.toml" ]; then report PASS "install .pat" "pats/mypat"
             else report FAIL "install .pat" "destination pats/mypat missing"; fi
             printf 'import mypat;\nfn main() -> none { print(mypat.hello("world")); }\n' > "$T7/app/code/main.kn"

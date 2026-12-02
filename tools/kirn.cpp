@@ -610,8 +610,30 @@ int cmdPublish() {
         std::cerr << "kirn publish: cannot write SHA-256 sidecar\n";
         return 1;
     }
+    std::string digest;
+    if (!sha256File(cached, digest)) {
+        std::cerr << "kirn publish: cannot hash cached artifact\n";
+        return 1;
+    }
+    // Keep registry-facing metadata deterministic and independent of the
+    // local cache layout. A future remote registry can upload this document
+    // together with the artifact and checksum without re-reading the source.
+    std::ostringstream metadata;
+    metadata << "schema = \"kirn.package.v1\"\n"
+             << "name = " << kirn::tomlmini::quote(m.name) << "\n"
+             << "version = " << kirn::tomlmini::quote(m.version) << "\n"
+             << "type = " << kirn::tomlmini::quote(m.type.empty() ? "pat" : m.type) << "\n"
+             << "artifact = " << kirn::tomlmini::quote(cached.filename().string()) << "\n"
+             << "sha256 = " << kirn::tomlmini::quote(digest) << "\n";
+    fs::path manifest = cached;
+    manifest += ".toml";
+    if (!writeFile(manifest, metadata.str())) {
+        std::cerr << "kirn publish: cannot write package metadata\n";
+        return 1;
+    }
     std::cout << "published " << cached << "\n"
-              << "checksum " << sum << "\n";
+              << "checksum " << sum << "\n"
+              << "metadata " << manifest << "\n";
     return 0;
 }
 

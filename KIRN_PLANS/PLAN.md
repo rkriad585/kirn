@@ -980,10 +980,11 @@ reports, including `91_10k_crawler.kn`; the dedicated `sync_m9.kn` fixture also 
 ### Phase 15 progress checkpoint (2026-12-02)
 
 The published `.pat` path now has artifact-integrity verification: `kirn publish`
-writes a canonical dependency-free SHA-256 sidecar, and installing a `.pat`
-requires a valid adjacent sidecar before unpacking. Mismatches report both
-expected and actual digests. The package gate exercises publish → install →
-consume and rejects a byte-tampered artifact (`4 passed`).
+writes a canonical dependency-free SHA-256 sidecar plus deterministic
+`kirn.package.v1` metadata, and installing a `.pat` requires a valid adjacent
+sidecar before unpacking. Mismatches report both expected and actual digests.
+The package gate exercises publish → install → consume and rejects a byte-
+tampered artifact (`4 passed`).
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 

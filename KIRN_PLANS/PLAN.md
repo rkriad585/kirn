@@ -997,6 +997,8 @@ copies the artifact, checksum, and metadata and updates `registry.toml` with
 the package version and digest; the gate validates those registry outputs.
 Installing a `.pat` now also records a `source = "pat"` lock entry with its
 version and 64-character checksum; the package gate asserts that provenance.
+Published metadata now also records the resolved `entry_point` and emits
+declared dependency specifications in deterministic TOML when present.
 The same gate now covers the CJE application stages (`kirn build`, `kirn test .`,
 and `kirn bench . 1`) before runtime consumption; the complete gate reports
 `8 passed`. Registry browsing now uses the same `KIRN_REGISTRY` source as

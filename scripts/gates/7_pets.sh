@@ -28,6 +28,7 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
            [ -f "$T7/registry/registry.toml" ] &&
            grep -q '\[pats."mypat"\]' "$T7/registry/registry.toml" &&
            grep -q 'schema = "kirn.package.v1"' "$PUBLISHED.toml" &&
+           grep -q 'entry_point = ' "$PUBLISHED.toml" &&
            grep -q 'sha256 = ' "$PUBLISHED.toml" &&
            (cd "$T7/app" && "$KIRN" install "$PUBLISHED" >/dev/null 2>&1); then
             if [ -f "$T7/app/pats/mypat/code/pin.kn" ] && [ -f "$T7/app/pats/mypat/kirn.toml" ] &&

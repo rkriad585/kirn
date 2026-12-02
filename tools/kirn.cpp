@@ -655,8 +655,20 @@ int cmdPublish() {
              << "name = " << kirn::tomlmini::quote(m.name) << "\n"
              << "version = " << kirn::tomlmini::quote(m.version) << "\n"
              << "type = " << kirn::tomlmini::quote(m.type.empty() ? "pat" : m.type) << "\n"
+             << "entry_point = " << kirn::tomlmini::quote(resolveEntry(m, ".")) << "\n"
              << "artifact = " << kirn::tomlmini::quote(cached.filename().string()) << "\n"
              << "sha256 = " << kirn::tomlmini::quote(digest) << "\n";
+    if (!m.deps.empty()) {
+        metadata << "\n[dependencies]\n";
+        for (const auto& [name, spec] : m.deps) {
+            auto value = spec.find("version");
+            if (value == spec.end()) value = spec.find("git");
+            if (value == spec.end()) value = spec.find("path");
+            if (value != spec.end())
+                metadata << kirn::tomlmini::quote(name) << " = "
+                         << kirn::tomlmini::quote(value->second) << "\n";
+        }
+    }
     fs::path manifest = cached;
     manifest += ".toml";
     if (!writeFile(manifest, metadata.str())) {

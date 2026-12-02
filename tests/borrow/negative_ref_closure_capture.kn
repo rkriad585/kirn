@@ -1,0 +1,12 @@
+# A reference parameter captured by a nested closure escapes the call even if
+# the outer function itself returns an owned scalar.
+fn capture_ref(p: &Int) -> Int {
+    f = fn () -> Int { return *p; };
+    return 0;
+}
+
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    print(capture_ref(p));
+}

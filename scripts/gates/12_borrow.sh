@@ -86,6 +86,7 @@ for spec in \
     "negative_ref_aggregate_return.kn:borrow passed to a call" \
     "negative_ref_field_store.kn:borrow passed to a call" \
     "negative_ref_index_store.kn:borrow passed to a call" \
+    "negative_ref_closure_capture.kn:borrow passed to a call" \
     "negative_branch_join_alias.kn:cannot mutate a local while it is borrowed" \
     "negative_loop_alias.kn:cannot mutate a local while it is borrowed" \
     "negative_closure_capture.kn:borrow captured by a closure" \

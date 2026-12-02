@@ -207,6 +207,16 @@ struct Checker {
                     for (Value arg : in.args)
                         if (tainted(arg)) return false;
                 }
+                if (in.op == Op::CaptureRef && in.result != NO_VALUE) {
+                    uint32_t local = 0;
+                    if (localIndex(in, local) &&
+                        (local == paramLocal || taintedLocals.count(local)))
+                        taintedValues.insert(in.result);
+                }
+                if (in.op == Op::MakeClosure) {
+                    for (Value arg : in.args)
+                        if (tainted(arg)) return false;
+                }
                 if (in.op == Op::Phi || in.op == Op::Cast ||
                     in.op == Op::Index || in.op == Op::Field ||
                     in.op == Op::MakeList || in.op == Op::MakeSet ||

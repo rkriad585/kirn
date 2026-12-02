@@ -893,6 +893,9 @@ new stack borrow into an existing environment; `negative_envstore_capture.kn` co
 environment escape and extends the gate to 34 passing checks.
 `BucketPark` is now treated as another runtime-managed escape boundary; `negative_bucket_escape.kn`
 extends the strict gate to 35 passing checks.
+Reference-parameter escape summaries now also reject `CaptureRef`/`MakeClosure` paths, so a callee
+cannot hide a caller's borrow in a nested closure while returning an owned value;
+`negative_ref_closure_capture.kn` extends the gate to 36 passing checks.
 
 ---
 

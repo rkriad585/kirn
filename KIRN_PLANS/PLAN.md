@@ -898,6 +898,8 @@ cannot hide a caller's borrow in a nested closure while returning an owned value
 `negative_ref_closure_capture.kn` extends the gate to 36 passing checks.
 The same reference-parameter summary now treats `BucketPark` as an escape, covered by
 `negative_ref_bucket_escape.kn`, extending the gate to 37 passing checks.
+Comprehension results now preserve borrow provenance through their generated aggregate operands;
+`negative_comprehension_escape.kn` extends the gate to 38 passing checks.
 
 ---
 

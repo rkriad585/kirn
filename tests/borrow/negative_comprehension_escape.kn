@@ -1,0 +1,8 @@
+# Comprehension results retain reference provenance; the generated aggregate
+# cannot hide a local borrow from the later escape check.
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    items = [p for i in [0]];
+    print(items);
+}

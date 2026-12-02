@@ -226,7 +226,7 @@ struct Checker {
                     in.op == Op::MakeList || in.op == Op::MakeSet ||
                     in.op == Op::MakeTuple || in.op == Op::MakeDict ||
                     in.op == Op::MakeStruct || in.op == Op::MakeEnum ||
-                    in.op == Op::Aggregate)
+                    in.op == Op::Aggregate || in.op == Op::Comprehension)
                     markResultFromArgs(in);
                 // Dereferencing a reference produces its pointee, not another
                 // reference, so Unary `*` deliberately does not propagate taint.
@@ -432,7 +432,8 @@ struct Checker {
                         in.op == Op::MakeTuple || in.op == Op::MakeDict ||
                         in.op == Op::MakeStruct || in.op == Op::MakeEnum ||
                         in.op == Op::MakeClosure ||
-                        in.op == Op::Aggregate || in.op == Op::Phi;
+                        in.op == Op::Aggregate || in.op == Op::Comprehension ||
+                        in.op == Op::Phi;
                     if (carriesBorrow) {
                         State::Borrow joined;
                         bool found = false;

@@ -491,6 +491,13 @@ struct Checker {
                         &resultBorrow.origin, "borrow created here");
                 }
 
+                if (in.op == Op::BucketPark && !in.args.empty()) {
+                    const auto borrow = state.borrow(in.args.front());
+                    if (borrow.active)
+                        bad(in, "borrow cannot escape into bucket storage",
+                            &borrow.origin, "borrow created here");
+                }
+
                 if (in.op == Op::Store && !in.args.empty()) {
                     uint32_t local = 0;
                     const bool isLocalStore = localIndex(in, local);

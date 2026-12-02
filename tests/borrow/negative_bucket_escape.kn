@@ -1,0 +1,8 @@
+# Bucket storage is runtime-managed and may outlive the stack place, so a
+# proven local borrow cannot be parked there.
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    bucket parked = p;
+    print(parked);
+}

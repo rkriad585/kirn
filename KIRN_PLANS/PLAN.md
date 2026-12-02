@@ -891,6 +891,8 @@ strict corpus to 33 passing checks.
 Captured local slots are also tracked after closure creation, so a later `Store` cannot write a
 new stack borrow into an existing environment; `negative_envstore_capture.kn` covers this delayed
 environment escape and extends the gate to 34 passing checks.
+`BucketPark` is now treated as another runtime-managed escape boundary; `negative_bucket_escape.kn`
+extends the strict gate to 35 passing checks.
 
 ---
 

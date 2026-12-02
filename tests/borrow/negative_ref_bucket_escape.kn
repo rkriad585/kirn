@@ -1,0 +1,11 @@
+# A reference parameter parked by a callee escapes the caller's stack place.
+fn park_ref(p: &Int) -> Int {
+    bucket parked = p;
+    return 0;
+}
+
+fn main() -> none {
+    var x = 1;
+    p = &x;
+    print(park_ref(p));
+}

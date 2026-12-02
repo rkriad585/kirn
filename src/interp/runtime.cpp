@@ -14904,6 +14904,7 @@ void Interpreter::enableVm() {
     vmProg_ = std::make_unique<vm::CompileResult>(
         vm::compileProgram(program_->body, mainFn, uf, bi, mod));
     vmProfileEnabled_ = envGet("KIRN_VM_PROFILE") != nullptr;
+    vmJitEnabled_ = envGet("KIRN_VM_JIT") != nullptr;
     if (const char* configured = envGet("KIRN_VM_HOT_THRESHOLD")) {
         char* end = nullptr;
         unsigned long long threshold = std::strtoull(configured, &end, 10);
@@ -14940,6 +14941,8 @@ void Interpreter::dumpVmProfile() const {
     for (const auto& [name, calls] : counts)
         std::cerr << "vm profile " << name << " calls=" << calls
                   << " hot=" << (calls >= vmHotThreshold_ ? "yes" : "no") << "\n";
+    if (vmJitEnabled_)
+        std::cerr << "vm jit quickened=" << vmQuickenedCode_.size() << "\n";
 }
 
 const vm::VmFunction* Interpreter::vmFuncFor(const Stmt* fn) const {
@@ -15037,11 +15040,37 @@ Value Interpreter::makeEnumVPos(const std::string& enumName,
 }
 
 Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
-    if (vmProfileEnabled_) {
+    std::shared_ptr<const std::vector<vm::Ins>> quickened;
+    if (vmProfileEnabled_ || vmJitEnabled_) {
         std::lock_guard<std::mutex> lock(vmProfileM_);
-        ++vmCallCounts_[vf.name];
+        const uint64_t calls = ++vmCallCounts_[vf.name];
+        if (vmJitEnabled_ && calls >= vmHotThreshold_) {
+            auto found = vmQuickenedCode_.find(&vf);
+            if (found == vmQuickenedCode_.end()) {
+                auto code = std::make_shared<std::vector<vm::Ins>>(vf.code);
+                for (auto& ins : *code) {
+                    if (ins.op != vm::OP_BINARY || ins.a < 0 ||
+                        static_cast<size_t>(ins.a) >= vf.strConsts.size()) continue;
+                    const std::string& op = vf.strConsts[static_cast<size_t>(ins.a)];
+                    if (op == "+") ins.op = vm::OP_BINARY_ADD;
+                    else if (op == "-") ins.op = vm::OP_BINARY_SUB;
+                    else if (op == "*") ins.op = vm::OP_BINARY_MUL;
+                    else if (op == "/") ins.op = vm::OP_BINARY_DIV;
+                    else if (op == "%" || op == "mod") ins.op = vm::OP_BINARY_MOD;
+                    else if (op == "**" || op == "pow") ins.op = vm::OP_BINARY_POW;
+                    else if (op == "<") ins.op = vm::OP_LT;
+                    else if (op == "<=") ins.op = vm::OP_LE;
+                    else if (op == ">") ins.op = vm::OP_GT;
+                    else if (op == ">=") ins.op = vm::OP_GE;
+                    else if (op == "==") ins.op = vm::OP_EQ;
+                    else if (op == "!=") ins.op = vm::OP_NE;
+                }
+                found = vmQuickenedCode_.emplace(&vf, std::move(code)).first;
+            }
+            quickened = found->second;
+        }
     }
-    const auto& code = vf.code;
+    const auto& code = quickened ? *quickened : vf.code;
     const auto& SCC = vf.strConsts;
     const auto& K = vf.constants;
 

@@ -316,9 +316,12 @@ public:
     bool vmEnabled_ = false;
     bool gcEnabled_ = false;
     bool vmProfileEnabled_ = false;
+    bool vmJitEnabled_ = false;
     uint64_t vmHotThreshold_ = 1000;
     mutable std::mutex vmProfileM_;
     std::unordered_map<std::string, uint64_t> vmCallCounts_;
+    std::unordered_map<const vm::VmFunction*, std::shared_ptr<const std::vector<vm::Ins>>>
+        vmQuickenedCode_;
     void dumpVmProfile() const;
     const vm::VmFunction* vmFuncFor(const Stmt* fn) const;
     Value vmRunBody(const vm::VmFunction& vf, Env fenv);

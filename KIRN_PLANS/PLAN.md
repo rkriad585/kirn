@@ -950,6 +950,10 @@ casts before DCE; the branch fixture verifies that dead-arm instructions are abs
 The VM now has an opt-in, thread-safe hot-path profile (`KIRN_VM_PROFILE=1` with
 `KIRN_VM_HOT_THRESHOLD`) that reports deterministic function call counts; `tests/vm_parity/profile_hot.kn`
 and gate 4 verify the profile source needed by a future tiered JIT.
+With `KIRN_VM_JIT=1`, the same threshold now performs an opt-in baseline tier: hot VM functions
+receive a cloned bytecode stream with generic arithmetic/comparison operations quickened to the
+existing specialized opcodes; gate 4 verifies one hot function is quickened while the default VM
+remains unchanged.
 Struct and heap method dispatch now caches the resolved method and defining
 environment by `{type, method}` after the first lookup, while retaining the existing
 reverse-implementation precedence and dynamic fallback behavior.

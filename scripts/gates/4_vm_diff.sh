@@ -62,6 +62,15 @@ else
     report FAIL "VM hot-path profiling" "expected deterministic tick call count and hot threshold report"
 fi
 
+jit_out="$TMP/vm-jit"
+if KIRN_VM_PROFILE=1 KIRN_VM_JIT=1 KIRN_VM_HOT_THRESHOLD=2 "$CR" \
+       "$ROOT/tests/vm_parity/profile_hot.kn" >"$jit_out" 2>&1 &&
+   grep -q '^vm jit quickened=1$' "$jit_out"; then
+    report PASS "VM baseline tiering" "hot VM bytecode receives specialized arithmetic opcodes"
+else
+    report FAIL "VM baseline tiering" "expected one quickened hot VM function"
+fi
+
 GATE_END=$(date +%s)
 GATE_DUR=$((GATE_END - GATE_START))
 GATE_M=$((GATE_DUR / 60))

@@ -1,0 +1,7 @@
+# Require every workflow action, including first-party actions, to use a
+# full-length immutable commit SHA.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin

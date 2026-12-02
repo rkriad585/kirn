@@ -1000,6 +1000,8 @@ removal, job timeouts, native Linux ARM release builds, and OIDC-separated PyPI
 publication. YAML parsing and the bundled strict/deep workflow lint pass with
 zero errors; local `actionlint` and `zizmor` are unavailable, and no GitHub
 runner execution has been claimed.
+Dependabot’s weekly grouped action updates and `.github/zizmor.yml` hash-pin
+policy are now present and parse successfully.
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 

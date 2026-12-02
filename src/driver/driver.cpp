@@ -1342,7 +1342,7 @@ int cmdPreprocess(const std::vector<std::string>& args, const char* toolName) {
               std::cout << "usage: " << toolName << " rt [--strict] [--opt] <file.kn>\n"
                         << "  lower through HIR to MIR, verify the CFG, print the dump\n"
                         << "  --strict also runs the MIR borrow checker\n"
-                        << "  --opt folds safe scalar constants in MIR\n";
+                        << "  --opt runs conservative scalar optimization passes in MIR\n";
               return 0;
           }
           if (a == "--strict") { strict = true; continue; }

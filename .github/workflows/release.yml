@@ -20,7 +20,7 @@ on:
         default: ""
 
 permissions:
-  contents: read
+  {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -29,13 +29,16 @@ concurrency:
 jobs:
   meta:
     name: resolve version
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
       publish: ${{ steps.v.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - id: v
         env:
@@ -68,6 +71,7 @@ jobs:
     name: ${{ matrix.target }}
     needs: meta
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     permissions:
       contents: read
     strategy:
@@ -78,25 +82,34 @@ jobs:
           # Linux and Windows use x64 hosted runners for native/cross builds;
           # macOS uses macos-latest and clang's sibling-architecture support.
           - target: linux-amd64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             mode: native
             runner_target: linux-amd64
+            cc: ""
+            sysroot: ""
           - target: linux-arm64
-            os: ubuntu-latest
-            mode: cross
-            cc: aarch64-linux-gnu-g++
-            sysroot: /usr/aarch64-linux-gnu
+            os: ubuntu-24.04-arm
+            mode: native
+            runner_target: linux-arm64
+            cc: ""
+            sysroot: ""
           - target: darwin-amd64
-            os: macos-latest
+            os: macos-15-intel
             mode: cross
+            cc: ""
+            sysroot: ""
           - target: darwin-arm64
-            os: macos-latest
+            os: macos-15
             mode: native
             runner_target: darwin-arm64
+            cc: ""
+            sysroot: ""
           - target: windows-amd64
-            os: windows-latest
+            os: windows-2025
             mode: native
             runner_target: windows-amd64
+            cc: ""
+            sysroot: ""
           - target: windows-arm64
             # windows-latest moved to the Visual Studio 2026 image in June 2026;
             # windows-2022 still ships VS 2022 plus the MSVC ARM64 tools. The
@@ -104,20 +117,18 @@ jobs:
             # whatever Visual Studio the runner has - this pin only keeps the
             # toolset stable. A preflight step below fails with a clear message
             # if the ARM64 tools ever disappear from the image.
-            os: windows-2022
+            os: windows-11-arm
             # vcpkg's arm64-windows-static libraries are MSVC ABI libraries.
             # Build them with the hosted Visual Studio ARM64 generator instead
             # of mixing them with LLVM-MinGW's incompatible CRT.
             mode: msvc-cross
+            cc: ""
+            sysroot: ""
 
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up QEMU for Linux ARM64
-        if: matrix.target == 'linux-arm64'
-        uses: docker/setup-qemu-action@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          platforms: arm64
+          persist-credentials: false
 
       # ubuntu-latest ships cmake; the Arch/macOS images do not guarantee it.
       - name: Ensure cmake
@@ -161,6 +172,14 @@ jobs:
           # triplets and keep kirn.exe/kirnc.exe self-contained.
           vcpkg install openssl:x64-windows-static zlib:x64-windows-static sqlite3:x64-windows-static --clean-after-build
 
+      - name: Install Linux libraries
+        if: startsWith(matrix.target, 'linux-')
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libssl-dev zlib1g-dev libsqlite3-dev
+
       - name: Install native macOS libraries
         if: startsWith(matrix.target, 'darwin-')
         shell: bash
@@ -200,18 +219,6 @@ jobs:
           CXXFLAGS: ${{ startsWith(matrix.target, 'windows-') && '-bigobj' || '' }}
         run: |
           set -euo pipefail
-          if [ "$TARGET" = linux-arm64 ]; then
-            docker run --rm --platform linux/arm64 \
-              -v "$GITHUB_WORKSPACE:/work" ubuntu:24.04 bash -lc '
-                set -eu
-                export DEBIAN_FRONTEND=noninteractive
-                apt-get update
-                apt-get install -y cmake ninja-build g++ libssl-dev zlib1g-dev libsqlite3-dev
-                cmake -S /work -B /work/build -DCMAKE_BUILD_TYPE=Release
-                cmake --build /work/build --target kirn kirnc -j "$(nproc)"
-              '
-            exit 0
-          fi
           case "$MODE" in
             native)
               if [ "$TARGET" = windows-amd64 ]; then
@@ -580,7 +587,7 @@ jobs:
       # archive). Patterns that match nothing on a given OS are fine;
       # if-no-files-found only errors when none of them match.
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kirn-${{ matrix.target }}
           path: |
@@ -596,7 +603,8 @@ jobs:
   termux:
     name: termux-${{ matrix.target }}
     needs: meta
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     permissions:
       contents: read
     strategy:
@@ -610,9 +618,11 @@ jobs:
             image: x86_64
             platform: linux/amd64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Set up QEMU for Termux architectures
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: all
       - name: Build Kirn and kirnc in Termux Docker
@@ -672,7 +682,7 @@ jobs:
               cp "$workroot/build/kirnc" "/work/dist/kirnc-termux-$target"
             '
       - name: Upload Termux artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kirn-termux-${{ matrix.target }}
           path: |
@@ -683,7 +693,8 @@ jobs:
 
   release:
     name: publish release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: [meta, build, termux]
     if: needs.meta.outputs.publish == 'true'
     permissions:
@@ -691,10 +702,12 @@ jobs:
     steps:
       # Needed to publish install.sh / install.ps1 as release assets. gh is still
       # given --repo below so it never depends on the checkout's remote.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Download all target artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           pattern: kirn-*
@@ -748,7 +761,7 @@ jobs:
             echo 'Linux and macOS:'
             echo
             echo '```sh'
-            echo "curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/installer.sh | sh"
+            echo "curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/installer.sh -o kirn-installer.sh && sh kirn-installer.sh"
             echo '```'
             echo
             echo 'Windows (PowerShell):'

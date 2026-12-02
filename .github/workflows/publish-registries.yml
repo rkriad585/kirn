@@ -25,7 +25,8 @@ jobs:
       startsWith(github.event.workflow_run.head_branch, 'v0.0.1-b')) ||
       (github.event_name == 'workflow_dispatch' &&
       (startsWith(inputs.ref, 'v0.0.1-b') || inputs.ref == 'main'))
-    runs-on: windows-latest
+    runs-on: windows-2025
+    timeout-minutes: 20
     steps:
       - name: Wait for release completion
         shell: pwsh
@@ -45,10 +46,11 @@ jobs:
             'publish=true' >> $env:GITHUB_OUTPUT
           }
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.credentials.outputs.publish == 'true'
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.event.workflow_run.head_sha }}
+          persist-credentials: false
 
       - name: Verify package versions
         if: steps.credentials.outputs.publish == 'true'

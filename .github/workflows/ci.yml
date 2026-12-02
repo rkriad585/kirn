@@ -6,14 +6,19 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   release-contract:
     name: release/version contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Check version and release tag contract
         shell: bash
         run: |
@@ -31,11 +36,14 @@ jobs:
   # equivalent, and it is the job that proves `cmake --build` output - not just
   # a locally hand-rolled build - still passes the whole corpus.
   corpus:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Configure
         run: cmake -S . -B build
@@ -134,20 +142,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: 'stable'
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: '3.3'
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (branch/non-semver ref: updates must be bumped by hand)
       - name: Install Unix FFI build dependencies
         shell: bash
         run: |
@@ -166,9 +177,12 @@ jobs:
         run: bash scripts/gates/9_ffi.sh
 
   build-test:
-    runs-on: windows-latest
+    runs-on: windows-2025
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Install Windows libraries
         shell: pwsh
@@ -194,16 +208,16 @@ jobs:
         run: cmake --build build --config Debug
 
       - name: Install foreign toolchains
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: '3.3'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: 'stable'
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (branch/non-semver ref: updates must be bumped by hand)
 
       - name: Corpus (examples/*.kn)
         shell: pwsh
@@ -244,7 +258,7 @@ jobs:
           exit 0
 
       - name: Upload tools
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kirn-tools
           # The Debug build links vcpkg's dynamic x64-windows triplet, so the
@@ -259,16 +273,19 @@ jobs:
           if-no-files-found: error
 
   cross-arm64:
-    runs-on: windows-latest
+    runs-on: windows-2025
+    timeout-minutes: 60
     needs: build-test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # flattened by the artifact: lands at build\kirn.exe, build\kirnrun.exe
       # (kirn resolves its runtime sources at <exe-dir>/../src, so the exe
       # must sit exactly one level below the checkout root)
       - name: Download tools
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: kirn-tools
           path: build

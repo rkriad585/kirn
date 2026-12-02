@@ -994,6 +994,13 @@ and `kirn bench . 1`) before runtime consumption; the complete gate reports
 `8 passed`. Registry browsing now uses the same `KIRN_REGISTRY` source as
 installation; the complete package/CJE gate reports `9 passed`.
 
+Release/CI workflows were hardened with immutable action pins, explicit current
+runner labels, least-privilege top-level permissions, checkout credential
+removal, job timeouts, native Linux ARM release builds, and OIDC-separated PyPI
+publication. YAML parsing and the bundled strict/deep workflow lint pass with
+zero errors; local `actionlint` and `zizmor` are unavailable, and no GitHub
+runner execution has been claimed.
+
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 
 **Goal:** the "more and more important and useful thing" — real adoption infrastructure.

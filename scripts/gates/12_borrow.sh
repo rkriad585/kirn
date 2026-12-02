@@ -68,6 +68,12 @@ else
     report FAIL "disjoint field borrow" "$(head -1 "$TMP/borrow-fields.log")"
 fi
 
+if "$KN" check --strict "$ROOT/tests/borrow/positive_disjoint_indices.kn" >"$TMP/borrow-indices.log" 2>&1; then
+    report PASS "disjoint index borrow" "constant index projections remain distinct"
+else
+    report FAIL "disjoint index borrow" "$(head -1 "$TMP/borrow-indices.log")"
+fi
+
 for spec in \
     "negative_call_local.kn:borrow passed to a call" \
     "negative_alias_after_owner.kn:cannot mutate a local while it is borrowed" \

@@ -38,6 +38,16 @@ bool placeOverlaps(const PlaceKey& a, const PlaceKey& b) {
            (a.local == b.local && pathOverlaps(a.path, b.path));
 }
 
+std::string constantIndexName(const Func& f, Value value) {
+    for (const Block& block : f.blocks) {
+        for (const Inst& in : block.insts) {
+            if (in.result == value && in.op == Op::Const)
+                return in.opName;
+        }
+    }
+    return {};
+}
+
 // Recover a field-sensitive place behind an address operand. Unknown or
 // indirect values retain the UINT32_MAX local so callers continue to reject
 // them conservatively.
@@ -54,8 +64,11 @@ PlaceKey placeKey(const Func& f, Value value,
                 PlaceKey base = placeKey(f, in.args[0], visiting);
                 if (in.op == Op::Field && base.local != UINT32_MAX)
                     base.path += "." + in.opName;
-                else if (in.op == Op::Index && base.local != UINT32_MAX)
-                    base.path += "[?]";
+                else if (in.op == Op::Index && base.local != UINT32_MAX) {
+                    const std::string index = in.args.size() > 1
+                        ? constantIndexName(f, in.args[1]) : std::string{};
+                    base.path += index.empty() ? "[?]" : "[" + index + "]";
+                }
                 return base;
             }
             return {};
@@ -504,7 +517,9 @@ struct Checker {
                     PlaceKey target = placeKey(f, in.args[0], visiting);
                     const auto baseBorrow = state.borrow(in.args[0]);
                     if (target.local != UINT32_MAX) {
-                        target.path += "[?]";
+                        const std::string index = in.args.size() > 1
+                            ? constantIndexName(f, in.args[1]) : std::string{};
+                        target.path += index.empty() ? "[?]" : "[" + index + "]";
                         if (const auto* borrow = borrowedPlace(state, target))
                             bad(in, "cannot mutate a local while it is borrowed",
                                 &borrow->origin, "borrow created here");

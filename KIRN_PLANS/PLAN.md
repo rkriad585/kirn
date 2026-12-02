@@ -882,6 +882,9 @@ sanitizer report. Borrow identities are now field-sensitive: `&pair.left` overla
 field and its nested projections, but does not block `pair.right`; `positive_disjoint_fields.kn`
 covers the accepted disjoint mutation and the expanded Phase-12 gate reports 31 passing checks.
 The new field-sensitive positive and same-field negative cases also pass on ASan.
+Constant index projections now receive the same treatment (`items[0]` does not overlap
+`items[1]`), while dynamic indices remain conservative; `positive_disjoint_indices.kn` extends
+the gate to 32 passing checks.
 
 ---
 

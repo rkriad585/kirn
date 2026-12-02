@@ -1,0 +1,7 @@
+# Constant index places are distinct when their indices are distinct.
+fn main() -> none {
+    var items = [1, 2];
+    p = &items[0];
+    items[1] = 3;
+    print(*p, items[1]);
+}

@@ -934,6 +934,10 @@ Task completion and one-time OS-thread joining now share `ThreadImpl`'s mutex: a
 the published outcome only after completion, while the actual `std::thread::join` happens outside
 the lock. This makes repeated concurrent awaits safe without blocking task completion; scheduler
 tasks remain separate from explicit `WaitGroup.go` OS threads during shutdown.
+The sync surface now derives `Mutex.locked()` from the mutex itself rather than racy shadow
+bookkeeping; `Once` waits for its selected callback before returning to peers; and floating
+`Atomic` swap/add/CAS use atomic exchange/CAS operations. `sync_m9.kn` exercises concurrent Once
+and floating-atomic updates through `WaitGroup.go`.
 
 ---
 

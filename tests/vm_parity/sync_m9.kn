@@ -27,6 +27,22 @@ fn main() -> none {
     wg2.wait();
     print(hits.load());
 
+    # Once waits for its selected callback and executes it only once across
+    # worker threads; floating Atomic add is a CAS-based read-modify-write.
+    once = sync.Once();
+    onceHits = sync.Atomic[Int](0);
+    floats = sync.Atomic[Float](0.0);
+    wg3 = sync.WaitGroup();
+    for _ in 1..=4 {
+        wg3.go(fn () {
+            once.do(fn () { onceHits.add(1); });
+            for _ in 1..=100 { floats.add(0.25); }
+        });
+    }
+    wg3.wait();
+    assert_eq(onceHits.load(), 1);
+    assert_eq(floats.load(), 100.0);
+
 
     # Channel length is a synchronized snapshot while a worker mutates q.
     ch = chan[Int](cap: 4);

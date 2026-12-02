@@ -2551,6 +2551,7 @@ struct SyncImpl {
     bool locked = false;
     // Once
     bool done = false;
+    bool onceRunning = false;
     // WaitGroup
     int64_t count = 0;
     // RwMutex (readers may share; a writer is exclusive)
@@ -11047,27 +11048,26 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
             if (name == "lock")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     a[0].sync->m.lock();
-                    a[0].sync->locked = true;
-                    a[0].sync->owner = std::this_thread::get_id();
                     return Value::none();
                 });
             if (name == "unlock")
                 return bind({}, [](std::vector<Value>& a) -> Value {
-                    a[0].sync->locked = false;
-                    a[0].sync->owner = std::thread::id{};
                     a[0].sync->m.unlock();
                     return Value::none();
                 });
             if (name == "try_lock")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     if (!a[0].sync->m.try_lock()) return Value::boolean(false);
-                    a[0].sync->locked = true;
-                    a[0].sync->owner = std::this_thread::get_id();
                     return Value::boolean(true);
                 });
             if (name == "locked")
                 return bind({}, [](std::vector<Value>& a) -> Value {
-                    return Value::boolean(a[0].sync->locked);
+                    // A mutex already carries its synchronized lock state.
+                    // Probe it instead of reading shadow state written by its
+                    // owner without a common lock (which was a data race).
+                    if (!a[0].sync->m.try_lock()) return Value::boolean(true);
+                    a[0].sync->m.unlock();
+                    return Value::boolean(false);
                 });
             break;
         }
@@ -11189,15 +11189,38 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
             if (name == "do" || name == "call")
                 return bind({"f"}, [this](std::vector<Value>& a) -> Value {
                     SyncImpl* s = a[0].sync.get();
-                    std::lock_guard<std::mutex> lk(s->m);
-                    if (!s->done) {
-                        s->done = true;
-                        if (a.size() > 1) callValue(a[1], {}, 0, 0);
+                    {
+                        std::unique_lock<std::mutex> lk(s->m);
+                        // Like Go's sync.Once, concurrent callers return only
+                        // after the winning function has completed.
+                        s->cv.wait(lk, [&] { return !s->onceRunning; });
+                        if (s->done) return Value::none();
+                        s->onceRunning = true;
                     }
+                    try {
+                        if (a.size() > 1) callValue(a[1], {}, 0, 0);
+                    } catch (...) {
+                        {
+                            std::lock_guard<std::mutex> lk(s->m);
+                            // A panicking Once function is still consumed,
+                            // matching sync.Once's no-retry guarantee.
+                            s->done = true;
+                            s->onceRunning = false;
+                        }
+                        s->cv.notify_all();
+                        throw;
+                    }
+                    {
+                        std::lock_guard<std::mutex> lk(s->m);
+                        s->done = true;
+                        s->onceRunning = false;
+                    }
+                    s->cv.notify_all();
                     return Value::none();
                 });
             if (name == "done")
                 return bind({}, [](std::vector<Value>& a) -> Value {
+                    std::lock_guard<std::mutex> lk(a[0].sync->m);
                     return Value::boolean(a[0].sync->done);
                 });
             break;
@@ -11261,13 +11284,17 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
             if (name == "swap")
                 return bind({"v"}, [loadVal](std::vector<Value>& a) -> Value {
                     SyncImpl* s = a[0].sync.get();
-                    Value old = loadVal(a[0]);
-                    if (a.size() > 1) {
-                        if (a[1].k == VK::Bool) s->ab.store(a[1].b);
-                        else if (a[1].k == VK::Float) s->ad.store(a[1].d);
-                        else s->ai.store(a[1].i);
-                    }
-                    return old;
+                    if (s->elem == 1)
+                        return Value::boolean(s->ab.exchange(
+                            a.size() > 1 ? a[1].b : false));
+                    if (s->elem == 2)
+                        return Value::floating(s->ad.exchange(
+                            a.size() > 1 ? (a[1].k == VK::Int
+                                                ? static_cast<double>(a[1].i)
+                                                : a[1].d)
+                                         : 0.0));
+                    return Value::integer(s->ai.exchange(
+                        a.size() > 1 ? a[1].i : 0));
                 });
             if (name == "add" || name == "sub" || name == "fetch_add" ||
                 name == "fetch_sub" || name == "inc" || name == "dec") {
@@ -11281,9 +11308,12 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                                                             : a[1].d)
                                        : 1.0;
                         if (sub) d = -d;
-                        double now = s->ad.load() + d;
-                        s->ad.store(now);
-                        return Value::floating(now);
+                        double before = s->ad.load();
+                        for (;;) {
+                            double now = before + d;
+                            if (s->ad.compare_exchange_weak(before, now))
+                                return Value::floating(now);
+                        }
                     }
                     int64_t d = a.size() > 1 && a[1].k == VK::Int ? a[1].i : 1;
                     if (sub) d = -d;
@@ -11296,8 +11326,8 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                     if (s->elem == 2) {
                         double old = a.size() > 1 ? a[1].d : 0.0;
                         double nw = a.size() > 2 ? a[2].d : 0.0;
-                        if (s->ad.load() == old) { s->ad.store(nw); return Value::boolean(true); }
-                        return Value::boolean(false);
+                        return Value::boolean(
+                            s->ad.compare_exchange_strong(old, nw));
                     }
                     if (s->elem == 1) {
                         bool old = a.size() > 1 ? a[1].b : false;

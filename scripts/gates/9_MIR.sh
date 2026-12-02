@@ -148,6 +148,16 @@ else
     report FAIL "MIR local CSE" "expected two default binaries and one optimized int:3 definition"
 fi
 
+CSE_IDENTITY="$ROOT/tests/mir/optimizer_identity.kn"
+identity_opt="$TMP/optimizer-identity-opt.mir"
+if "$KN" rt --opt "$CSE_IDENTITY" >"$identity_opt" 2>&1 &&
+   [ "$(grep -c 'binary' "$identity_opt")" -eq 0 ] &&
+   grep -q 'int:7' "$identity_opt" && grep -q 'int:9' "$identity_opt"; then
+    report PASS "MIR integer identities" "--opt forwards safe integer identity expressions"
+else
+    report FAIL "MIR integer identities" "expected identity binaries to disappear from optimized MIR"
+fi
+
 BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
 branch_unopt="$TMP/optimizer-branch-unopt.mir"
 branch_opt="$TMP/optimizer-branch-opt.mir"

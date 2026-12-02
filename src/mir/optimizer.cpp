@@ -398,6 +398,59 @@ size_t eliminateCommonScalarExpressions(Func& f) {
     return changed;
 }
 
+size_t simplifyIntegerIdentities(Func& f) {
+    std::vector<std::optional<Constant>> constants(f.valueTypes.size());
+    std::vector<Value> replacement(f.valueTypes.size(), NO_VALUE);
+    size_t changed = 0;
+    auto resolve = [&](Value value) {
+        while (value < replacement.size() && replacement[value] != NO_VALUE &&
+               replacement[value] != value)
+            value = replacement[value];
+        return value;
+    };
+    for (Block& block : f.blocks) {
+        for (Inst& in : block.insts) {
+            for (Value& arg : in.args) arg = resolve(arg);
+            if (in.op == Op::Const && in.result < constants.size()) {
+                constants[in.result] = parseConstant(in);
+                continue;
+            }
+            if (in.op != Op::Binary || in.args.size() != 2 || in.result == NO_VALUE ||
+                in.args[0] >= constants.size() || in.args[1] >= constants.size())
+                continue;
+            const auto left = constants[in.args[0]];
+            const auto right = constants[in.args[1]];
+            if (left && left->kind != Constant::Kind::Int) continue;
+            if (right && right->kind != Constant::Kind::Int) continue;
+            Value forwarded = NO_VALUE;
+            if (right && right->i == 0 &&
+                (in.opName == "+" || in.opName == "-" || in.opName == "|" ||
+                 in.opName == "^" || in.opName == "<<" || in.opName == ">>"))
+                forwarded = in.args[0];
+            else if (right && right->i == 1 &&
+                     (in.opName == "*" || in.opName == "/"))
+                forwarded = in.args[0];
+            else if (right && right->i == -1 && in.opName == "&")
+                forwarded = in.args[0];
+            else if (left && left->i == 0 && in.opName == "+")
+                forwarded = in.args[1];
+            else if (left && left->i == 1 && in.opName == "*")
+                forwarded = in.args[1];
+            if (forwarded == NO_VALUE) continue;
+            replacement[in.result] = forwarded;
+            ++changed;
+        }
+    }
+    if (changed == 0) return 0;
+    for (Block& block : f.blocks) {
+        for (Inst& in : block.insts) {
+            for (Value& arg : in.args) arg = resolve(arg);
+            for (auto& incoming : in.incoming) incoming.val = resolve(incoming.val);
+        }
+    }
+    return changed;
+}
+
 }  // namespace
 
 size_t optimizeConstants(Program& p) {
@@ -483,6 +536,7 @@ size_t optimizeConstants(Program& p) {
         } while (progress);
         f.rebuildSuccs();
         changed += pruneUnreachableBlocks(f);
+        changed += simplifyIntegerIdentities(f);
         changed += eliminateCommonScalarExpressions(f);
         changed += eliminateDeadScalarCode(f);
     }

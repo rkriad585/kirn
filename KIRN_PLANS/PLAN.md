@@ -960,6 +960,8 @@ optimization passes, and the Phase 13 2x benchmark exit criterion remain open.
 The optional optimizer now also performs local common-subexpression elimination for pure scalar
 MIR expressions before liveness DCE; `tests/mir/optimizer_cse.kn` and `scripts/gates/9_MIR.sh`
 cover the pass while preserving the unoptimized dump.
+The same pipeline now forwards conservative integer identity expressions (`x+0`, `x*1`, zero
+shifts, and related bitwise identities); `tests/mir/optimizer_identity.kn` covers the rewrite.
 
 Phase 14 progress: channel length now takes the same mutex as channel send/receive, removing
 the unsynchronized `q.size()` read from the runtime; `tests/vm_parity/sync_m9.kn` covers the

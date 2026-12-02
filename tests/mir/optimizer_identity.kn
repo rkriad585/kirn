@@ -1,0 +1,4 @@
+# Phase 13 optimizer fixture: safe integer identities forward their operand.
+fn main() -> none {
+    print(7 + 0, 9 * 1, 12 << 0, 15 & -1);
+}

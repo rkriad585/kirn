@@ -513,6 +513,13 @@ struct Checker {
                             &borrow.origin, "borrow created here");
                 }
 
+                if (in.op == Op::EnvStore && !in.args.empty()) {
+                    const auto borrow = state.borrow(in.args.front());
+                    if (borrow.active)
+                        bad(in, "borrow stored in a captured environment; the referent may outlive its scope",
+                            &borrow.origin, "borrow created here");
+                }
+
                 if (in.op == Op::Store && !in.args.empty()) {
                     uint32_t local = 0;
                     const bool isLocalStore = localIndex(in, local);

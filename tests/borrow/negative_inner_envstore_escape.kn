@@ -1,0 +1,11 @@
+# A child closure must not write a borrow of its own local into an outer
+# captured environment slot.
+fn main() -> none {
+    var slot: &Int;
+    f = fn () -> Int {
+        var x = 1;
+        slot = &x;
+        return 0;
+    };
+    print(f());
+}

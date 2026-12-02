@@ -93,6 +93,7 @@ for spec in \
     "negative_loop_alias.kn:cannot mutate a local while it is borrowed" \
     "negative_closure_capture.kn:borrow captured by a closure" \
     "negative_envstore_capture.kn:borrow stored in a captured local" \
+    "negative_inner_envstore_escape.kn:borrow stored in a captured environment" \
     "negative_bucket_escape.kn:borrow cannot escape into bucket storage" \
     "negative_mut_write_shared.kn:cannot assign through an immutable reference" \
     "negative_aggregate_escape.kn:borrow passed to a call" \

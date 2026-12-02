@@ -878,7 +878,10 @@ the final derived use (`positive_loop_nll.kn`) and mutation before a later loop 
 also passes on the ASan build; the full 89-example ASan
 corpus also passes with leak detection disabled because this sandbox runs under ptrace, while the
 unmodified leak-detecting script remains an environment limitation rather than an application
-sanitizer report.
+sanitizer report. Borrow identities are now field-sensitive: `&pair.left` overlaps the same
+field and its nested projections, but does not block `pair.right`; `positive_disjoint_fields.kn`
+covers the accepted disjoint mutation and the expanded Phase-12 gate reports 31 passing checks.
+The new field-sensitive positive and same-field negative cases also pass on ASan.
 
 ---
 

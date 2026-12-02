@@ -19,25 +19,49 @@ bool localIndex(const Inst& in, uint32_t& out) {
     return r.ec == std::errc{} && r.ptr == last;
 }
 
-// Recover the local place behind an address operand. Field/index projections
-// are still places owned by their base local; without this recursive lookup,
-// `&record.field` would be treated as an incoming/unknown pointer and could
-// evade the local region and alias checks that already protect `&local`.
-uint32_t placeLocal(const Func& f, Value value,
-                    std::unordered_set<Value>& visiting) {
-    if (value == NO_VALUE || !visiting.insert(value).second) return UINT32_MAX;
+struct PlaceKey {
+    uint32_t local = UINT32_MAX;
+    // Empty is the whole local. A field path is field-sensitive; index paths
+    // are intentionally represented as [?] until MIR carries stable index
+    // place identities, so unknown indexing remains conservative.
+    std::string path;
+};
+
+bool pathOverlaps(const std::string& a, const std::string& b) {
+    if (a.empty() || b.empty() || a == "[?]" || b == "[?]") return true;
+    return a == b || (a.size() < b.size() && b.rfind(a + ".", 0) == 0) ||
+           (b.size() < a.size() && a.rfind(b + ".", 0) == 0);
+}
+
+bool placeOverlaps(const PlaceKey& a, const PlaceKey& b) {
+    return a.local == UINT32_MAX || b.local == UINT32_MAX ||
+           (a.local == b.local && pathOverlaps(a.path, b.path));
+}
+
+// Recover a field-sensitive place behind an address operand. Unknown or
+// indirect values retain the UINT32_MAX local so callers continue to reject
+// them conservatively.
+PlaceKey placeKey(const Func& f, Value value,
+                  std::unordered_set<Value>& visiting) {
+    if (value == NO_VALUE || !visiting.insert(value).second) return {};
     for (const Block& block : f.blocks) {
         for (const Inst& in : block.insts) {
             if (in.result != value) continue;
             uint32_t local = 0;
-            if (in.op == Op::Load && localIndex(in, local)) return local;
+            if (in.op == Op::Load && localIndex(in, local)) return {local, {}};
             if ((in.op == Op::Field || in.op == Op::Index || in.op == Op::Cast) &&
-                !in.args.empty())
-                return placeLocal(f, in.args[0], visiting);
-            return UINT32_MAX;
+                !in.args.empty()) {
+                PlaceKey base = placeKey(f, in.args[0], visiting);
+                if (in.op == Op::Field && base.local != UINT32_MAX)
+                    base.path += "." + in.opName;
+                else if (in.op == Op::Index && base.local != UINT32_MAX)
+                    base.path += "[?]";
+                return base;
+            }
+            return {};
         }
     }
-    return UINT32_MAX;
+    return {};
 }
 
 struct FunctionBorrowState {
@@ -45,6 +69,7 @@ struct FunctionBorrowState {
         bool active = false;
         bool mutableBorrow = false;
         uint32_t sourceLocal = UINT32_MAX;
+        std::string sourcePath;
         ast::Span origin{};
     };
 
@@ -84,31 +109,23 @@ struct Checker {
         }
     }
 
-    static const FunctionBorrowState::Borrow* borrowedLocal(
-        const FunctionBorrowState& state, uint32_t local) {
+    static const FunctionBorrowState::Borrow* borrowedPlace(
+        const FunctionBorrowState& state, const PlaceKey& place) {
         for (const auto& b : state.valueBorrows)
             // UINT32_MAX is the conservative join state: the value may carry
             // a borrow from different locals on different incoming CFG edges.
             // It must protect every local rather than silently protecting none.
-            if (b.active && (b.sourceLocal == local || b.sourceLocal == UINT32_MAX))
+            if (b.active && placeOverlaps({b.sourceLocal, b.sourcePath}, place))
                 return &b;
         for (const auto& b : state.localBorrows)
-            if (b.active && (b.sourceLocal == local || b.sourceLocal == UINT32_MAX))
+            if (b.active && placeOverlaps({b.sourceLocal, b.sourcePath}, place))
                 return &b;
         return nullptr;
     }
 
-    static const FunctionBorrowState::Borrow* mutableBorrowedLocal(
+    static const FunctionBorrowState::Borrow* borrowedLocal(
         const FunctionBorrowState& state, uint32_t local) {
-        for (const auto& b : state.valueBorrows)
-            if (b.active && b.mutableBorrow &&
-                (b.sourceLocal == local || b.sourceLocal == UINT32_MAX))
-                return &b;
-        for (const auto& b : state.localBorrows)
-            if (b.active && b.mutableBorrow &&
-                (b.sourceLocal == local || b.sourceLocal == UINT32_MAX))
-                return &b;
-        return nullptr;
+        return borrowedPlace(state, {local, {}});
     }
 
     static bool nonEscapingReferenceParameter(const Func& f, size_t paramIndex) {
@@ -202,12 +219,14 @@ struct Checker {
         for (size_t i = 0; i < state.localBorrows.size(); ++i) {
             if (state.localBorrows[i].active &&
                 state.localBorrows[i].sourceLocal == owned.sourceLocal &&
+                state.localBorrows[i].sourcePath == owned.sourcePath &&
                 state.localBorrows[i].origin.line == owned.origin.line &&
                 state.localBorrows[i].origin.col == owned.origin.col)
                 return;
         }
         for (auto& value : state.valueBorrows) {
             if (value.active && value.sourceLocal == owned.sourceLocal &&
+                value.sourcePath == owned.sourcePath &&
                 value.origin.line == owned.origin.line &&
                 value.origin.col == owned.origin.col)
                 value = {};
@@ -310,10 +329,13 @@ struct Checker {
                                            from.localBorrows[i].mutableBorrow;
                     if (!old.active || old.sourceLocal != from.localBorrows[i].sourceLocal)
                         joined.sourceLocal = UINT32_MAX;
+                    if (!old.active || old.sourcePath != from.localBorrows[i].sourcePath)
+                        joined.sourcePath.clear();
                 }
                 changed = changed || joined.active != old.active ||
                           joined.mutableBorrow != old.mutableBorrow ||
-                          joined.sourceLocal != old.sourceLocal;
+                          joined.sourceLocal != old.sourceLocal ||
+                          joined.sourcePath != old.sourcePath;
                 into.localBorrows[i] = joined;
             }
             for (size_t i = 0; i < into.valueBorrows.size(); ++i) {
@@ -325,10 +347,13 @@ struct Checker {
                                            from.valueBorrows[i].mutableBorrow;
                     if (!old.active || old.sourceLocal != from.valueBorrows[i].sourceLocal)
                         joined.sourceLocal = UINT32_MAX;
+                    if (!old.active || old.sourcePath != from.valueBorrows[i].sourcePath)
+                        joined.sourcePath.clear();
                 }
                 changed = changed || joined.active != old.active ||
                           joined.mutableBorrow != old.mutableBorrow ||
-                          joined.sourceLocal != old.sourceLocal;
+                          joined.sourceLocal != old.sourceLocal ||
+                          joined.sourcePath != old.sourcePath;
                 into.valueBorrows[i] = joined;
             }
             return changed;
@@ -345,12 +370,13 @@ struct Checker {
                 const State::Borrow resultBorrow = [&] {
                     if (in.op == Op::Unary &&
                         (in.opName == "&" || in.opName == "&mut")) {
-                        uint32_t source = UINT32_MAX;
+                        PlaceKey source;
                         if (!in.args.empty()) {
                             std::unordered_set<Value> visiting;
-                            source = placeLocal(f, in.args[0], visiting);
+                            source = placeKey(f, in.args[0], visiting);
                         }
-                        return State::Borrow{true, in.opName == "&mut", source, in.span};
+                        return State::Borrow{true, in.opName == "&mut",
+                                             source.local, source.path, in.span};
                     }
                     if (in.op == Op::Load) {
                         uint32_t local = 0;
@@ -379,8 +405,12 @@ struct Checker {
                             joined.active = true;
                             joined.mutableBorrow = joined.mutableBorrow &&
                                                     borrow.mutableBorrow;
-                            if (joined.sourceLocal != borrow.sourceLocal)
+                            if (joined.sourceLocal != borrow.sourceLocal) {
                                 joined.sourceLocal = UINT32_MAX;
+                                joined.sourcePath.clear();
+                            } else if (joined.sourcePath != borrow.sourcePath) {
+                                joined.sourcePath.clear();
+                            }
                         };
                         for (Value value : in.args) add(value);
                         for (const auto& incoming : in.incoming) add(incoming.val);
@@ -388,16 +418,17 @@ struct Checker {
                     }
                     return State::Borrow{};
                 }();
-                if (in.op == Op::Unary && resultBorrow.active &&
-                    resultBorrow.sourceLocal != UINT32_MAX) {
-                    const auto* active = borrowedLocal(state, resultBorrow.sourceLocal);
+                if (in.op == Op::Unary && resultBorrow.active) {
+                    const auto* active = borrowedPlace(
+                        state, {resultBorrow.sourceLocal, resultBorrow.sourcePath});
                     if (resultBorrow.mutableBorrow && active) {
                         bad(in, "cannot create a mutable borrow while the local is borrowed",
                             &active->origin, "existing borrow created here");
                     } else if (!resultBorrow.mutableBorrow &&
-                               mutableBorrowedLocal(state, resultBorrow.sourceLocal)) {
-                        const auto* mutableActive =
-                            mutableBorrowedLocal(state, resultBorrow.sourceLocal);
+                               borrowedPlace(state, {resultBorrow.sourceLocal,
+                                                     resultBorrow.sourcePath})) {
+                        const auto* mutableActive = borrowedPlace(
+                            state, {resultBorrow.sourceLocal, resultBorrow.sourcePath});
                         bad(in, "cannot create a shared borrow while the local is mutably borrowed",
                             &mutableActive->origin, "mutable borrow created here");
                     }
@@ -449,9 +480,10 @@ struct Checker {
 
                 if (in.op == Op::FieldStore && in.args.size() >= 2) {
                     std::unordered_set<Value> visiting;
-                    const uint32_t baseLocal = placeLocal(f, in.args[0], visiting);
-                    if (baseLocal != UINT32_MAX) {
-                        if (const auto* borrow = borrowedLocal(state, baseLocal))
+                    PlaceKey target = placeKey(f, in.args[0], visiting);
+                    if (target.local != UINT32_MAX) {
+                        target.path += "." + in.opName;
+                        if (const auto* borrow = borrowedPlace(state, target))
                             bad(in, "cannot mutate a local while it is borrowed",
                                 &borrow->origin, "borrow created here");
                     } else {
@@ -469,10 +501,11 @@ struct Checker {
 
                 if (in.op == Op::IndexStore && in.args.size() >= 3) {
                     std::unordered_set<Value> visiting;
-                    const uint32_t baseLocal = placeLocal(f, in.args[0], visiting);
+                    PlaceKey target = placeKey(f, in.args[0], visiting);
                     const auto baseBorrow = state.borrow(in.args[0]);
-                    if (baseLocal != UINT32_MAX) {
-                        if (const auto* borrow = borrowedLocal(state, baseLocal))
+                    if (target.local != UINT32_MAX) {
+                        target.path += "[?]";
+                        if (const auto* borrow = borrowedPlace(state, target))
                             bad(in, "cannot mutate a local while it is borrowed",
                                 &borrow->origin, "borrow created here");
                     } else if (baseBorrow.active && !baseBorrow.mutableBorrow) {
@@ -571,6 +604,7 @@ struct Checker {
                         const auto borrow = state.borrow(value);
                         if (borrow.active &&
                             borrow.sourceLocal == state.localBorrows[local].sourceLocal &&
+                            borrow.sourcePath == state.localBorrows[local].sourcePath &&
                             borrow.origin.line == state.localBorrows[local].origin.line &&
                             borrow.origin.col == state.localBorrows[local].origin.col) {
                             derivedValueLive = true;

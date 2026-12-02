@@ -1,0 +1,13 @@
+# Field-sensitive places permit mutation of a disjoint field while another
+# field is borrowed.
+struct Pair {
+    left: Int;
+    right: Int;
+}
+
+fn main() -> none {
+    pair = Pair(left: 1, right: 2);
+    p = &pair.left;
+    pair.right = 3;
+    print(*p, pair.right);
+}

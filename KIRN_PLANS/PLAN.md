@@ -930,6 +930,10 @@ locked snapshot after a worker sends and after a receive.
 Channel sends now deep-snapshot mutable vector/map/heap payload graphs (preserving aliases and
 cycles) while retaining shared channel/task/sync handles, so approved sendable containers do not
 share mutable backing storage across workers; `sync_m9.kn` verifies post-send mutation isolation.
+Task completion and one-time OS-thread joining now share `ThreadImpl`'s mutex: await/join copies
+the published outcome only after completion, while the actual `std::thread::join` happens outside
+the lock. This makes repeated concurrent awaits safe without blocking task completion; scheduler
+tasks remain separate from explicit `WaitGroup.go` OS threads during shutdown.
 
 ---
 

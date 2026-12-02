@@ -328,6 +328,31 @@ static Env snapshotEnv(const Env& source) {
     return copy;
 }
 
+// A task handle can be awaited by multiple consumers.  std::thread::join is
+// not itself concurrent-safe, so serialize the one-time join state with the
+// same mutex that publishes `done` and the task result. Callers must only use
+// this after observing completion; otherwise joining while holding the mutex
+// could prevent threadEntry from publishing completion.
+static void joinThreadOnce(const std::shared_ptr<ThreadImpl>& task) {
+    if (!task) return;
+    bool detach = false;
+    {
+        std::lock_guard<std::mutex> lk(task->m);
+        if (task->joined) return;
+        if (!task->th.joinable()) {
+            task->joined = true;
+            return;
+        }
+        // Claim the one-time join while protected, but never hold this mutex
+        // across join: explicit sync.WaitGroup threads do not publish the
+        // ThreadImpl::done flag, and task threads need the mutex to publish it.
+        task->joined = true;
+        detach = std::this_thread::get_id() == task->th.get_id();
+    }
+    if (detach) task->th.detach();
+    else task->th.join();
+}
+
 // ---- AST deep-clone (used by single-inheritance merging, mergeInheritance) --
 // Structs have unique_ptr members (no default copy); these cloners cover
 // precisely the node shapes a class/struct declaration can carry.
@@ -10802,13 +10827,7 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                         if (!t->done)
                             t->cv.wait(lk, [&] { return t->done; });
                     }
-                    if (!t->joined && t->th.joinable()) {
-                        if (std::this_thread::get_id() == t->th.get_id())
-                            t->th.detach();
-                        else
-                            t->th.join();
-                        t->joined = true;
-                    }
+                    joinThreadOnce(t);
                     return Value::none();
                 });
             if (name == "is_finished")
@@ -14478,11 +14497,8 @@ Value Interpreter::awaitTask(const Value& task) {
     // thread keeps running (there is no unwinding), but the handle behaves as
     // cancelled. If it already finished, fall through and return the result.
     {
-        std::lock_guard<std::mutex> lk(t->m);
-        if (!t->done && t->aborted) return Value::none();
-    }
-    if (!t->done) {
         std::unique_lock<std::mutex> lk(t->m);
+        if (!t->done && t->aborted) return Value::none();
         while (!t->done) {
             // A worker waiting on a child must help its local deque. Local
             // task submission is what gives the executor work-first locality,
@@ -14499,17 +14515,24 @@ Value Interpreter::awaitTask(const Value& task) {
         }
     }
     // Join the OS thread unless we are awaiting our own task.
-    if (!t->joined && t->th.joinable()) {
-        if (std::this_thread::get_id() == t->th.get_id())
-            t->th.detach();
-        else
-            t->th.join();
-        t->joined = true;
-    }
+    joinThreadOnce(t);
     // A raised error is catchable at the await site; a panic is not.
-    if (t->raised) throw SignalRaise{t->raiseValue};
-    if (t->panicked) panicHere(t->panicMsg);
-    return t->result;
+    bool raised = false;
+    bool panicked = false;
+    Value raiseValue;
+    Value result;
+    std::string panicMsg;
+    {
+        std::lock_guard<std::mutex> lk(t->m);
+        raised = t->raised;
+        panicked = t->panicked;
+        raiseValue = t->raiseValue;
+        result = t->result;
+        panicMsg = t->panicMsg;
+    }
+    if (raised) throw SignalRaise{std::move(raiseValue)};
+    if (panicked) panicHere(panicMsg);
+    return result;
 }
 
 void Interpreter::threadEntry(Value callee, std::vector<Value> args,
@@ -14774,7 +14797,7 @@ void Interpreter::shutdownThreads() {
     // panic and never rethrows, so joining cannot abort the process; tasks
     // that never complete simply block here rather than crash.
     for (auto& t : local)
-        if (t && t->th.joinable()) t->th.join();
+        if (t && t->th.joinable()) joinThreadOnce(t);
     // A completed task can retain its lexical environment through result or
     // raised values.  Drop those payloads before releasing the task handles so
     // task/channel tests do not leave an environment cycle behind.

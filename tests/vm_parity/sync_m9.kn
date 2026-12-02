@@ -27,6 +27,7 @@ fn main() -> none {
     wg2.wait();
     print(hits.load());
 
+
     # Channel length is a synchronized snapshot while a worker mutates q.
     ch = chan[Int](cap: 4);
     sender = spawn(fn () {

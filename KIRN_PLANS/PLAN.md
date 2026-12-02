@@ -1002,6 +1002,10 @@ zero errors; local `actionlint` and `zizmor` are unavailable, and no GitHub
 runner execution has been claimed.
 Dependabot’s weekly grouped action updates and `.github/zizmor.yml` hash-pin
 policy are now present and parse successfully.
+The release job now emits and verifies `SHA256SUMS`, retains the installer’s
+`checksums.txt` compatibility alias, and requests artifact provenance
+attestation with `actions/attest`. The checksum block was executed locally for
+both valid and tampered inputs; tampering was rejected.
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 

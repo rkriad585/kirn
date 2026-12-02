@@ -699,6 +699,8 @@ jobs:
     if: needs.meta.outputs.publish == 'true'
     permissions:
       contents: write
+      attestations: write
+      id-token: write
     steps:
       # Needed to publish install.sh / install.ps1 as release assets. gh is still
       # given --repo below so it never depends on the checkout's remote.
@@ -726,18 +728,23 @@ jobs:
           chmod +x dist/installer.sh
           ls -la dist
 
-      # Checksums are generated before publishing so install.sh can verify what
-      # it downloaded. Filenames are emitted bare (no ./ prefix) and exactly
-      # once, because a prefixed or duplicated entry is what previously stopped
-      # the installer from finding its own hash.
-      - name: Generate checksums
+      # Generate the canonical release checksum manifest before publishing.
+      - name: Generate SHA256SUMS
         shell: bash
         run: |
           set -euo pipefail
           cd dist
-          find . -maxdepth 1 -type f ! -name checksums.txt -printf '%f\n' | sort |
-            xargs -r sha256sum > checksums.txt
-          cat checksums.txt
+          find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name checksums.txt -printf '%f\n' |
+            sort | xargs -r sha256sum > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          cp SHA256SUMS checksums.txt
+          cat SHA256SUMS
+
+      - name: Attest release provenance
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
 
       - name: Create or update the release
         env:

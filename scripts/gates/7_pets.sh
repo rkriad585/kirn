@@ -18,13 +18,23 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
     else
         report PASS "pack .pat" "$(basename "$PAT")"
         (cd "$T7" && "$KIRN" new app >/dev/null 2>&1)
-        if (cd "$T7/app" && "$KIRN" install "$PAT" >/dev/null 2>&1); then
+        if (cd "$T7/mypat" && KIRNCACHE="$T7/cache" "$KIRN" publish >/dev/null 2>&1) &&
+           PUBLISHED=$(find "$T7/cache" -name '*.pat' -print -quit) &&
+           [ -n "$PUBLISHED" ] && (cd "$T7/app" && "$KIRN" install "$PUBLISHED" >/dev/null 2>&1); then
             if [ -f "$T7/app/pats/mypat/code/pin.kn" ] && [ -f "$T7/app/pats/mypat/kirn.toml" ]; then report PASS "install .pat" "pats/mypat"
             else report FAIL "install .pat" "destination pats/mypat missing"; fi
             printf 'import mypat;\nfn main() -> none { print(mypat.hello("world")); }\n' > "$T7/app/code/main.kn"
             out7=$(cd "$T7/app" && timeout "$WATCH" "$KIRN" run "$T7/app" 2>&1); c7=$?
             if [ "$c7" = 0 ] && echo "$out7" | grep -q "hi from pats, world!"; then report PASS "consume .pat" "$out7"
             else report FAIL "consume .pat" "rc=$c7: $out7"; fi
+            cp "$PUBLISHED" "$T7/tampered.pat"
+            printf 'tampered\n' >> "$T7/tampered.pat"
+            cp "$PUBLISHED.sha256" "$T7/tampered.pat.sha256"
+            if (cd "$T7/app" && "$KIRN" install "$T7/tampered.pat" >/dev/null 2>&1); then
+                report FAIL "reject tampered .pat" "install unexpectedly succeeded"
+            else
+                report PASS "reject tampered .pat" "checksum mismatch rejected"
+            fi
         else report FAIL "install .pat" "kirn install failed"; fi
     fi
 else report FAIL "pack .pat" "kirn build pat failed"; fi

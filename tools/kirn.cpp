@@ -469,7 +469,7 @@ private:
     uint64_t total_ = 0;
 };
 
-bool writeSha256Sidecar(const fs::path& artifact, const fs::path& sidecar) {
+bool sha256File(const fs::path& artifact, std::string& digest) {
     std::ifstream in(artifact, std::ios::binary);
     if (!in) return false;
     Sha256 sha;
@@ -482,10 +482,51 @@ bool writeSha256Sidecar(const fs::path& artifact, const fs::path& sidecar) {
                        static_cast<size_t>(got));
     }
     if (!in.eof()) return false;
+    digest = sha.finish();
+    return true;
+}
+
+bool writeSha256Sidecar(const fs::path& artifact, const fs::path& sidecar) {
+    std::string digest;
+    if (!sha256File(artifact, digest)) return false;
     std::ofstream out(sidecar, std::ios::trunc);
     if (!out) return false;
-    out << sha.finish() << "  " << artifact.filename().string() << "\n";
+    out << digest << "  " << artifact.filename().string() << "\n";
     return static_cast<bool>(out);
+}
+
+bool verifySha256Sidecar(const fs::path& artifact) {
+    const fs::path sidecar = fs::path(artifact.string() + ".sha256");
+    std::ifstream in(sidecar);
+    if (!in) {
+        std::cerr << "kirn install: missing checksum sidecar '" << sidecar
+                  << "'\n";
+        return false;
+    }
+    std::string expected;
+    in >> expected;
+    if (expected.size() != 64 ||
+        !std::all_of(expected.begin(), expected.end(), [](unsigned char c) {
+            return std::isxdigit(c) != 0;
+        })) {
+        std::cerr << "kirn install: invalid SHA-256 sidecar for '" << artifact
+                  << "'\n";
+        return false;
+    }
+    std::string actual;
+    if (!sha256File(artifact, actual)) {
+        std::cerr << "kirn install: cannot hash '" << artifact << "'\n";
+        return false;
+    }
+    std::transform(expected.begin(), expected.end(), expected.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (actual != expected) {
+        std::cerr << "kirn install: checksum mismatch for '" << artifact << "'\n"
+                  << "  expected " << expected << "\n"
+                  << "  actual   " << actual << "\n";
+        return false;
+    }
+    return true;
 }
 
 
@@ -2598,7 +2639,10 @@ int main(int argc, char** argv) {
         }
         if (fs::is_regular_file(pkg) &&
             fs::path(pkg).extension() == ".pat")
-            return kirn::driver::unpackPat(pkg, global_);
+            return verifySha256Sidecar(pkg) &&
+                           kirn::driver::unpackPat(pkg, global_) == 0
+                       ? 0
+                       : 1;
         return cmdInstall(pkg, global_);
     }
     if (cmd == "get") {

@@ -1,0 +1,9 @@
+# Phase 13 optimizer fixture: a non-trapping scalar constant in a loop is
+# hoisted to the unique preheader without changing the loop CFG.
+fn main() -> none {
+    var n = 3;
+    while n > 0 {
+        print(1 == 1);
+        n -= 1;
+    }
+}

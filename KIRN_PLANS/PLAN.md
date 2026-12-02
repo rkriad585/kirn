@@ -965,6 +965,10 @@ shifts, and related bitwise identities); `tests/mir/optimizer_identity.kn` cover
 Small pure direct scalar calls are now inlined after constant propagation, including their
 alloca/store/load parameter plumbing; `tests/mir/optimizer_inline.kn` covers the non-constant
 caller-parameter case.
+caller-parameter case.
+The optimizer also performs conservative LICM for non-trapping scalar constants and comparisons
+when a natural loop has a unique preheader; `tests/mir/optimizer_licm.kn` covers the CFG-preserving
+hoist.
 
 Phase 14 progress: channel length now takes the same mutex as channel send/receive, removing
 the unsynchronized `q.size()` read from the runtime; `tests/vm_parity/sync_m9.kn` covers the

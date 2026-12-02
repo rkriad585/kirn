@@ -562,6 +562,121 @@ size_t inlinePureScalarCalls(Program& p) {
     return changed;
 }
 
+bool licmSafeScalar(const Inst& in) {
+    if (in.result == NO_VALUE) return false;
+    if (in.op == Op::Const) return true;
+    if (in.op != Op::Binary) return false;
+    // These operations cannot divide by zero, overflow, or otherwise trap.
+    return in.opName == "==" || in.opName == "!=" || in.opName == "<" ||
+           in.opName == "<=" || in.opName == ">" || in.opName == ">=" ||
+           in.opName == "&" || in.opName == "|" || in.opName == "^" ||
+           in.opName == "and" || in.opName == "or" || in.opName == "&&" ||
+           in.opName == "||";
+}
+
+size_t hoistLoopInvariantScalars(Func& f) {
+    if (f.blocks.size() < 2) return 0;
+    f.rebuildSuccs();
+    const size_t blockCount = f.blocks.size();
+    std::vector<std::vector<bool>> dominates(blockCount,
+                                              std::vector<bool>(blockCount, true));
+    dominates[0].assign(blockCount, false);
+    dominates[0][0] = true;
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (BlockId block = 1; block < blockCount; ++block) {
+            const std::vector<BlockId> preds = f.predsOf(block);
+            std::vector<bool> next(blockCount, true);
+            if (preds.empty()) next.assign(blockCount, false);
+            else for (BlockId pred : preds)
+                for (size_t i = 0; i < blockCount; ++i)
+                    next[i] = next[i] && dominates[pred][i];
+            next[block] = true;
+            if (next != dominates[block]) {
+                dominates[block] = std::move(next);
+                changed = true;
+            }
+        }
+    }
+
+    std::vector<BlockId> definition(f.valueTypes.size(), NO_BLOCK);
+    for (const Block& block : f.blocks)
+        for (const Inst& in : block.insts)
+            if (in.result != NO_VALUE && in.result < definition.size())
+                definition[in.result] = block.id;
+
+    size_t total = 0;
+    for (BlockId header = 1; header < blockCount; ++header) {
+        std::vector<BlockId> backPreds;
+        for (BlockId pred : f.predsOf(header))
+            if (pred < blockCount && dominates[pred][header]) backPreds.push_back(pred);
+        if (backPreds.empty()) continue;
+
+        std::vector<bool> inLoop(blockCount, false);
+        inLoop[header] = true;
+        std::vector<BlockId> work;
+        for (BlockId pred : backPreds) {
+            if (!inLoop[pred]) { inLoop[pred] = true; work.push_back(pred); }
+        }
+        while (!work.empty()) {
+            BlockId block = work.back();
+            work.pop_back();
+            for (BlockId pred : f.predsOf(block)) {
+                if (!inLoop[pred]) { inLoop[pred] = true; work.push_back(pred); }
+            }
+        }
+
+        BlockId preheader = NO_BLOCK;
+        bool uniquePreheader = true;
+        for (BlockId pred : f.predsOf(header)) {
+            if (inLoop[pred]) continue;
+            if (preheader != NO_BLOCK) { uniquePreheader = false; break; }
+            preheader = pred;
+        }
+        if (!uniquePreheader || preheader == NO_BLOCK || f.blocks[preheader].insts.empty()) continue;
+
+        std::vector<bool> hoisted(f.valueTypes.size(), false);
+        std::vector<Inst> moved;
+        bool progress = true;
+        while (progress) {
+            progress = false;
+            for (BlockId block = 0; block < blockCount; ++block) {
+                if (!inLoop[block]) continue;
+                std::vector<Inst> kept;
+                kept.reserve(f.blocks[block].insts.size());
+                for (Inst& in : f.blocks[block].insts) {
+                    bool invariant = licmSafeScalar(in);
+                    for (Value arg : in.args) {
+                        if (arg >= definition.size()) { invariant = false; break; }
+                        BlockId def = definition[arg];
+                        if (def != NO_BLOCK && inLoop[def] && !hoisted[arg]) {
+                            invariant = false;
+                            break;
+                        }
+                    }
+                    if (invariant) {
+                        hoisted[in.result] = true;
+                        moved.push_back(std::move(in));
+                        ++total;
+                        progress = true;
+                    } else {
+                        kept.push_back(std::move(in));
+                    }
+                }
+                f.blocks[block].insts = std::move(kept);
+            }
+        }
+        if (moved.empty()) continue;
+        auto& destination = f.blocks[preheader].insts;
+        auto terminator = destination.end() - 1;
+        destination.insert(terminator,
+                          std::make_move_iterator(moved.begin()),
+                          std::make_move_iterator(moved.end()));
+    }
+    return total;
+}
+
 }  // namespace
 
 size_t optimizeConstants(Program& p) {
@@ -649,6 +764,7 @@ size_t optimizeConstants(Program& p) {
         changed += pruneUnreachableBlocks(f);
         changed += simplifyIntegerIdentities(f);
         changed += eliminateCommonScalarExpressions(f);
+        changed += hoistLoopInvariantScalars(f);
         changed += eliminateDeadScalarCode(f);
     }
     changed += inlinePureScalarCalls(p);

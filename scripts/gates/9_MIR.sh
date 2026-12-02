@@ -171,6 +171,16 @@ else
     report FAIL "MIR scalar inlining" "expected pure call removal and cloned scalar binary"
 fi
 
+LICM_OPT="$ROOT/tests/mir/optimizer_licm.kn"
+licm_dump="$TMP/optimizer-licm-opt.mir"
+if "$KN" rt --opt "$LICM_OPT" >"$licm_dump" 2>&1 &&
+   awk '/b0:0/,/b1:1/' "$licm_dump" | grep -q 'bool:true' &&
+   awk '/b1:1/,/end/' "$licm_dump" | grep -q 'succs=2'; then
+    report PASS "MIR loop invariant motion" "--opt hoists safe scalar constants through a preheader"
+else
+    report FAIL "MIR loop invariant motion" "expected a hoisted constant and intact loop header"
+fi
+
 BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
 branch_unopt="$TMP/optimizer-branch-unopt.mir"
 branch_opt="$TMP/optimizer-branch-opt.mir"

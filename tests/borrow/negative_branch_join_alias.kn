@@ -1,0 +1,12 @@
+# A borrow with different origins on incoming CFG edges remains active after
+# the join. The checker must not erase both origins as an unknown no-op.
+fn main() -> none {
+    var x = 1;
+    var y = 2;
+    p = &mut x;
+    if true {
+        p = &mut y;
+    }
+    x = 3;
+    print(*p);
+}

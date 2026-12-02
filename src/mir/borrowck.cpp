@@ -87,18 +87,27 @@ struct Checker {
     static const FunctionBorrowState::Borrow* borrowedLocal(
         const FunctionBorrowState& state, uint32_t local) {
         for (const auto& b : state.valueBorrows)
-            if (b.active && b.sourceLocal == local) return &b;
+            // UINT32_MAX is the conservative join state: the value may carry
+            // a borrow from different locals on different incoming CFG edges.
+            // It must protect every local rather than silently protecting none.
+            if (b.active && (b.sourceLocal == local || b.sourceLocal == UINT32_MAX))
+                return &b;
         for (const auto& b : state.localBorrows)
-            if (b.active && b.sourceLocal == local) return &b;
+            if (b.active && (b.sourceLocal == local || b.sourceLocal == UINT32_MAX))
+                return &b;
         return nullptr;
     }
 
     static const FunctionBorrowState::Borrow* mutableBorrowedLocal(
         const FunctionBorrowState& state, uint32_t local) {
         for (const auto& b : state.valueBorrows)
-            if (b.active && b.mutableBorrow && b.sourceLocal == local) return &b;
+            if (b.active && b.mutableBorrow &&
+                (b.sourceLocal == local || b.sourceLocal == UINT32_MAX))
+                return &b;
         for (const auto& b : state.localBorrows)
-            if (b.active && b.mutableBorrow && b.sourceLocal == local) return &b;
+            if (b.active && b.mutableBorrow &&
+                (b.sourceLocal == local || b.sourceLocal == UINT32_MAX))
+                return &b;
         return nullptr;
     }
 

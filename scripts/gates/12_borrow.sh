@@ -68,6 +68,7 @@ for spec in \
     "negative_ref_aggregate_return.kn:borrow passed to a call" \
     "negative_ref_field_store.kn:borrow passed to a call" \
     "negative_ref_index_store.kn:borrow passed to a call" \
+    "negative_branch_join_alias.kn:cannot mutate a local while it is borrowed" \
     "negative_mut_write_shared.kn:cannot assign through an immutable reference" \
     "negative_aggregate_escape.kn:borrow passed to a call" \
     "negative_weak_heap.kn:borrow cannot escape into a heap allocation" \

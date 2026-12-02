@@ -869,6 +869,10 @@ on the other. This makes the dominance invariant real rather than only documente
 Reference-parameter escape summaries also treat `FieldStore`, `IndexStore`, and dereference stores
 as capture edges; `negative_ref_field_store.kn` and `negative_ref_index_store.kn` prevent a callee
 from hiding a caller's local borrow in an aggregate place.
+CFG joins now preserve soundness when different incoming paths carry borrows from different local
+places: the merged unknown-origin region conservatively protects every possible local instead of
+matching no local. `negative_branch_join_alias.kn` covers mutation after such a branch join, and
+the Phase-12 gate reports 28 passing checks.
 
 ---
 

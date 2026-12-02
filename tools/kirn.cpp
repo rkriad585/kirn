@@ -588,6 +588,8 @@ int cmdEnv() {
     };
     show("KIRNCACHE", kirnCacheDir());
     show("KIRN_PATS", "");
+    show("KIRN_REGISTRY", "");
+    show("KIRN_PUBLISH_DIR", "");
     show("KIRN_STDLIB", "");
     show("KIRN_CXX", "");
     show("KIRN_TARGET", "host");
@@ -660,6 +662,49 @@ int cmdPublish() {
     if (!writeFile(manifest, metadata.str())) {
         std::cerr << "kirn publish: cannot write package metadata\n";
         return 1;
+    }
+    if (const char* target = std::getenv("KIRN_PUBLISH_DIR"); target && *target) {
+        fs::path publishRoot(target);
+        fs::create_directories(publishRoot, ec);
+        if (ec) {
+            std::cerr << "kirn publish: cannot create registry directory: "
+                      << ec.message() << "\n";
+            return 1;
+        }
+        fs::path remoteArtifact = publishRoot / cached.filename();
+        fs::copy_file(cached, remoteArtifact,
+                      fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+            std::cerr << "kirn publish: cannot copy artifact to registry: "
+                      << ec.message() << "\n";
+            return 1;
+        }
+        for (const char* suffix : {".sha256", ".toml"}) {
+            fs::path source = fs::path(cached.string() + suffix);
+            fs::path destination = publishRoot / source.filename();
+            fs::copy_file(source, destination,
+                          fs::copy_options::overwrite_existing, ec);
+            if (ec) {
+                std::cerr << "kirn publish: cannot copy package metadata to registry: "
+                          << ec.message() << "\n";
+                return 1;
+            }
+        }
+        fs::path index = publishRoot / "registry.toml";
+        std::string indexText;
+        readFile(index.string(), indexText);
+        if (!indexText.empty() && indexText.back() != '\n') indexText += '\n';
+        indexText += "\n[pats." + kirn::tomlmini::quote(m.name) + "]\n";
+        indexText += "repo = " + kirn::tomlmini::quote(m.repo) + "\n";
+        indexText += "artifact = " +
+                     kirn::tomlmini::quote(remoteArtifact.filename().string()) + "\n";
+        indexText += "version = " + kirn::tomlmini::quote(m.version) + "\n";
+        indexText += "sha256 = " + kirn::tomlmini::quote(digest) + "\n";
+        if (!writeFile(index, indexText)) {
+            std::cerr << "kirn publish: cannot update registry index\n";
+            return 1;
+        }
+        std::cout << "registry " << remoteArtifact << "\n";
     }
     std::cout << "published " << cached << "\n"
               << "checksum " << sum << "\n"

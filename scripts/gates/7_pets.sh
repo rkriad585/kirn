@@ -18,10 +18,15 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
     else
         report PASS "pack .pat" "$(basename "$PAT")"
         (cd "$T7" && "$KIRN" new app >/dev/null 2>&1)
-        if (cd "$T7/mypat" && KIRNCACHE="$T7/cache" "$KIRN" publish >/dev/null 2>&1) &&
+        if (cd "$T7/mypat" && KIRNCACHE="$T7/cache" KIRN_PUBLISH_DIR="$T7/registry" "$KIRN" publish >/dev/null 2>&1) &&
            PUBLISHED=$(find "$T7/cache" -name '*.pat' -print -quit) &&
            [ -n "$PUBLISHED" ] &&
            [ -f "$PUBLISHED.sha256" ] && [ -f "$PUBLISHED.toml" ] &&
+           [ -f "$T7/registry/$(basename "$PUBLISHED")" ] &&
+           [ -f "$T7/registry/$(basename "$PUBLISHED").sha256" ] &&
+           [ -f "$T7/registry/$(basename "$PUBLISHED").toml" ] &&
+           [ -f "$T7/registry/registry.toml" ] &&
+           grep -q '\[pats."mypat"\]' "$T7/registry/registry.toml" &&
            grep -q 'schema = "kirn.package.v1"' "$PUBLISHED.toml" &&
            grep -q 'sha256 = ' "$PUBLISHED.toml" &&
            (cd "$T7/app" && "$KIRN" install "$PUBLISHED" >/dev/null 2>&1); then

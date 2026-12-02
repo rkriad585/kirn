@@ -191,7 +191,9 @@ The `kirn` driver is the main project tool:
 | `kirn new <name>` | Scaffold a project |
 | `kirn new pats <name>` | Scaffold a Pat and release workflow |
 | `kirn test` | Run project tests |
+| `kirn bench <project> [runs]` | Run a project benchmark |
 | `kirn build` | Build a program or package |
+| `kirn publish` | Build and cache a Pat release with checksum metadata |
 | `kirn targets` | List target shapes |
 | `kirn install` | Install a package or Pat |
 | `kirn add` | Add a dependency |
@@ -235,11 +237,18 @@ kirn install github.com/user/my-pat@v1
 kirn add my-pat
 kirn update
 kirn list
+kirn publish
 ~~~
 
 Packages may be installed into `./pats/` or `~/.kirn/pats`. A
 `kirn.lock` file records resolved sources and commit information for
 reproducible builds; commit it with your project.
+
+Published `.pat` artifacts have adjacent `.sha256` and `.toml` metadata files.
+Installing an artifact requires the checksum to match before any files are
+unpacked. Set `KIRN_REGISTRY` to a local `registry.toml` path or a remote
+registry endpoint when using a private registry; without it, Kirn uses the
+default Pats registry and its offline cache.
 
 Kirn's native FFI is trusted by default: imported C/C++/Rust/Go code and embedded
 Python/Ruby code run with the privileges of the calling process. For a process-wide

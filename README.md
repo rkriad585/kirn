@@ -248,7 +248,9 @@ Published `.pat` artifacts have adjacent `.sha256` and `.toml` metadata files.
 Installing an artifact requires the checksum to match before any files are
 unpacked. Set `KIRN_REGISTRY` to a local `registry.toml` path or a remote
 registry endpoint when using a private registry; without it, Kirn uses the
-default Pats registry and its offline cache.
+default Pats registry and its offline cache. Set `KIRN_PUBLISH_DIR` when
+publishing to a filesystem-backed private registry; Kirn copies the `.pat`,
+checksum, metadata, and updates that directory's `registry.toml`.
 
 Kirn's native FFI is trusted by default: imported C/C++/Rust/Go code and embedded
 Python/Ruby code run with the privileges of the calling process. For a process-wide

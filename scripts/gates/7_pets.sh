@@ -30,7 +30,9 @@ if (cd "$T7/mypat" && "$KIRN" build) >/dev/null 2>&1; then
            grep -q 'schema = "kirn.package.v1"' "$PUBLISHED.toml" &&
            grep -q 'sha256 = ' "$PUBLISHED.toml" &&
            (cd "$T7/app" && "$KIRN" install "$PUBLISHED" >/dev/null 2>&1); then
-            if [ -f "$T7/app/pats/mypat/code/pin.kn" ] && [ -f "$T7/app/pats/mypat/kirn.toml" ]; then report PASS "install .pat" "pats/mypat"
+            if [ -f "$T7/app/pats/mypat/code/pin.kn" ] && [ -f "$T7/app/pats/mypat/kirn.toml" ] &&
+               grep -q 'source = "pat"' "$T7/app/kirn.lock" &&
+               grep -q 'checksum = "[0-9a-f]\{64\}"' "$T7/app/kirn.lock"; then report PASS "install .pat" "pats/mypat + lock checksum"
             else report FAIL "install .pat" "destination pats/mypat missing"; fi
             printf 'import mypat;\nfn main() -> none { print(mypat.hello("world")); }\n' > "$T7/app/code/main.kn"
             if (cd "$T7/app" && "$KIRN" build >/dev/null 2>&1); then

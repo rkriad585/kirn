@@ -722,7 +722,7 @@ int cmdPublish() {
 // ---------------------------------------------------------------------------
 
 struct LockEntry {
-    std::string name, source, url, tag, commit, version, installed;
+    std::string name, source, url, tag, commit, version, installed, checksum;
 };
 
 std::vector<LockEntry> readLock(const fs::path& dir) {
@@ -744,6 +744,7 @@ std::vector<LockEntry> readLock(const fs::path& dir) {
         e.commit = g("commit");
         e.version = g("version");
         e.installed = g("installed");
+        e.checksum = g("checksum");
         if (!e.name.empty()) out.push_back(e);
     }
     return out;
@@ -761,6 +762,7 @@ void writeLock(const fs::path& dir, const std::vector<LockEntry>& locks) {
         o << "commit = " << kirn::tomlmini::quote(e.commit) << "\n";
         o << "version = " << kirn::tomlmini::quote(e.version) << "\n";
         o << "installed = " << kirn::tomlmini::quote(e.installed) << "\n";
+        o << "checksum = " << kirn::tomlmini::quote(e.checksum) << "\n";
     }
     writeFile(dir / "kirn.lock", o.str());
 }
@@ -1209,6 +1211,36 @@ void upsertLock(std::vector<LockEntry>& locks, LockEntry e) {
             return;
         }
     locks.push_back(e);
+}
+
+int installPatBundle(const std::string& raw, bool global_) {
+    if (!verifySha256Sidecar(raw)) return 1;
+    if (kirn::driver::unpackPat(raw, global_) != 0) return 1;
+    if (global_) return 0;
+
+    Manifest project = readManifest(".");
+    if (project.name.empty()) return 0;
+    const std::string stem = fs::path(raw).stem().string();
+    const size_t dash = stem.find('-');
+    const std::string name = dash == std::string::npos ? stem : stem.substr(0, dash);
+    const std::string version = dash == std::string::npos ? "" : stem.substr(dash + 1);
+    if (name.empty()) return 0;
+
+    project.deps[name]["path"] = raw;
+    writeManifest(".", project);
+    std::string digest;
+    if (!sha256File(raw, digest)) return 1;
+    std::vector<LockEntry> locks = readLock(".");
+    LockEntry entry;
+    entry.name = name;
+    entry.source = "pat";
+    entry.url = raw;
+    entry.version = version;
+    entry.installed = todayIso();
+    entry.checksum = digest;
+    upsertLock(locks, entry);
+    writeLock(".", locks);
+    return 0;
 }
 
 int installOne(const PkgRef& ref, const std::string& raw, bool global_,
@@ -2762,10 +2794,7 @@ int main(int argc, char** argv) {
         }
         if (fs::is_regular_file(pkg) &&
             fs::path(pkg).extension() == ".pat")
-            return verifySha256Sidecar(pkg) &&
-                           kirn::driver::unpackPat(pkg, global_) == 0
-                       ? 0
-                       : 1;
+            return installPatBundle(pkg, global_);
         return cmdInstall(pkg, global_);
     }
     if (cmd == "get") {

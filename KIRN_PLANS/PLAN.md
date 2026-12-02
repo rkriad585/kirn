@@ -995,6 +995,8 @@ offline cache fallback. The package gate resolves a local registry entry
 `KIRN_PUBLISH_DIR` now provides a filesystem private-registry target: publish
 copies the artifact, checksum, and metadata and updates `registry.toml` with
 the package version and digest; the gate validates those registry outputs.
+Installing a `.pat` now also records a `source = "pat"` lock entry with its
+version and 64-character checksum; the package gate asserts that provenance.
 The same gate now covers the CJE application stages (`kirn build`, `kirn test .`,
 and `kirn bench . 1`) before runtime consumption; the complete gate reports
 `8 passed`. Registry browsing now uses the same `KIRN_REGISTRY` source as

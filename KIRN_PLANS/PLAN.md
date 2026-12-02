@@ -985,6 +985,9 @@ writes a canonical dependency-free SHA-256 sidecar plus deterministic
 sidecar before unpacking. Mismatches report both expected and actual digests.
 The package gate exercises publish → install → consume and rejects a byte-
 tampered artifact (`4 passed`).
+Direct `kirn build pat` artifacts now receive the same sidecar at the CLI
+boundary; a focused build → install test passes, and the package gate remains
+green at `9 passed`.
 Registry lookup also accepts `KIRN_REGISTRY` as either a local `registry.toml`
 path or a remote registry endpoint, while the default registry keeps its
 offline cache fallback. The package gate resolves a local registry entry

@@ -529,6 +529,36 @@ bool verifySha256Sidecar(const fs::path& artifact) {
     return true;
 }
 
+int cmdBuildPat(const std::vector<std::string>& args) {
+    const int rc = cmdBuild(args, 1);
+    if (rc != 0) return rc;
+    std::error_code ec;
+    bool found = false;
+    for (fs::recursive_directory_iterator it("build", ec), end;
+         !ec && it != end; it.increment(ec)) {
+        if (ec || !it->is_regular_file(ec) || it->path().extension() != ".pat")
+            continue;
+        found = true;
+        fs::path sidecar = it->path();
+        sidecar += ".sha256";
+        if (!writeSha256Sidecar(it->path(), sidecar)) {
+            std::cerr << "kirn build pat: cannot write checksum sidecar for '"
+                      << it->path() << "'\n";
+            return 1;
+        }
+    }
+    if (ec) {
+        std::cerr << "kirn build pat: cannot scan build artifacts: "
+                  << ec.message() << "\n";
+        return 1;
+    }
+    if (!found) {
+        std::cerr << "kirn build pat: no .pat artifact was produced\n";
+        return 1;
+    }
+    return 0;
+}
+
 
 std::string todayIso() {
     time_t t = time(nullptr);
@@ -2759,7 +2789,7 @@ int main(int argc, char** argv) {
     }
     if (cmd == "targets" || cmd == "dist")
         return cmdTargets();
-    if (cmd == "build") return cmdBuild(args, 1);
+    if (cmd == "build") return cmdBuildPat(args);
     if (cmd == "doc" && (args.size() == 2 ||
                          (args.size() == 4 && args[2] == "--port"))) {
         int port = args.size() == 4 ? atoi(args[3].c_str()) : 8080;

@@ -1,0 +1,9 @@
+# Creating a closure before assigning the reference must not permit a later
+# environment write to smuggle a stack borrow into that closure.
+fn main() -> none {
+    var p: &Int;
+    f = fn () -> Int { return *p; };
+    var x = 1;
+    p = &x;
+    print(f());
+}

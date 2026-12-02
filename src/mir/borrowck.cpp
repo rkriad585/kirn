@@ -89,11 +89,13 @@ struct FunctionBorrowState {
     std::vector<Borrow> valueBorrows;
     std::vector<Borrow> localBorrows;
     std::vector<bool> localMoved;
+    std::vector<bool> capturedLocals;
 
     explicit FunctionBorrowState(const Func& f)
         : valueBorrows(f.valueTypes.size()),
           localBorrows(f.localTypes.size()),
-          localMoved(f.localTypes.size(), false) {}
+          localMoved(f.localTypes.size(), false),
+          capturedLocals(f.localTypes.size(), false) {}
 
     Borrow borrow(Value v) const {
         return v != NO_VALUE && v < valueBorrows.size() ? valueBorrows[v] : Borrow{};
@@ -334,6 +336,9 @@ struct Checker {
                 const bool moved = into.localMoved[i] || from.localMoved[i];
                 changed = changed || moved != into.localMoved[i];
                 into.localMoved[i] = moved;
+                const bool captured = into.capturedLocals[i] || from.capturedLocals[i];
+                changed = changed || captured != into.capturedLocals[i];
+                into.capturedLocals[i] = captured;
             }
             for (size_t i = 0; i < into.localBorrows.size(); ++i) {
                 const auto old = into.localBorrows[i];
@@ -475,6 +480,12 @@ struct Checker {
                 if (in.result != NO_VALUE && in.result < state.valueBorrows.size())
                     state.valueBorrows[in.result] = resultBorrow;
 
+                if (in.op == Op::CaptureRef) {
+                    uint32_t local = 0;
+                    if (localIndex(in, local) && local < state.capturedLocals.size())
+                        state.capturedLocals[local] = true;
+                }
+
                 if (in.op == Op::MakeClosure && resultBorrow.active) {
                     bad(in, "borrow captured by a closure; the referent may outlive its scope",
                         &resultBorrow.origin, "borrow created here");
@@ -487,6 +498,13 @@ struct Checker {
                         if (const auto* borrow = borrowedLocal(state, local))
                             bad(in, "cannot mutate a local while it is borrowed",
                                 &borrow->origin, "borrow created here");
+                        if (local < state.capturedLocals.size() &&
+                            state.capturedLocals[local] &&
+                            state.borrow(in.args[0]).active) {
+                            const auto origin = state.borrow(in.args[0]).origin;
+                            bad(in, "borrow stored in a captured local; the referent may outlive its scope",
+                                &origin, "borrow created here");
+                        }
                         releaseBorrowOwner(state, local);
                         state.localBorrows[local] = state.borrow(in.args[0]);
                     }

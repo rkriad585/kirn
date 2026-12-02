@@ -888,6 +888,9 @@ the gate to 32 passing checks.
 Closure capture now propagates local-borrow provenance through `CaptureRef` and rejects a
 `MakeClosure` that would retain the borrowed place; `negative_closure_capture.kn` extends the
 strict corpus to 33 passing checks.
+Captured local slots are also tracked after closure creation, so a later `Store` cannot write a
+new stack borrow into an existing environment; `negative_envstore_capture.kn` covers this delayed
+environment escape and extends the gate to 34 passing checks.
 
 ---
 

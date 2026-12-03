@@ -7141,6 +7141,7 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
             return biFn({}, [](std::vector<Value>&) -> Value {
                 Value a;
                 a.k = VK::Arena;
+                a.arenaUsed = std::make_shared<size_t>(0);
                 return a;
             });
         panicHere("mem has no member '" + name + "'");
@@ -11423,12 +11424,22 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
         case VK::Arena:
             if (name == "alloc")
                 return bind({}, [](std::vector<Value>& a) -> Value {
-                    // identity allocator: the value is "owned" by the arena
+                    // identity allocator: the value is "owned" by the arena.
+                    // Track the requested byte count even though values are
+                    // still managed by the interpreter's normal ownership.
+                    if (a[0].arenaUsed && a.size() > 1 && a[1].k == VK::Int && a[1].i > 0)
+                        *a[0].arenaUsed += static_cast<size_t>(a[1].i);
                     return a.size() > 1 ? a[1] : Value::none();
                 });
             if (name == "free_all" || name == "reset")
-                return bind({}, [](std::vector<Value>&) -> Value {
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    if (a[0].arenaUsed) *a[0].arenaUsed = 0;
                     return Value::none();
+                });
+            if (name == "used")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    return Value::integer(a[0].arenaUsed
+                        ? static_cast<int64_t>(*a[0].arenaUsed) : 0);
                 });
             break;
 

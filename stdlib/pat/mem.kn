@@ -1,0 +1,4 @@
+# stdlib/pat/mem.kn - stable facade for the Phase-0 arena substrate.
+import mem as native_mem;
+
+pub fn Arena() -> any { return native_mem.Arena(); }

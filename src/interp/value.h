@@ -115,6 +115,11 @@ struct Value {
     std::shared_ptr<std::vector<Value>> vec;                    // List/Set/Tuple
     std::shared_ptr<std::vector<std::pair<Value, Value>>> map;  // Dict, insertion order
 
+    // Arena accounting is shared across copied arena handles.  The current
+    // Phase-0 arena remains an identity allocator, but retaining usage makes
+    // reset/free_all observable and gives the stdlib facade a stable contract.
+    std::shared_ptr<size_t> arenaUsed;
+
     // range
     int64_t lo = 0, hi = 0;
     bool inclusive = false;

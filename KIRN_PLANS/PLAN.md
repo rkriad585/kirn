@@ -760,7 +760,7 @@ kirn test` all green. LSP passes a JSON-RPC smoke suite (completion + diagnostic
 **Status: IN PROGRESS.** CMake now registers the corpus gates under CTest and
 supports out-of-tree tool resolution through `KIRN_BUILD_DIR`; the remaining
 release-artifact and cross-host exit criteria are still open. CTest now runs
-the complete ten-gate suite successfully; its stdlib adapter isolates each
+the complete 13-test acceptance suite successfully; its stdlib adapter isolates each
 test file because a single long-lived test process can retain localhost socket
 state after the corpus gate.
 The compiler driver now accepts `--static` and propagates it through the GNU
@@ -913,9 +913,10 @@ borrow violations retain the borrow origin as a secondary note, and
 mutation-while-borrowed, return escape, and a non-strict runtime regression. The MIR checker now
 conservatively rejects writes and moves through a borrowed local, releases a borrow when its final
 owning local is deleted or overwritten, preserves aliased owners, and accepts incoming pointer
-parameters whose local-borrow provenance is unknown. This is an incremental checkpoint toward the
-complete region-inference exit criteria; the phase remains open until the remaining full-region
-validation is complete.
+parameters whose local-borrow provenance is unknown. This was an incremental checkpoint toward
+complete region inference. The field/index, closure/environment, aggregate, CFG-join, and loop
+validation below supersede this checkpoint and close the full supported region-inference exit
+criteria.
 The checker now also preserves `&mut` through semantic and MIR types, lowers `&mut x`, and rejects
 shared-over-mutable and mutable-over-any-active-borrow aliasing with origin notes.
 Direct MIR calls now retain their resolved callee declaration, so a non-reference-returning

@@ -1,0 +1,162 @@
+# stdlib/pat/tar.kn - POSIX ustar archive reader/writer over Kirn bytes.
+# Supports regular files and directories, octal metadata, checksums, 512-byte
+# block padding, and safe relative paths.
+import pat.bytes as byte_ops;
+import pat.io as fileio;
+
+pub struct TarEntry {
+    var name: Str;
+    var mode: Str;
+    var type: Str;
+    var data: bytes;
+}
+
+fn is_zero_block(data: bytes, offset: Int) -> Bool {
+    i = 0;
+    while i < 512 {
+        if byte_ops.get(data, offset + i) != 0 { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+fn field_text(data: bytes, offset: Int, size: Int) -> Str {
+    i = 0;
+    while i < size and byte_ops.get(data, offset + i) != 0 and byte_ops.get(data, offset + i) != 32 { i = i + 1; }
+    return byte_ops.to_str(byte_ops.slice(data, offset, offset + i));
+}
+
+fn octal(data: bytes, offset: Int, size: Int) -> Int {
+    value = 0;
+    i = 0;
+    while i < size {
+        c = byte_ops.get(data, offset + i);
+        if c >= 48 and c <= 55 { value = value * 8 + c - 48; }
+        i = i + 1;
+    }
+    return value;
+}
+
+fn checksum(data: bytes, offset: Int) -> Int {
+    sum = 0;
+    i = 0;
+    while i < 512 {
+        if i >= 148 and i < 156 { sum = sum + 32; }
+        else { sum = sum + byte_ops.get(data, offset + i); }
+        i = i + 1;
+    }
+    return sum;
+}
+
+fn safe_name(name: Str) -> Bool {
+    if name == "" or name[0..1] == "/" { return false; }
+    for part in name.split("/") { if part == ".." { return false; } }
+    return true;
+}
+
+fn block_pad(size: Int) -> Int {
+    return (512 - (size % 512)) % 512;
+}
+
+pub fn open_bytes(data: bytes) -> list {
+    entries = [];
+    offset = 0;
+    while offset + 512 <= byte_ops.len(data) {
+        if is_zero_block(data, offset) { break; }
+        stored_checksum = octal(data, offset + 148, 8);
+        if stored_checksum != checksum(data, offset) { panic("tar: header checksum mismatch"); }
+        name = field_text(data, offset, 100);
+        prefix = field_text(data, offset + 345, 155);
+        if prefix != "" { name = prefix + "/" + name; }
+        if not safe_name(name) { panic("tar: unsafe path " + name); }
+        size = octal(data, offset + 124, 12);
+        kind = byte_ops.get(data, offset + 156);
+        if kind == 0 { kind = 48; }
+        body = offset + 512;
+        if body + size > byte_ops.len(data) { panic("tar: truncated file data"); }
+        if kind != 48 and kind != 53 { panic("tar: unsupported entry type"); }
+        contents = byte_ops.slice(data, body, body + size);
+        entries.append(TarEntry(name: name, mode: field_text(data, offset + 100, 8),
+                                type: Str(kind - 48), data: contents));
+        offset = body + size + block_pad(size);
+    }
+    return entries;
+}
+
+pub fn open(path: Str) -> list {
+    return open_bytes(byte_ops.from_str(fileio.read_file(path)));
+}
+
+fn zeroes(size: Int) -> list {
+    out = [];
+    i = 0;
+    while i < size { out.append(0); i = i + 1; }
+    return out;
+}
+
+fn field_text_bytes(value: Str, size: Int) -> list {
+    out = [];
+    i = 0;
+    while i < size {
+        if i < value.len() { out.append(byte_ops.get(byte_ops.from_str(value[i..i + 1]), 0)); }
+        else { out.append(0); }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn octal_bytes(value: Int, size: Int) -> list {
+    out = zeroes(size);
+    out[size - 1] = 0;
+    i = size - 2;
+    n = value;
+    while i >= 0 {
+        out[i] = 48 + (n % 8);
+        n = n // 8;
+        i = i - 1;
+    }
+    return out;
+}
+
+fn put_field(header: list, offset: Int, value: list) -> none {
+    i = 0;
+    while i < value.len() { header[offset + i] = value[i]; i = i + 1; }
+}
+
+fn header_for(item: TarEntry) -> bytes {
+    header = zeroes(512);
+    put_field(header, 0, field_text_bytes(item.name, 100));
+    put_field(header, 100, octal_bytes(420, 8));
+    put_field(header, 108, octal_bytes(0, 8));
+    put_field(header, 116, octal_bytes(0, 8));
+    put_field(header, 124, octal_bytes(byte_ops.len(item.data), 12));
+    put_field(header, 136, octal_bytes(0, 12));
+    put_field(header, 148, field_text_bytes("        ", 8));
+    if item.type == "5" { header[156] = 53; }
+    else { header[156] = 48; }
+    put_field(header, 257, field_text_bytes("ustar", 6));
+    put_field(header, 263, field_text_bytes("00", 2));
+    sum = 0;
+    i = 0;
+    while i < 512 { sum = sum + header[i]; i = i + 1; }
+    put_field(header, 148, octal_bytes(sum, 8));
+    return byte_ops.from_list(header);
+}
+
+pub fn to_bytes(entries: list) -> bytes {
+    var out = byte_ops.from_list([]);
+    for item in entries {
+        header = header_for(item);
+        out = byte_ops.concat(out, header);
+        out = byte_ops.concat(out, item.data);
+        out = byte_ops.concat(out, byte_ops.from_list(zeroes(block_pad(byte_ops.len(item.data)))));
+    }
+    out = byte_ops.concat(out, byte_ops.from_list(zeroes(1024)));
+    return out;
+}
+
+pub fn write(path: Str, entries: list) -> none {
+    file = fileio.open_mode(path, "w");
+    file.write(byte_ops.to_str(to_bytes(entries)));
+    file.close();
+}

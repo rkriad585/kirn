@@ -1,0 +1,20 @@
+import pat.tar;
+import pat.bytes;
+import pat.io as fileio;
+
+fn main() -> none {
+    entries = [
+        tar.TarEntry(name: "hello.txt", mode: "0000644", type: "0", data: bytes.from_str("hello tar")),
+        tar.TarEntry(name: "folder", mode: "0000755", type: "5", data: bytes.from_list([]))
+    ];
+    packed = tar.to_bytes(entries);
+    decoded = tar.open_bytes(packed);
+    assert_eq(decoded[0].name, "hello.txt");
+    assert_eq(bytes.to_str(decoded[0].data), "hello tar");
+    assert_eq(decoded[1].name, "folder");
+    assert_eq(decoded[1].type, "5");
+    file = fileio.open_mode("/tmp/kirn-tar-test.tar", "w");
+    file.write(bytes.to_str(packed));
+    file.close();
+    print("tar_test ok");
+}

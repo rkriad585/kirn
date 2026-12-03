@@ -1,0 +1,45 @@
+# stdlib/pat/log.kn - small leveled logger over structural streams/files.
+import sys;
+import pat.io as fileio;
+
+priv_stdout = sys.stdout.write;
+priv_stderr = sys.stderr.write;
+priv_append = fileio.append_file;
+
+fn rank(level: Str) -> Int {
+    if level == "debug" { return 0; }
+    if level == "info" { return 1; }
+    if level == "warn" { return 2; }
+    if level == "error" { return 3; }
+    return 4;
+}
+
+pub struct Logger {
+    var level: Str;
+    var prefix: Str;
+    var out: Str;
+
+    fn enabled(self, level: Str) -> Bool { return rank(level) >= rank(self.level); }
+    fn emit(self, level: Str, msg: any) -> none {
+        if not self.enabled(level) { return; }
+        var line = "";
+        if self.prefix != "" { line = self.prefix + " "; }
+        line = line + "[" + level + "] " + Str(msg) + "\n";
+        if self.out == "stdout" { priv_stdout(line); }
+        else if self.out == "stderr" { priv_stderr(line); }
+        else { priv_append(self.out, line); }
+    }
+    fn debug(self, msg: any) -> none { self.emit("debug", msg); }
+    fn info(self, msg: any) -> none { self.emit("info", msg); }
+    fn warn(self, msg: any) -> none { self.emit("warn", msg); }
+    fn error(self, msg: any) -> none { self.emit("error", msg); }
+    fn fatal(self, msg: any) -> none { self.emit("fatal", msg); raise("fatal: " + Str(msg)); }
+}
+
+var default_logger = Logger(level: "info", prefix: "", out: "stderr");
+pub fn default() -> Logger { return default_logger; }
+pub fn set_level(level: Str) -> none { default_logger.level = level; }
+pub fn debug(msg: any) -> none { default_logger.debug(msg); }
+pub fn info(msg: any) -> none { default_logger.info(msg); }
+pub fn warn(msg: any) -> none { default_logger.warn(msg); }
+pub fn error(msg: any) -> none { default_logger.error(msg); }

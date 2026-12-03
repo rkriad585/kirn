@@ -885,6 +885,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > The regexp public `Pattern`/`Match` compatibility layer is now present; the native
 > regex engine remains the supported execution backend pending a pure-Kirn engine audit.
 > **6e `benchmark` = `[DONE]`** with quiet monotonic `realtime`/`measure`/`bm` helpers.
+> **6d `log` = `[DONE]`** with leveled Logger instances, stdout/stderr/file targets,
+> prefixes, filtering, and default module-level helpers.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

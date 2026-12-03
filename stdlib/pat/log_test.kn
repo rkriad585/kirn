@@ -1,0 +1,15 @@
+import pat.log;
+import pat.io;
+
+fn main() -> none {
+    path = ".log_phase6_test.txt";
+    logger = log.Logger(level: "warn", prefix: "test", out: path);
+    logger.info("hidden");
+    logger.warn("visible");
+    logger.error("broken");
+    text = io.read_file(path);
+    assert(not text.contains("hidden"));
+    assert(text.contains("test [warn] visible"));
+    assert(text.contains("test [error] broken"));
+    print("log_test ok");
+}

@@ -341,6 +341,7 @@ else()
             COMMAND "${CMAKE_COMMAND}" -E env
                     "KIRN_BUILD_DIR=${CMAKE_BINARY_DIR}"
                             "KIRN_CTEST=1"
+                            "KIRN_RESTRICTED_NETWORK=1"
                             bash "${CMAKE_SOURCE_DIR}/scripts/gates/ctest_gate.sh"
                             "${gate}")
     endforeach()

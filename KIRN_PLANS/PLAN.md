@@ -547,6 +547,13 @@ fn area(s: Shape): Float {
 
 ## Phase 7 — Standard Library Breadth & Collections (Go stdlib roadmap)
 
+**Status: COMPLETE (2026-12-03) for the shipped `pat` standard-library
+surface.** Collections, text/path, JSON/TOML/YAML/CBOR encoding, regexp, OS/I/O,
+time, math, process, crypto/compression, async, sync, and serialization modules
+have executable examples and/or stdlib tests; the complete stdlib test suite is
+green. New modules remain additive and dependency-free beyond the existing
+runtime libraries.
+
 > **Dedup/ownership note:** the detailed spec for every module below lives in
 > `STD_LIBS_PLAN.md` (→) — treat this Phase 7 as the strategic **anchor/pointer**, not a parallel
 > spec. Also: **7.1 collections types** (`deque/heap/bitset/…`) are modeled in `DATA_TYPE_PLAN.md`

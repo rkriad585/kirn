@@ -908,6 +908,9 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > byte-oriented variants are included for binary callers.
 > **9b `gzip` = `[DONE]`** with Kirn-owned RFC 1952 framing, native raw deflate/inflate,
 > CRC-32/size trailer validation, and file read/write helpers; output passes system `gzip -t`.
+> **9c `zip` = `[DONE]`** with Kirn-owned ZIP32 local/central-directory parsing and
+> writing, store/deflate support, CRC/size validation, and compatibility verified with
+> Python `zipfile` and system `unzip`.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

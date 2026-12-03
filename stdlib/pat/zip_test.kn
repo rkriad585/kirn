@@ -1,0 +1,20 @@
+import pat.zip;
+import pat.bytes;
+import pat.io as fileio;
+
+fn main() -> none {
+    entries = [
+        zip.Entry(name: "hello.txt", data: "hello from kirn", crc: 0),
+        zip.Entry(name: "nested/data.txt", data: "nested content", crc: 0)
+    ];
+    packed = zip.to_bytes(entries);
+    archive = zip.open_bytes(packed);
+    assert_eq(archive.names(), ["hello.txt", "nested/data.txt"]);
+    assert_eq(archive.read_entry("hello.txt"), "hello from kirn");
+    assert_eq(archive.read_entry("nested/data.txt"), "nested content");
+    assert(archive.read_entry("missing") is none);
+    file = fileio.open_mode("/tmp/kirn-zip-test.zip", "w");
+    file.write(bytes.to_str(packed));
+    file.close();
+    print("zip_test ok");
+}

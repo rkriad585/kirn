@@ -1,0 +1,183 @@
+# stdlib/pat/zip.kn - small ZIP reader/writer over Kirn bytes.
+# Supports the standard store (0) and deflate (8) methods, UTF-8 names,
+# central-directory discovery, CRC validation, and ordinary ZIP32 archives.
+import compress as native_compress;
+import pat.bytes as byte_ops;
+import pat.io as fileio;
+
+priv_raw_deflate = native_compress.raw_deflate;
+priv_raw_inflate = native_compress.raw_inflate;
+priv_crc32 = native_compress.crc32;
+
+pub struct Entry {
+    var name: Str;
+    var data: Str;
+    var crc: Int;
+}
+
+pub struct ZipFile {
+    var entries: list;
+
+    fn read(self) -> list { return self.entries; }
+
+    fn names(self) -> list {
+        out = [];
+        for item in self.entries { out.append(item.name); }
+        return out;
+    }
+
+    fn read_entry(self, name: Str) -> Str? {
+        for item in self.entries {
+            if item.name == name { return item.data; }
+        }
+        return none;
+    }
+}
+
+fn le16(n: Int) -> bytes {
+    return byte_ops.from_list([n % 256, (n // 256) % 256]);
+}
+
+fn le32(n: Int) -> bytes {
+    return byte_ops.from_list([
+        n % 256, (n // 256) % 256, (n // 65536) % 256,
+        (n // 16777216) % 256
+    ]);
+}
+
+fn u16(data: bytes, i: Int) -> Int {
+    return byte_ops.get(data, i) + 256 * byte_ops.get(data, i + 1);
+}
+
+fn u32(data: bytes, i: Int) -> Int {
+    return byte_ops.get(data, i) + 256 * byte_ops.get(data, i + 1) +
+           65536 * byte_ops.get(data, i + 2) + 16777216 * byte_ops.get(data, i + 3);
+}
+
+fn sig(data: bytes, i: Int, value: Int) -> Bool { return u32(data, i) == value; }
+
+fn append(out: bytes, part: bytes) -> bytes { return byte_ops.concat(out, part); }
+
+fn local_data(data: bytes, offset: Int, compressed_size: Int) -> bytes {
+    if offset < 0 or offset + 30 > byte_ops.len(data) or not sig(data, offset, 67324752) {
+        panic("zip: invalid local file header");
+    }
+    name_size = u16(data, offset + 26);
+    extra_size = u16(data, offset + 28);
+    start = offset + 30 + name_size + extra_size;
+    if start + compressed_size > byte_ops.len(data) { panic("zip: truncated entry data"); }
+    return byte_ops.slice(data, start, start + compressed_size);
+}
+
+fn decode_entry(data: bytes, local_offset: Int, method: Int, compressed_size: Int,
+                expected_size: Int, expected_crc: Int) -> Str {
+    compressed = local_data(data, local_offset, compressed_size);
+    var output = byte_ops.from_list([]);
+    if method == 0 { output = compressed; }
+    else if method == 8 { output = priv_raw_inflate(compressed, expected_size); }
+    else { panic("zip: unsupported compression method " + Str(method)); }
+    if byte_ops.len(output) != expected_size { panic("zip: size mismatch"); }
+    text = byte_ops.to_str(output);
+    if (priv_crc32(text) % 4294967296) != expected_crc { panic("zip: CRC mismatch"); }
+    return text;
+}
+
+fn find_end(data: bytes) -> Int {
+    i = byte_ops.len(data) - 22;
+    while i >= 0 {
+        if sig(data, i, 101010256) { return i; }
+        i = i - 1;
+    }
+    panic("zip: end of central directory not found");
+}
+
+pub fn open_bytes(data: bytes) -> ZipFile {
+    end = find_end(data);
+    count = u16(data, end + 10);
+    directory_size = u32(data, end + 12);
+    directory_offset = u32(data, end + 16);
+    if directory_offset + directory_size > byte_ops.len(data) { panic("zip: invalid central directory"); }
+    entries = [];
+    cursor = directory_offset;
+    i = 0;
+    while i < count {
+        if cursor + 46 > byte_ops.len(data) or not sig(data, cursor, 33639248) {
+            panic("zip: invalid central directory entry");
+        }
+        method = u16(data, cursor + 10);
+        expected_crc = u32(data, cursor + 16);
+        compressed_size = u32(data, cursor + 20);
+        expected_size = u32(data, cursor + 24);
+        name_size = u16(data, cursor + 28);
+        extra_size = u16(data, cursor + 30);
+        comment_size = u16(data, cursor + 32);
+        local_offset = u32(data, cursor + 42);
+        name = byte_ops.to_str(byte_ops.slice(data, cursor + 46, cursor + 46 + name_size));
+        text = decode_entry(data, local_offset, method, compressed_size, expected_size, expected_crc);
+        entries.append(Entry(name: name, data: text, crc: expected_crc));
+        cursor = cursor + 46 + name_size + extra_size + comment_size;
+        i = i + 1;
+    }
+    return ZipFile(entries: entries);
+}
+
+pub fn open(path: Str) -> ZipFile {
+    return open_bytes(byte_ops.from_str(fileio.read_file(path)));
+}
+
+fn local_header(name: Str, crc: Int, compressed_size: Int, size: Int) -> bytes {
+    var out = byte_ops.from_list([80, 75, 3, 4, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0]);
+    out = append(out, le32(crc));
+    out = append(out, le32(compressed_size));
+    out = append(out, le32(size));
+    out = append(out, le16(name.len()));
+    out = append(out, le16(0));
+    return append(out, byte_ops.from_str(name));
+}
+
+fn central_header(name: Str, crc: Int, compressed_size: Int, size: Int, offset: Int) -> bytes {
+    var out = byte_ops.from_list([80, 75, 1, 2, 20, 0, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0]);
+    out = append(out, le32(crc));
+    out = append(out, le32(compressed_size));
+    out = append(out, le32(size));
+    out = append(out, le16(name.len()));
+    out = append(out, le16(0));
+    out = append(out, le16(0));
+    out = append(out, le16(0));
+    out = append(out, le16(0));
+    out = append(out, le32(0));
+    out = append(out, le32(offset));
+    return append(out, byte_ops.from_str(name));
+}
+
+pub fn to_bytes(entries: list) -> bytes {
+    body = byte_ops.from_list([]);
+    directory = byte_ops.from_list([]);
+    offset = 0;
+    count = 0;
+    for item in entries {
+        name = Str(item.name);
+        text = Str(item.data);
+        raw = byte_ops.from_str(text);
+        compressed = priv_raw_deflate(raw, 6);
+        crc = priv_crc32(text) % 4294967296;
+        body = append(body, local_header(name, crc, byte_ops.len(compressed), byte_ops.len(raw)));
+        body = append(body, compressed);
+        directory = append(directory, central_header(name, crc, byte_ops.len(compressed), byte_ops.len(raw), offset));
+        offset = byte_ops.len(body);
+        count = count + 1;
+    }
+    var end = byte_ops.from_list([80, 75, 5, 6, 0, 0, 0, 0]);
+    end = append(end, le16(count));
+    end = append(end, le16(count));
+    end = append(end, le32(byte_ops.len(directory)));
+    end = append(end, le32(byte_ops.len(body)));
+    end = append(end, le16(0));
+    return append(append(body, directory), end);
+}
+
+pub fn write(path: Str, entries: list) -> none {
+    file = fileio.open_mode(path, "w");
+    file.write(byte_ops.to_str(to_bytes(entries)));
+    file.close();
+}

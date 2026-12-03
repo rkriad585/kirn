@@ -1,0 +1,16 @@
+import pat.url;
+
+fn main() -> none {
+    u = url.parse("https://example.com:8443/a/b?q=hello%20world#top");
+    assert_eq(u.scheme, "https");
+    assert_eq(u.host, "example.com");
+    assert_eq(u.port, 8443);
+    assert_eq(u.path, "/a/b");
+    assert_eq(u.query, "q=hello%20world");
+    assert_eq(u.fragment, "top");
+    assert_eq(u.to_string(), "https://example.com:8443/a/b?q=hello%20world#top");
+    assert_eq(url.quote("hello world"), "hello%20world");
+    assert_eq(url.unquote("hello%20world"), "hello world");
+    assert_eq(url.encode_form({"q": "hello world", "page": 2}), "q=hello%20world&page=2");
+    print("url_test ok");
+}

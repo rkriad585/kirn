@@ -891,6 +891,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > typed conversion, defaults, positional capture, and help text.
 > **6g `sys` = `[DONE]`** with capture-safe argv, stream writes, exit, platform, version,
 > and max-int helpers over the native pseudo-module.
+> **7b `url` = `[DONE]`** with structured URL parsing, reconstruction, percent
+> encode/decode, and form-query encoding.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

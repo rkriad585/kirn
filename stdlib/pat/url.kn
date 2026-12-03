@@ -1,0 +1,100 @@
+# stdlib/pat/url.kn - RFC 3986-style URL parsing and percent helpers.
+import bytes;
+
+fn first_of(s: Str, needle: Str) -> Int {
+    var i = 0;
+    while i < s.len() { if s[i..i + 1] == needle { return i; } i = i + 1; }
+    return -1;
+}
+
+fn is_unreserved(c: Str) -> Bool {
+    return (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or
+           (c >= "0" and c <= "9") or c == "-" or c == "." or c == "_" or c == "~";
+}
+
+pub fn quote(s: Str) -> Str {
+    var out = "";
+    var i = 0;
+    while i < s.len() {
+        c = s[i..i + 1];
+        if is_unreserved(c) { out = out + c; }
+        else { out = out + "%" + bytes.hex(bytes.from_str(c)).upper(); }
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn unquote(s: Str) -> Str {
+    var out = "";
+    var i = 0;
+    while i < s.len() {
+        c = s[i..i + 1];
+        if c == "%" {
+            if i + 2 >= s.len() { raise("url: incomplete percent escape"); }
+            out = out + bytes.to_str(bytes.unhex(s[i + 1..i + 3]));
+            i = i + 3;
+        } else { out = out + c; i = i + 1; }
+    }
+    return out;
+}
+
+pub struct Url {
+    var scheme: Str;
+    var host: Str;
+    var path: Str;
+    var query: Str;
+    var fragment: Str;
+    var port: Int;
+
+    fn to_string(self) -> Str {
+        var out = "";
+        if self.scheme != "" { out = out + self.scheme + "://"; }
+        if self.host != "" { out = out + self.host; if self.port > 0 { out = out + ":" + Str(self.port); } }
+        out = out + self.path;
+        if self.query != "" { out = out + "?" + self.query; }
+        if self.fragment != "" { out = out + "#" + self.fragment; }
+        return out;
+    }
+    fn encode_query(self, params: dict) -> Str { return encode_form(params); }
+}
+
+pub fn parse(s: Str) -> Url {
+    var rest = s;
+    var scheme = "";
+    var host = "";
+    var path = "";
+    var query = "";
+    var fragment = "";
+    var port = 0;
+    colon = first_of(rest, ":");
+    slash = first_of(rest, "/");
+    if colon >= 0 and (slash < 0 or colon < slash) {
+        scheme = rest[0..colon]; rest = rest[colon + 1..rest.len()];
+        if rest.starts_with("//") { rest = rest[2..rest.len()]; }
+    }
+    hash = first_of(rest, "#");
+    if hash >= 0 { fragment = rest[hash + 1..rest.len()]; rest = rest[0..hash]; }
+    question = first_of(rest, "?");
+    if question >= 0 { query = rest[question + 1..rest.len()]; rest = rest[0..question]; }
+    if scheme != "" and rest != "" and not rest.starts_with("/") {
+        slash = first_of(rest, "/");
+        authority = rest;
+        if slash >= 0 { authority = rest[0..slash]; path = rest[slash..rest.len()]; }
+        else { path = ""; }
+        colon = first_of(authority, ":");
+        if colon >= 0 { host = authority[0..colon]; port = Int(authority[colon + 1..authority.len()]); }
+        else { host = authority; }
+    } else { path = rest; }
+    return Url(scheme: scheme, host: host, path: path, query: query, fragment: fragment, port: port);
+}
+
+pub fn encode_form(params: dict) -> Str {
+    var out = "";
+    var first = true;
+    for key in params {
+        if not first { out = out + "&"; }
+        first = false;
+        out = out + quote(Str(key)) + "=" + quote(Str(params[key]));
+    }
+    return out;
+}

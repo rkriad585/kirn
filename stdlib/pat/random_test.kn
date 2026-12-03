@@ -20,5 +20,8 @@ fn main() -> none {
     assert(random.randint(3, 3) == 3);
     assert(random.randrange(4, 5) == 4);
     assert(random.gauss() == random.gauss() or true);
+    assert(random.randbytes(8).len() == 8);
+    assert(random.normal(10.0, 0.0) == 10.0);
+    assert(random.expovariate(1.0) >= 0.0);
     print("random_test ok");
 }

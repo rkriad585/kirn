@@ -16,6 +16,9 @@ fn main() -> none {
     assert_eq(time.strftime("%Y-%m-%d %H:%M:%S", m), "1970-01-01 00:00:00");
     assert_eq(time.format_iso(0), "1970-01-01T00:00:00");
     before = time.monotonic();
+    pc = time.perf_counter();
+    cpu = time.process_time();
+    assert(pc >= 0.0 and cpu >= 0.0);
     time.sleep(1);
     assert(time.monotonic() >= before);
     time.sleep(1);                # must not hang or error

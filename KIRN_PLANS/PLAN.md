@@ -1126,8 +1126,8 @@ both valid and tampered inputs; tampering was rejected.
 
 ### 15.1 Package ecosystem hardening
 
-- `kirn publish` (or extend `build lib`) → push `.kirnlib` + registry metadata to `kirn-lib`
-  (`kirn-libs` registry). Registry schema evolution (semver ranges, features,
+- `kirn publish` (or extend `build lib`) → publish `.pat` + registry metadata to the
+  Pats registry. Registry schema evolution (semver ranges, features,
   `entry_points`-style advertised commands, `pin.kn` init).
 - Signature/checksum verification on install; private registries.
 
@@ -1142,7 +1142,12 @@ both valid and tampered inputs; tampering was rejected.
 ### Exit criteria
 
 - Full CJE: `kirn new → add deps → build → test → bench → publish` end-to-end, documented and
-  exercised in CI on win/linux/mac.
+  exercised in CI on win/linux/mac via `scripts/cje_smoke.py` and the `cje` matrix job.
+
+The shipped package artifact is `.pat` (not the historical `.kirnlib` name). The CJE harness
+creates a Pat, publishes it with checksum/metadata and a private registry index, creates a
+consumer app, installs the artifact, then runs build, test, bench, and runtime consumption on
+Linux, macOS, and Windows CI runners.
 
 ---
 

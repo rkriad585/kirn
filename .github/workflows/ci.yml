@@ -176,6 +176,44 @@ jobs:
         shell: bash
         run: bash scripts/gates/9_ffi.sh
 
+  cje:
+    name: CJE (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Build (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 2
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          CXXFLAGS: -bigobj
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+      - name: Run CJE (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: python3 scripts/cje_smoke.py --kirn "$PWD/build/kirn"
+      - name: Run CJE (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python scripts/cje_smoke.py --kirn (Join-Path $PWD 'build\Release\kirn.exe')
+
   build-test:
     runs-on: windows-2025
     timeout-minutes: 120

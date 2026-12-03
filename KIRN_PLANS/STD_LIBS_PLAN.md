@@ -534,7 +534,9 @@ pub fn stable_sort(xs) -> list { ... }
 
 ## Phase 3 — Time, DateTime, math, random, statistics
 
-> **Status/dedup:** **3a `math` and 3c `time` = `[NEEDS-ENHANCE]`** (extend the existing
+> **Status/dedup:** **3a `math` = `[DONE]`** (`stdlib/pat/math.kn` now captures native math
+> primitives and supplies the reference constants, transcendental wrappers, predicates, and
+> integer helpers). **3c `time` = `[NEEDS-ENHANCE]`** (extend the existing
 > `stdlib/lib/math.kn` and `time.kn`). The **builtin names** for math/random are owned by
 > `EXP_PLAN.md` Phases 1 & 15 (→); the **float/time TYPES** by `DATA_TYPE_PLAN.md` Phases 2 & 13
 > (→). **3b `random` = `[DONE]`** (`stdlib/pat/random.kn` + deterministic/reseed tests;

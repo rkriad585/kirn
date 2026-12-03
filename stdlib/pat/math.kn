@@ -1,27 +1,110 @@
 # stdlib/pat/math.kn - numeric helpers (Kirn-written, Phase 6).
-# Built on the runtime `sqrt`/`abs`/`float`/`int` builtins. Import with:
+# Built on the runtime math pseudo-module. Import with:
 #   import pat.math;
+
+import math;
+
+priv_sqrt = math.sqrt;
+priv_sin = math.sin;
+priv_cos = math.cos;
+priv_tan = math.tan;
+priv_asin = math.asin;
+priv_acos = math.acos;
+priv_atan = math.atan;
+priv_sinh = math.sinh;
+priv_cosh = math.cosh;
+priv_tanh = math.tanh;
+priv_log = math.log;
+priv_log2 = math.log2;
+priv_log10 = math.log10;
+priv_exp = math.exp;
+priv_floor = math.floor;
+priv_ceil = math.ceil;
 
 pub const PI: Float = 3.1415926535897932384;
 pub const E: Float = 2.7182818284590452353;
+pub const TAU: Float = 6.2831853071795864769;
 
-# Square root via Newton's method (pure Kirn, no native sqrt needed).
 pub fn sqrt(x: Float) -> Float {
-    if x <= 0.0 { return 0.0; }
-    g = x;
-    i = 0;
-    while i < 40 {
-        g = (g + x / g) / 2.0;
-        if g * g - x < 1e-12 and g * g - x > -1e-12 { break; }
-        i = i + 1;
-    }
-    return g;
+    return priv_sqrt(x);
 }
 
-pub fn abs(x) -> none {
+pub fn abs(x) -> any {
     if x < 0 { return -x; }
     return x;
 }
+
+pub fn fabs(x: Float) -> Float { return Float(abs(x)); }
+
+pub fn cbrt(x: Float) -> Float {
+    if x == 0.0 { return 0.0; }
+    sign = 1.0;
+    if x < 0.0 { sign = -1.0; x = -x; }
+    g = x;
+    i = 0;
+    while i < 30 {
+        g = (2.0 * g + x / (g * g)) / 3.0;
+        i = i + 1;
+    }
+    return sign * g;
+}
+
+pub fn pow(base: Float, exponent: Float) -> Float { return Pow(base, exponent); }
+pub fn exp(x: Float) -> Float { return priv_exp(x); }
+pub fn exp2(x: Float) -> Float { return priv_exp(x * priv_log(2.0)); }
+pub fn expm1(x: Float) -> Float { return priv_exp(x) - 1.0; }
+pub fn log(x: Float, base=none) -> Float {
+    if base is none { return priv_log(x); }
+    return priv_log(x) / priv_log(Float(base));
+}
+pub fn log2(x: Float) -> Float { return priv_log2(x); }
+pub fn log10(x: Float) -> Float { return priv_log10(x); }
+pub fn log1p(x: Float) -> Float { return priv_log(1.0 + x); }
+pub fn sin(x: Float) -> Float { return priv_sin(x); }
+pub fn cos(x: Float) -> Float { return priv_cos(x); }
+pub fn tan(x: Float) -> Float { return priv_tan(x); }
+pub fn asin(x: Float) -> Float { return priv_asin(x); }
+pub fn acos(x: Float) -> Float { return priv_acos(x); }
+pub fn atan(x: Float) -> Float { return priv_atan(x); }
+pub fn atan2(y: Float, x: Float) -> Float {
+    if x > 0.0 { return priv_atan(y / x); }
+    if x < 0.0 and y >= 0.0 { return priv_atan(y / x) + PI; }
+    if x < 0.0 { return priv_atan(y / x) - PI; }
+    if y > 0.0 { return PI / 2.0; }
+    if y < 0.0 { return -PI / 2.0; }
+    return 0.0;
+}
+pub fn sinh(x: Float) -> Float { return priv_sinh(x); }
+pub fn cosh(x: Float) -> Float { return priv_cosh(x); }
+pub fn tanh(x: Float) -> Float { return priv_tanh(x); }
+pub fn asinh(x: Float) -> Float { return priv_log(x + sqrt(x * x + 1.0)); }
+pub fn acosh(x: Float) -> Float { return priv_log(x + sqrt(x * x - 1.0)); }
+pub fn atanh(x: Float) -> Float { return 0.5 * priv_log((1.0 + x) / (1.0 - x)); }
+pub fn hypot(a: Float, b: Float) -> Float {
+    aa = fabs(a); bb = fabs(b);
+    if aa < bb { t = aa; aa = bb; bb = t; }
+    if aa == 0.0 { return 0.0; }
+    return aa * sqrt(1.0 + (bb / aa) * (bb / aa));
+}
+pub fn floor(x: Float) -> Int { return Int(priv_floor(x)); }
+pub fn ceil(x: Float) -> Int { return Int(priv_ceil(x)); }
+pub fn trunc(x: Float) -> Int { return Int(x); }
+pub fn round(x: Float) -> Int {
+    var delta = 0.5;
+    if x < 0.0 { delta = -0.5; }
+    return Int(x + delta);
+}
+pub fn copysign(x: Float, y: Float) -> Float {
+    if y < 0.0 { return -fabs(x); }
+    return fabs(x);
+}
+pub fn fmod(a: Float, b: Float) -> Float { return a - Float(trunc(a / b)) * b; }
+pub fn isclose(a: Float, b: Float) -> Bool { return fabs(a - b) <= 1e-9; }
+pub fn isnan(x: Float) -> Bool { return IsNan(x); }
+pub fn isinf(x: Float) -> Bool { return IsInfinite(x); }
+pub fn isfinite(x: Float) -> Bool { return IsFinite(x); }
+pub fn degrees(r: Float) -> Float { return r * 180.0 / PI; }
+pub fn radians(d: Float) -> Float { return d * PI / 180.0; }
 
 # Clamp x into [lo, hi] (lo <= hi).
 pub fn clamp(x: Float, lo: Float, hi: Float) -> Float {
@@ -31,13 +114,13 @@ pub fn clamp(x: Float, lo: Float, hi: Float) -> Float {
 }
 
 # Smaller of two values (works for numbers; strings compare lexically).
-pub fn min2(a, b) -> none {
+pub fn min2(a, b) -> any {
     if a < b { return a; }
     return b;
 }
 
 # Larger of two values.
-pub fn max2(a, b) -> none {
+pub fn max2(a, b) -> any {
     if a > b { return a; }
     return b;
 }
@@ -62,4 +145,42 @@ pub fn fpow(base: Float, exp: Int) -> Float {
         i = i + 1;
     }
     return r;
+}
+
+pub fn gcd(a: Int, b: Int) -> Int {
+    var x = a;
+    var y = b;
+    if x < 0 { x = -x; }
+    if y < 0 { y = -y; }
+    while y != 0 { t = y; y = x % y; x = t; }
+    return x;
+}
+
+pub fn lcm(a: Int, b: Int) -> Int {
+    if a == 0 or b == 0 { return 0; }
+    return abs(a / gcd(a, b) * b);
+}
+
+pub fn factorial(n: Int) -> Int {
+    if n < 0 { raise("math.factorial: negative input"); }
+    r = 1;
+    i = 2;
+    while i <= n { r = r * i; i = i + 1; }
+    return r;
+}
+
+pub fn comb(n: Int, k: Int) -> Int {
+    if k < 0 or k > n { return 0; }
+    kk = k;
+    if kk > n - kk { kk = n - kk; }
+    r = 1;
+    i = 1;
+    while i <= kk { r = r * (n - kk + i) / i; i = i + 1; }
+    return r;
+}
+
+pub fn fsum(xs: list) -> Float {
+    total = 0.0;
+    for x in xs { total = total + Float(x); }
+    return total;
 }

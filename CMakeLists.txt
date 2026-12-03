@@ -30,14 +30,6 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # KIRN_ASAN=ON instruments every target with AddressSanitizer (scripts/asanall.ps1).
-# Phase 8: the old KIRN_ASAN cache slot is gone. Re-use its value once so an
-# existing ASan build dir re-configures cleanly, then point the user at the
-# new name (LLVM warn-and-correct pattern); do NOT keep reading KIRN_ASAN.
-# Runs BEFORE option() so a stale -DKIRN_ASAN can still be seen/emigrated.
-if(NOT CACHE{KIRN_ASAN} AND DEFINED KIRN_ASAN)
-    set(KIRN_ASAN "${KIRN_ASAN}" CACHE BOOL "Build with AddressSanitizer" FORCE)
-    message(DEPRECATION "KIRN_ASAN has been renamed to KIRN_ASAN; update your build command to -DKIRN_ASAN=ON")
-endif()
 option(KIRN_ASAN "Build with AddressSanitizer" OFF)
 if(KIRN_ASAN)
     add_compile_options(-fsanitize=address -fno-omit-frame-pointer -g)

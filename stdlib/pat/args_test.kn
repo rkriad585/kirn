@@ -1,0 +1,15 @@
+import pat.args;
+
+fn main() -> none {
+    p = args.parser("demo", "example");
+    p.add(["-v", "--verbose"], "verbose", "bool", false, 1, "verbose mode");
+    p.add(["-n", "--number"], "number", "int", 3, 1, "count");
+    p.add(["--name"], "name", "str", "default", 1, "name");
+    values = p.parse(["--verbose", "--number=7", "--name", "kirn", "input.kn"]);
+    assert(values["verbose"]);
+    assert_eq(values["number"], 7);
+    assert_eq(values["name"], "kirn");
+    assert_eq(values["_args"], ["input.kn"]);
+    assert(p.help_text().contains("demo - example"));
+    print("args_test ok");
+}

@@ -1,0 +1,101 @@
+# stdlib/pat/args.kn - declarative command-line parsing in Kirn.
+
+fn flag_name(flags: list, arg: Str) -> Str {
+    for flag in flags { if arg == flag { return flag; } }
+    return "";
+}
+
+fn convert(value: Str, kind: Str) -> any {
+    if kind == "int" { return Int(value); }
+    if kind == "float" { return Float(value); }
+    if kind == "bool" { return value == "true" or value == "1" or value == "yes"; }
+    return value;
+}
+
+fn equals_at(arg: Str) -> Int {
+    var i = 0;
+    while i < arg.len() { if arg[i..i + 1] == "=" { return i; } i = i + 1; }
+    return -1;
+}
+
+pub struct ArgumentParser {
+    var prog: Str;
+    var description: Str;
+    var specs: list;
+    var values: dict;
+
+    fn add(self, flags: list, dest: Str="", kind: Str="str", default: any=nil, nargs: Int=1, help: Str="") -> none {
+        name = dest;
+        if name == "" { name = flags[0].replace("-", ""); }
+        self.specs.append({"flags": flags, "dest": name, "kind": kind, "default": default, "nargs": nargs, "help": help});
+        if default != nil { self.values[name] = default; }
+    }
+
+    fn find(self, arg: Str) -> dict {
+        for spec in self.specs { if flag_name(spec["flags"], arg) != "" { return spec; } }
+        return {};
+    }
+
+    fn parse(self, argv: list) -> dict {
+        positional = [];
+        var i = 0;
+        while i < argv.len() {
+            arg = argv[i];
+            if arg == "--" {
+                i = i + 1;
+                while i < argv.len() { positional.append(argv[i]); i = i + 1; }
+                break;
+            }
+            name = arg;
+            var inline = "";
+            var has_inline = false;
+            eq = equals_at(arg);
+            if eq >= 0 { name = arg[0..eq]; inline = arg[eq + 1..arg.len()]; has_inline = true; }
+            spec = self.find(name);
+            if spec.len() == 0 {
+                if arg.starts_with("-") { raise("args: unknown option " + arg); }
+                positional.append(arg); i = i + 1; continue;
+            }
+            kind = spec["kind"];
+            if kind == "bool" {
+                if not has_inline { self.values[spec["dest"]] = true; }
+                else { self.values[spec["dest"]] = convert(inline, kind); }
+                i = i + 1;
+            } else {
+                var value = inline;
+                if not has_inline {
+                    if i + 1 >= argv.len() { raise("args: missing value for " + name); }
+                    value = argv[i + 1]; i = i + 2;
+                } else { i = i + 1; }
+                self.values[spec["dest"]] = convert(value, kind);
+            }
+        }
+        self.values["_args"] = positional;
+        return self.values;
+    }
+
+    fn get(self, name: Str) -> none { return self.values[name]; }
+
+    fn help_text(self) -> Str {
+        var out = self.prog;
+        if self.description != "" { out = out + " - " + self.description; }
+        out = out + "\n";
+        for spec in self.specs {
+            out = out + "  " + spec["flags"].join(", ") + "  " + spec["help"] + "\n";
+        }
+        return out;
+    }
+}
+
+pub fn parser(prog: Str="", description: Str="") -> ArgumentParser {
+    return ArgumentParser(prog: prog, description: description, specs: [], values: {});
+}
+
+pub fn getopt(argv: list, short: Str, long: list) -> list {
+    p = parser();
+    var i = 0;
+    while i < short.len() { flag = short[i..i + 1]; p.add(["-" + flag], flag, "str"); i = i + 1; }
+    for flag in long { p.add(["--" + flag], flag, "str"); }
+    values = p.parse(argv);
+    return [values, values["_args"]];
+}

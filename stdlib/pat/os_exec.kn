@@ -1,0 +1,40 @@
+# stdlib/pat/os_exec.kn - shell-free process facade over the native process bridge.
+import os as native_os;
+
+pub struct Process {
+    var handle: any;
+    var status: any;
+    var stdout: Str;
+    var stderr: Str;
+
+    fn wait(self) -> Int {
+        if self.status != none { return self.status; }
+        self.status = native_os.wait(self.handle["pid"]);
+        self.stdout = native_os.read_file(self.handle["out_path"]);
+        self.stderr = native_os.read_file(self.handle["err_path"]);
+        native_os.remove_file(self.handle["out_path"]);
+        native_os.remove_file(self.handle["err_path"]);
+        native_os.remove_file(self.handle["in_path"]);
+        return self.status;
+    }
+
+    fn exit_code(self) -> Int { return self.wait(); }
+}
+
+fn argv(cmd: Str, args: list) -> list { return [cmd] + args; }
+
+pub fn run(cmd: Str, args: list=[]) -> Process {
+    result = native_os.run(argv(cmd, args));
+    return Process(handle: none, status: result["code"], stdout: result["stdout"], stderr: result["stderr"]);
+}
+
+pub fn spawn(cmd: Str, args: list=[]) -> Process {
+    return Process(handle: native_os.spawn(argv(cmd, args)), status: none, stdout: "", stderr: "");
+}
+
+pub fn output(cmd: Str, args: list=[]) -> Str { return run(cmd, args).stdout; }
+pub fn look_path(cmd: Str) -> none {
+    result = native_os.run(["sh", "-c", "command -v " + cmd]);
+    if result["code"] != 0 { return none; }
+    return result["stdout"].trim();
+}

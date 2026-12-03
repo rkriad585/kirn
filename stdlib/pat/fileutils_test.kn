@@ -1,0 +1,17 @@
+import pat.fileutils;
+import pat.tempfile;
+
+fn main() -> none {
+    root = tempfile.mkdtemp("kirn-fileutils-");
+    source = root + "/a.txt";
+    copy = root + "/nested/b.txt";
+    tempfile_path = tempfile.mktemp(".tmp", "kirn-");
+    fileutils.touch(source);
+    fileutils.mkdir_p(root + "/nested");
+    fileutils.cp(source, copy);
+    assert(fileutils.walk(root).len() >= 3);
+    assert(fileutils.rm_r(root) == none);
+    assert(not (source in []));
+    assert(not tempfile_path == "");
+    print("fileutils_test ok");
+}

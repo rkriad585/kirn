@@ -1,0 +1,10 @@
+import pat.os_exec;
+
+fn main() -> none {
+    p = os_exec.run("printf", ["hello"]);
+    assert_eq(p.exit_code(), 0);
+    assert_eq(p.stdout, "hello");
+    assert_eq(os_exec.output("printf", ["ok"]), "ok");
+    assert(os_exec.look_path("printf") != none);
+    print("os_exec_test ok");
+}

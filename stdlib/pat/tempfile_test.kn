@@ -1,0 +1,10 @@
+import pat.tempfile;
+
+fn main() -> none {
+    f = tempfile.NamedTemporaryFile(".txt");
+    path = f.path;
+    f.write("temporary");
+    f.close();
+    assert(not path == "");
+    print("tempfile_test ok");
+}

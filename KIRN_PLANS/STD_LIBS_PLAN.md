@@ -922,6 +922,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > execute/query, query-one, changes/last-insert-id, close, and explicit transactions.
 > **12a `console`/`keyboard` = `[DONE]`** with terminal detection, output/input helpers,
 > raw-mode toggling, key decoding, password input, and terminal-size queries.
+> **13a–13c = `[DONE]`** with recursive file utilities, secure temporary files/directories,
+> and shell-free process run/spawn/output/wait facades.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

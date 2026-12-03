@@ -1,0 +1,42 @@
+# stdlib/pat/fileutils.kn - safe filesystem composition over pat.os/io/path.
+import os as native_os;
+import pat.path as paths;
+
+pub fn cp(src: Str, dst: Str) -> Int { return native_os.copy_file(src, dst); }
+pub fn mv(src: Str, dst: Str) -> none { native_os.rename(src, dst); }
+pub fn rm(path: Str) -> none { native_os.remove_file(path); }
+pub fn mkdir_p(path: Str) -> Bool { return native_os.create_dir_all(path); }
+pub fn touch(path: Str) -> none {
+    if not native_os.exists(path) { native_os.write_file(path, ""); }
+}
+
+pub fn cp_r(src: Str, dst: Str) -> none {
+    if native_os.is_file(src) { cp(src, dst); return; }
+    mkdir_p(dst);
+    for name in native_os.listdir(src) {
+        child_src = paths.join([src, Str(name)]);
+        child_dst = paths.join([dst, Str(name)]);
+        if native_os.is_dir(child_src) { cp_r(child_src, child_dst); }
+        else { cp(child_src, child_dst); }
+    }
+}
+
+pub fn rm_r(path: Str) -> none {
+    if native_os.is_file(path) { rm(path); return; }
+    if not native_os.exists(path) { return; }
+    for name in native_os.listdir(path) { rm_r(paths.join([path, Str(name)])); }
+    native_os.rmdir(path);
+}
+
+pub fn rmtree(path: Str) -> none { rm_r(path); }
+pub fn copytree(src: Str, dst: Str) -> none { cp_r(src, dst); }
+pub fn walk(top: Str) -> list {
+    out = [];
+    out.append(top);
+    for name in native_os.listdir(top) {
+        child = paths.join([top, Str(name)]);
+        if native_os.is_dir(child) { out = out + walk(child); }
+        else { out.append(child); }
+    }
+    return out;
+}

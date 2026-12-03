@@ -1,0 +1,39 @@
+# stdlib/pat/tempfile.kn - cryptographically unpredictable temporary paths.
+import os as native_os;
+import pat.io as fileio;
+import pat.secrets as secret;
+import pat.path as paths;
+
+fn candidate(prefix: Str, suffix: Str) -> Str {
+    return paths.join([native_os.tmpdir(), prefix + secret.token_hex(12) + suffix]);
+}
+
+pub fn mktemp(suffix: Str="", prefix: Str="kirn-") -> Str {
+    var path = candidate(prefix, suffix);
+    while native_os.exists(path) { path = candidate(prefix, suffix); }
+    return path;
+}
+
+pub fn mkdtemp(prefix: Str="kirn-") -> Str {
+    path = mktemp("", prefix);
+    native_os.create_dir_all(path);
+    return path;
+}
+
+pub struct TempFile {
+    var path: Str;
+    var file: any;
+    var closed: Bool;
+
+    fn write(self, data: Str) -> none { self.file.write(data); }
+    fn read(self) -> Str { return self.file.read(); }
+    fn close(self, delete: Bool=true) -> none {
+        if not self.closed { self.file.close(); self.closed = true; }
+        if delete and native_os.exists(self.path) { native_os.remove_file(self.path); }
+    }
+}
+
+pub fn NamedTemporaryFile(suffix: Str="") -> TempFile {
+    path = mktemp(suffix, "kirn-");
+    return TempFile(path: path, file: fileio.open_mode(path, "w+"), closed: false);
+}

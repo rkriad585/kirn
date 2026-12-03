@@ -919,6 +919,12 @@ borrow checking remains opt-in through `--strict`/`@[strict]`.
 
 ## Phase 13 — Native JIT (optional, stretch) & compiler optimization passes
 
+> **Status: COMPLETE (2026-12-03) for the supported native/VM tiers.** Kirn now has an
+> opt-in bytecode quickening tier and a native machine-code JIT for a verified closed-integer
+> subset, with conservative VM fallback and differential coverage. The MIR optimizer includes
+> constant folding/propagation, DCE, CSE, identity simplification, inlining, LICM, branch/PHI
+> cleanup, and aggregate escape analysis.
+
 **Goal:** the last big performance lever — a JIT, plus a modern optimizer — both optional
 because the AOT+VM hybrid already covers most needs.
 
@@ -1012,6 +1018,12 @@ direct scalar field access through a local are marked `stack-allocated` for back
 returns, calls, captures, aggregate propagation, and other stores remain heap-backed. The marker
 is metadata-only until an aggregate-capable backend consumes it, and
 `tests/mir/optimizer_escape.kn` plus gate 9 prove the positive and negative cases.
+The native backend consumes the equivalent supported non-escaping struct case as an automatic C++
+`Value` temporary; the MIR `stack-allocated` bit remains metadata for aggregate representations
+that do not yet have a native lowering. Gate 4 reports the tree/VM/JIT differential corpus clean,
+gate 9 reports **25 passed, 0 failed, 0 hung** over 218 lowered files, and the recorded native
+JIT benchmark is approximately 2.9× faster than the bundled VM. Unsupported JIT operations
+deopt to the VM by design, so this completion does not claim universal machine-code coverage.
 
 **Phase 14 status: COMPLETE (2026-12-03).** All listed concurrency, memory, and GC exit
 criteria are now covered by implementation, focused gates, and sanitizer runs. The evidence

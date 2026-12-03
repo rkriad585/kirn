@@ -878,7 +878,10 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > glob-only subset; the real NFA/backtracking `Pattern`/`Match` engine is the open work here). Note:
 > this plan (Phase 0+5a) proposes the regexp engine as **pure Kirn**, whereas `PLAN.md` Phase 7.2
 > proposed a C++ RE2-style module — **pick one owner; recommendation: keep the pure-Kirn approach
-> here** (better dogfooding; amend `PLAN.md`). **5b–5e (csv/toml/json breadth) = PENDING.**
+> here** (better dogfooding; amend `PLAN.md`). **5b `csv` = `[DONE]`**, **5c `toml` = `[DONE]`**
+> (existing parser/tests cover tables, dotted keys, arrays-of-tables, inline tables, scalar
+> types, date/time tokens, round trips, and struct/enum coercion), and **5d `json` = `[DONE]`**;
+> 5a regexp and 5e glob remain open.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

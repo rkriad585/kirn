@@ -1241,7 +1241,9 @@ passes `kirn new → build → test → bench → publish → install → consum
 deterministic metadata, entry points, private-registry resolution, checksum verification,
 and tamper rejection. The CI definition includes the same CJE harness on Ubuntu, macOS,
 and Windows. The phase remains open until hosted runs prove all three platforms and the
-adoption milestone (25+ real external projects) is evidenced.
+adoption milestone (25+ real external projects) is evidenced. `scripts/adoption_audit.py`
+and `docs/ADOPTION.md` define and report that evidence without counting internal fixtures or
+duplicate Kirn checkouts.
 
 **Goal:** the "more and more important and useful thing" — real adoption infrastructure.
 

@@ -1,0 +1,4 @@
+@test
+fn discovers_bare_test_attribute() -> none {
+    assert_eq(2 + 2, 4);
+}

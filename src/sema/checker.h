@@ -371,6 +371,7 @@ private:
     bool inGen_ = false;       // checking a generator function body
     TyP genElem_;              // unified element type of the yields
     int asyncDepth_ = 0;       // >0 while checking an `async fn` body (POWER_PLAN §2)
+    int unsafeDepth_ = 0;      // >0 inside `unsafe {}` or an unsafe function body
     int gatherDepth_ = 0;      // >0 while checking inside a gather { } body
     // Per-block `label name :` maps (label -> statement index), innermost
     // first. `goto` resolves against the top map only (block-local targets).

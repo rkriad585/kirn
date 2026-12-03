@@ -31,6 +31,9 @@ struct FuncSig {
     std::vector<std::string> names;   // parallel; empty string = unnamed
     TyP ret;
     bool variadic = false;
+    // `@unsafe`/`@[unsafe]` functions require an explicit unsafe scope at
+    // every call site, while their signature remains otherwise ordinary.
+    bool unsafeFn = false;
     // Async declarations return a task handle at call sites.
     bool isAsync = false;
     size_t required = static_cast<size_t>(-1);  // min arg count (params beyond are optional)

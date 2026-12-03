@@ -1,0 +1,3 @@
+@allow(W0102)
+fn quiet() -> none { unused = 1; }
+fn main() -> none { quiet(); print("ok"); }

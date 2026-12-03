@@ -228,12 +228,12 @@ Phase 2; Tier-2 runtime decorators in Phase 6 (needs reflection).
 
 ## Phase SP-1 — Dekorator Syntax & Builtin Attributes (`@`)
 
-> **Status (2026-10-17):** the `@` grammar, the AST `decorators` fields, parser
+> **Status (2026-12-03):** the `@` grammar, the AST `decorators` fields, parser
 > disambiguation, AST dumping, and Tier-1 built-in attribute validation shipped as
 > part of `POWER_PLAN.md` Phase 0/1 (see `POWER_PLAN.md` → Implementation status).
 > Tier-2 runtime decorators also shipped (applied once at collection, bottom-up).
-> Remaining here: the lint-toggle / `@test` / `@unsafe` semantics and `reflect`
-> field metadata — those stay owned by this plan.
+> The lint-toggle, bare `@test`, `@unsafe` call-context checking, and `reflect`
+> field metadata semantics are now implemented and covered by the syntax tests below.
 
 **Goal:** land the decorated/annotated surface with the `@name` / `@name(...)` spelling and the
 compiler-defined attribute set. Highest-value, most-visible, and the user's explicit ask.
@@ -274,11 +274,14 @@ decorator 'x'` with a `help:` listing known names (uses the Phase-1 diagnostics)
 **Examples/tests**
 
 - `examples/33_attributes.kn` (functions + struct + lint toggles).
-- `tests/syntax/attrs_*.kn` positive/negative; `tests/negative/` for unknown/ill-formed decorators.
+- `tests/syntax/attrs_*.kn` positive/negative; `tests/syntax/attrs_decorator_test.kn` for
+  bare test discovery; `tests/negative/` for unknown/ill-formed decorators.
 - Corpus stays green.
 
 **Exit criteria:** decorated programs parse, check, and run; `@deprecated` warns; `@allow(W0102)`
-suppresses an unused-var warning; pattern-alias `@` still works (example 31).
+suppresses an unused-var warning; bare `@test` is auto-discovered; calls to `@unsafe` functions
+require an `unsafe {}` context; field decorators are visible through `reflect.field_attrs`; and
+pattern-alias `@` still works (example 31).
 
 ```kirn
 @deprecated("use ServeV2")

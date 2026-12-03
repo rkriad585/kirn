@@ -1068,6 +1068,8 @@ void Checker::fillStructBody(SymP stSym, const ast::Stmt& s) {
         if (m->kind != StKind::FuncDef) continue;
         stSym->methods[m->name] = resolveSig(m->params, m->ret, true);
         stSym->methods[m->name].isAsync = m->isAsync;
+        for (const auto& d : m->decorators)
+            if (d.name == "unsafe") stSym->methods[m->name].unsafeFn = true;
     }
 }
 
@@ -1155,6 +1157,8 @@ void Checker::registerTopLevel(const std::vector<ast::StmtP>& prog) {
                     TvGuard tv(typeVars_, st->typeParams);
                     sym->sig = resolveSig(st->params, st->ret, /*stripSelf*/ false);
                     sym->sig.isAsync = st->isAsync;
+                    for (const auto& d : st->decorators)
+                        if (d.name == "unsafe") sym->sig.unsafeFn = true;
                     // Recorded here, inside the TvGuard scope, so a later reader
                     // gets the signature with type variables resolved. See
                     // Checker::funcSig.
@@ -3049,8 +3053,29 @@ void Checker::checkFuncLike(const ast::Stmt& s, TyP selfTy, SymP funcSym) {
     Save<bool> genG(inGen_);
     Save<TyP> elemG(genElem_);
     Save<int> asyncG(asyncDepth_);
+    Save<int> unsafeG(unsafeDepth_);
     asyncDepth_ = s.isAsync ? asyncDepth_ + 1 : 0;
+    for (const auto& d : s.decorators)
+        if (d.name == "unsafe") unsafeDepth_++;
     selfTy_ = std::move(selfTy);
+
+    // Declaration-local lint policy.  This mirrors Rust's item attributes and
+    // keeps the existing global LintConfig as the outer default.
+    Save<std::set<std::string>> allowG(lintAllow_);
+    Save<std::set<std::string>> denyG(lintDeny_);
+    for (const auto& d : s.decorators) {
+        if (d.name != "allow" && d.name != "warn" && d.name != "deny") continue;
+        for (const auto& a : d.args) {
+            if (!a.value) continue;
+            std::string code;
+            if (a.value->kind == ast::ExKind::Ident || a.value->kind == ast::ExKind::Str)
+                code = a.value->text;
+            if (code.empty()) continue;
+            if (d.name == "allow") { lintAllow_.insert(code); lintDeny_.erase(code); }
+            if (d.name == "warn") { lintAllow_.erase(code); lintDeny_.erase(code); }
+            if (d.name == "deny") { lintAllow_.erase(code); lintDeny_.insert(code); }
+        }
+    }
 
     const bool gen = (s.isGenerator || containsYieldStmt(s)) && !s.externDef;
     if (gen && !s.isGenerator) const_cast<ast::Stmt&>(s).isGenerator = true;
@@ -3297,10 +3322,36 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
         "derive", "serde", "error", "from", "source", "backtrace",
         "transparent", "main", "test", "deprecated", "inline", "pure",
         "par", "extern", "allow", "warn", "deny", "cold", "no_mangle",
-        "track_caller", "must_use", "strict", "doc", "embed", "subprocess", "packed", "align", "cb",
+        "track_caller", "must_use", "strict", "doc", "field", "unsafe", "embed", "subprocess", "packed", "align", "cb",
     };
     for (const auto& d : decs) {
         if (!d.bracket) {
+            // These compiler attributes intentionally support the concise
+            // `@test`, `@unsafe`, `@deprecated`, and lint-toggle spellings in
+            // addition to the bracket form. They are metadata, never runtime
+            // decorator calls.
+            const bool compilerBare = d.name == "test" || d.name == "unsafe" ||
+                d.name == "deprecated" || d.name == "allow" ||
+                d.name == "warn" || d.name == "deny";
+            if (compilerBare) {
+                if (!declaration)
+                    error(d.span, "@" + d.name + " is only valid on declarations");
+                if ((d.name == "test" || d.name == "unsafe") && !d.args.empty())
+                    error(d.span, "@" + d.name + " takes no arguments");
+                if ((d.name == "allow" || d.name == "warn" || d.name == "deny") &&
+                    (d.args.empty() || d.args.size() > 1 || !d.args[0].value ||
+                     (d.args[0].value->kind != ExKind::Ident &&
+                      d.args[0].value->kind != ExKind::Str)))
+                    error(d.span, "@" + d.name + " requires one lint code such as W0102");
+                if (d.name == "deprecated" && d.args.size() > 1)
+                    error(d.span, "@deprecated accepts at most one message");
+                if (d.name == "test" && declaration && scope_) {
+                    // Test discovery is a compiler/runtime reference to the
+                    // function, so it must not produce W0103 unused-function.
+                    if (Symbol* sym = scope_->find(declName)) sym->used = true;
+                }
+                continue;
+            }
             if (d.name == "embed") {
                 diags_.error({d.span.line, d.span.col})
                     .msg("legacy '@embed' syntax was removed; use '@[embed(language)]'")
@@ -3346,6 +3397,14 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
                 .msg("'align' requires exactly one byte alignment argument")
                 .emit();
         }
+        if ((d.name == "allow" || d.name == "warn" || d.name == "deny") &&
+            (d.args.size() != 1 || !d.args[0].value ||
+             (d.args[0].value->kind != ExKind::Ident &&
+              d.args[0].value->kind != ExKind::Str))) {
+            diags_.error({d.span.line, d.span.col})
+                .msg("'" + d.name + "' requires one lint code such as W0102")
+                .emit();
+        }
         if ((d.name == "test" || d.name == "main") && declaration && scope_) {
             // Entry-point attributes are their runtime call sites, so they
             // are not reported as unused declarations.
@@ -3366,7 +3425,7 @@ void Checker::collectDeprecated(const ast::Stmt& s) {
         s.kind != StKind::ImplDef && s.kind != StKind::ConstDecl)
         return;
     for (const auto& d : s.decorators) {
-        if (d.bracket && d.name == "deprecated" && !s.name.empty()) {
+        if (d.name == "deprecated" && !s.name.empty()) {
             std::string msg = "use of deprecated declaration";
             if (!d.args.empty() && d.args[0].value &&
                 d.args[0].value->kind == ExKind::Str)
@@ -4033,9 +4092,11 @@ void Checker::checkStmt(const ast::Stmt& s) {
             break;
 
         case StKind::Unsafe:
+            ++unsafeDepth_;
             push();
             checkBlock(s.body);
             pop();
+            --unsafeDepth_;
             break;
 
         case StKind::Try: {
@@ -4059,6 +4120,8 @@ void Checker::checkStmt(const ast::Stmt& s) {
             TvGuard tv(typeVars_, s.typeParams);
             sym->sig = resolveSig(s.params, s.ret, false);
             sym->sig.isAsync = s.isAsync;
+            for (const auto& d : s.decorators)
+                if (d.name == "unsafe") sym->sig.unsafeFn = true;
             if (containsYieldStmt(s)) {
                 const_cast<ast::Stmt&>(s).isGenerator = true;
                 if (!s.ret) sym->sig.ret = genTy(unkTy());
@@ -5659,6 +5722,9 @@ TyP Checker::checkCall(const ast::Expr& e) {
         }
         if (sym && sym->kind == SymK::Func) {
             sym->used = true;
+            if (sym->sig.unsafeFn && unsafeDepth_ == 0)
+                error(callee->span, "call to unsafe function '" + sym->name +
+                                  "' requires an unsafe { } context");
             {
                 auto dit = deprecated_.find(callee->text);
                 if (dit != deprecated_.end())

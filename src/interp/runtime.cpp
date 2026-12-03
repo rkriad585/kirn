@@ -1821,6 +1821,15 @@ static Value decoratorsValue(const std::vector<ast::Decorator>& ds) {
     return out;
 }
 
+static bool compilerBareDecorator(const ast::Decorator& d) {
+    // Compiler-owned bare attributes are metadata, never runtime calls.
+    // (No side effects here: this helper is used during collection and method
+    // decoration filtering.)
+    return !d.bracket && (d.name == "test" || d.name == "unsafe" ||
+        d.name == "deprecated" || d.name == "allow" || d.name == "warn" ||
+        d.name == "deny");
+}
+
 // POWER_PLAN §3.2: serde's rename_all rules, byte-for-byte the field/variant
 // behaviour of serde_derive_internals::case (ASCII, like serde).
 static std::string serdeCase(const std::string& s, const std::string& rule,
@@ -2191,7 +2200,7 @@ Value Interpreter::run(bool testMode) {
         for (const auto& entry : funcs_) {
             const Stmt* fn = entry.second;
             for (const auto& d : fn->decorators) {
-                if (d.bracket && d.name == "test") {
+                if (d.name == "test") {
                     tests.push_back(fn);
                     break;
                 }
@@ -2518,14 +2527,14 @@ void Interpreter::collectProgram(const Stmt& program) {
         if (s.kind != ast::StKind::FuncDef || s.externDef) continue;
         bool bare = false;
         for (const auto& d : s.decorators)
-            if (!d.bracket) { bare = true; break; }
+            if (!compilerBareDecorator(d)) { bare = true; break; }
         if (!bare) continue;
         Value fn;
         fn.k = VK::Fn;
         fn.fn = &s;
         fn.env = globals_;
         for (auto it = s.decorators.rbegin(); it != s.decorators.rend(); ++it) {
-            if (it->bracket) continue;
+            if (it->bracket || compilerBareDecorator(*it)) continue;
             ast::Expr id;
             id.kind = ast::ExKind::Ident;
             id.text = it->name;
@@ -2556,7 +2565,7 @@ void Interpreter::collectProgram(const Stmt& program) {
             return;
         bool bare = false;
         for (const auto& d : method->decorators)
-            if (!d.bracket) { bare = true; break; }
+            if (!compilerBareDecorator(d)) { bare = true; break; }
         if (!bare) return;
         Value fn;
         fn.k = VK::Fn;
@@ -2564,7 +2573,7 @@ void Interpreter::collectProgram(const Stmt& program) {
         fn.env = menv ? menv : globals_;
         for (auto it = method->decorators.rbegin();
              it != method->decorators.rend(); ++it) {
-            if (it->bracket) continue;
+            if (it->bracket || compilerBareDecorator(*it)) continue;
             ast::Expr id;
             id.kind = ast::ExKind::Ident;
             id.text = it->name;

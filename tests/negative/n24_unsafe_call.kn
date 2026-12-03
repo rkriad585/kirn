@@ -1,0 +1,7 @@
+# expect: call to unsafe function
+@unsafe
+fn privileged() -> Int { return 7; }
+
+fn main() -> none {
+    print(privileged());
+}

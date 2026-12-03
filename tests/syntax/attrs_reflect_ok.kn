@@ -1,0 +1,10 @@
+struct Annotated {
+    @[doc("stable identifier")]
+    id: Int;
+}
+
+fn main() -> none {
+    attrs = reflect.field_attrs(Annotated);
+    assert_eq(attrs["id"]["doc"][0]["value"], "stable identifier");
+    print("attrs_reflect_ok");
+}

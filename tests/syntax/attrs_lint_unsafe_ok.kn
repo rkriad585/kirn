@@ -1,0 +1,16 @@
+# SP-1 compiler-owned bare attributes and scoped lint policy.
+@allow(W0102)
+fn quiet() -> none {
+    unused = 1;
+}
+
+@unsafe
+fn privileged() -> Int { return 7; }
+
+@test
+fn discovers() -> none {
+    assert_eq(quiet(), none);
+    unsafe { assert_eq(privileged(), 7); }
+}
+
+fn main() -> none { print("attrs_lint_unsafe_ok"); }

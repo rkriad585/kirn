@@ -1,0 +1,15 @@
+import pat.hmac;
+
+fn main() -> none {
+    expected = "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8";
+    assert_eq(hmac.hmac_sha256("key", "The quick brown fox jumps over the lazy dog"), expected);
+    h = hmac.create("key");
+    h.update("The quick brown fox jumps over the lazy dog");
+    assert_eq(h.hexdigest(), expected);
+    copy = h.copy();
+    h.update("!");
+    assert_eq(copy.hexdigest(), expected);
+    assert(hmac.compare_digest("same", "same"));
+    assert(not hmac.compare_digest("same", "different"));
+    print("hmac_test ok");
+}

@@ -1,0 +1,28 @@
+# stdlib/pat/hmac.kn - native-backed HMAC helpers.
+import crypto;
+import bytes;
+
+pub struct Hmac {
+    var algo: Str;
+    var key: Str;
+    var data: Str;
+
+    fn update(self, chunk: Str) -> none { self.data = self.data + chunk; }
+    fn digest(self) -> bytes { return crypto.hmac(self.algo, self.key, self.data); }
+    fn hexdigest(self) -> Str { return bytes.hex(self.digest()); }
+    fn copy(self) -> Hmac {
+        return Hmac(algo: self.algo, key: self.key, data: self.data);
+    }
+}
+
+pub fn create(key: Str, msg: Str="", algo: Str="sha256") -> Hmac {
+    return Hmac(algo: algo, key: key, data: msg);
+}
+
+pub fn hmac_sha256(key: Str, msg: Str) -> Str {
+    return create(key, msg, "sha256").hexdigest();
+}
+
+pub fn compare_digest(a: Str, b: Str) -> Bool {
+    return crypto.constant_time_eq(a, b);
+}

@@ -736,6 +736,8 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > convenience helpers.
 > **4d `hashlib` = `[DONE]`** with native-backed MD5/SHA-1/SHA-256/SHA-512 update,
 > digest, hexdigest, and copy APIs. SHA-224/SHA-384 remain substrate follow-up work.
+> **4e `hmac`/`secrets` = `[DONE]`** with native HMAC, OS entropy, token bytes/hex/URL-safe
+> helpers, and constant-time comparison.
 
 **Goal:** binary + integrity/security primitives (Python `base64/hashlib/hmac/
 secrets/binascii`, Go `encoding/base64/encoding/hex/hash/crypto`, Ruby

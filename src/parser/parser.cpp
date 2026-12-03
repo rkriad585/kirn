@@ -472,7 +472,11 @@ ast::StmtP Parser::parseTopOrStmt() {
     if (atIdent("with") && looksLikeWithStmt()) return parseWithStmt();
     if (atIdent("if") || atIdent("unless") || atIdent("while") ||
         atIdent("until") || atIdent("for") || atIdent("each") ||
-        atIdent("loop") || atIdent("once") || atIdent("repeat") ||
+        (atIdent("loop") &&
+         (atPunct("{", 1) ||
+          (cur(1).kind == Tok::Ident && atPunct(":", 2) && atPunct("{", 3)))) ||
+        (atIdent("once") && atPunct("{", 1)) ||
+        (atIdent("repeat") && atPunct("{", 1)) ||
         atIdent("match") || atIdent("when") || atIdent("select") || atIdent("unsafe") ||
         (atIdent("do") && atPunct("{", 1)) ||
         (atIdent("gather") && atPunct("{", 1)))

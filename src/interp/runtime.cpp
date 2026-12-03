@@ -10963,6 +10963,7 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     if (!a.empty() && a[0].k == VK::ThreadH && a[0].thread) {
                         a[0].thread->aborted = true;
+                        a[0].thread->cv.notify_all();
                         notifySelectWaiters();
                     }
                     return Value::none();
@@ -14664,8 +14665,9 @@ Value Interpreter::awaitTask(const Value& task) {
     // cancelled. If it already finished, fall through and return the result.
     {
         std::unique_lock<std::mutex> lk(t->m);
-        if (!t->done && t->aborted) return Value::none();
+        if (!t->done && t->aborted.load()) return Value::none();
         while (!t->done) {
+            if (t->aborted.load()) return Value::none();
             // A worker waiting on a child must help its local deque. Local
             // task submission is what gives the executor work-first locality,
             // but without this hand-off a small configured pool can have every
@@ -14676,8 +14678,7 @@ Value Interpreter::awaitTask(const Value& task) {
                 continue;
             }
             lk.lock();
-            t->cv.wait_for(lk, std::chrono::milliseconds(1),
-                           [&] { return t->done; });
+            t->cv.wait(lk, [&] { return t->done || t->aborted.load(); });
         }
     }
     // Join the OS thread unless we are awaiting our own task.
@@ -14902,8 +14903,10 @@ Value Interpreter::selectExec(const Stmt& s, Env env) {
             for (size_t j = 0; j < n; ++j) {
                 if (j == idx || !enabled[j]) continue;
                 if (prepared[j].kind == Prepared::Task &&
-                    prepared[j].cached.thread)
+                    prepared[j].cached.thread) {
                     prepared[j].cached.thread->aborted = true;
+                    prepared[j].cached.thread->cv.notify_all();
+                }
             }
             Env aenv = makeChild(env);
             if (!pr.arm->bind.empty())

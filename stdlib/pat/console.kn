@@ -1,0 +1,10 @@
+# stdlib/pat/console.kn - terminal convenience facade.
+import console as native_console;
+
+pub fn is_tty(stream: Int=0) -> Bool { return native_console.is_tty(stream); }
+pub fn write(text: Str) -> none { native_console.write(text); }
+pub fn read_line(prompt: Str="") -> any { return native_console.read_line(prompt); }
+pub fn raw_mode(on: Bool) -> Bool { return native_console.raw_mode(on); }
+pub fn get_key() -> any { return native_console.get_key(); }
+pub fn term_size() -> any { return native_console.term_size(); }
+pub fn read_password(prompt: Str="") -> Str { return native_console.read_password(prompt); }

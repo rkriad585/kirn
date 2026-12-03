@@ -50,6 +50,8 @@
 #include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <termios.h>
+#include <sys/ioctl.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -2251,7 +2253,7 @@ Value Interpreter::run(bool testMode) {
 static bool isPreboundModule(const std::string& name) {
     for (const char* m :
          {"math", "time", "io", "mem", "json", "text", "os", "parallel",
-          "error", "sync", "reflect", "net", "bytes", "sys", "process", "socket", "crypto", "compress", "sqlite"})
+          "error", "sync", "reflect", "net", "bytes", "sys", "process", "socket", "crypto", "compress", "sqlite", "console", "keyboard"})
         if (name == m) return true;
     return false;
 }
@@ -4340,7 +4342,7 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     // pseudo-modules are prebound; explicit imports rebind the same values
     for (const char* m :
          {"math", "time", "io", "mem", "json", "text", "os", "parallel",
-          "error", "sync", "reflect", "net", "sys", "process", "socket", "crypto", "compress", "sqlite"})
+          "error", "sync", "reflect", "net", "sys", "process", "socket", "crypto", "compress", "sqlite", "console", "keyboard"})
         globals_->vars[m] = Value::module(m);
 }
 
@@ -7477,6 +7479,96 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                 return out;
             });
         panicHere("sqlite has no member '" + name + "'");
+    }
+
+    if (mod == "console" || mod == "keyboard") {
+        if (name == "is_tty")
+            return biFn({"stream"}, [](std::vector<Value>& a) -> Value {
+#ifdef _WIN32
+                return Value::boolean(false);
+#else
+                int fd = a.size() > 0 && a[0].k == VK::Int ? (int)a[0].i : STDIN_FILENO;
+                return Value::boolean(::isatty(fd) == 1);
+#endif
+            });
+        if (name == "write")
+            return biFn({"text"}, [](std::vector<Value>& a) -> Value {
+                std::cout << (a.empty() ? "" : toStr(a[0])) << std::flush;
+                return Value::none();
+            });
+        if (name == "read_line")
+            return biFn({"prompt"}, [](std::vector<Value>& a) -> Value {
+                if (!a.empty()) std::cout << toStr(a[0]) << std::flush;
+                std::string line;
+                if (!std::getline(std::cin, line)) return Value::none();
+                return Value::str(std::move(line));
+            });
+        if (name == "term_size")
+            return biFn({}, [](std::vector<Value>&) -> Value {
+#ifdef _WIN32
+                return Value::tuple({Value::integer(0), Value::integer(0)});
+#else
+                struct winsize ws{};
+                if (::ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) != 0)
+                    return Value::tuple({Value::integer(0), Value::integer(0)});
+                return Value::tuple({Value::integer(ws.ws_col), Value::integer(ws.ws_row)});
+#endif
+            });
+        if (name == "raw_mode")
+            return biFn({"on"}, [](std::vector<Value>& a) -> Value {
+#ifdef _WIN32
+                (void)a; return Value::boolean(false);
+#else
+                static struct termios saved{};
+                static bool active = false;
+                bool on = !a.empty() && a[0].k == VK::Bool && a[0].b;
+                if (on && !active) {
+                    if (tcgetattr(STDIN_FILENO, &saved) != 0) panicHere("console.raw_mode: tcgetattr failed");
+                    struct termios raw = saved;
+                    cfmakeraw(&raw);
+                    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw) != 0) panicHere("console.raw_mode: tcsetattr failed");
+                    active = true;
+                } else if (!on && active) {
+                    tcsetattr(STDIN_FILENO, TCSAFLUSH, &saved);
+                    active = false;
+                }
+                return Value::boolean(active);
+#endif
+            });
+        if (name == "get_key")
+            return biFn({}, [](std::vector<Value>&) -> Value {
+#ifdef _WIN32
+                int c = std::getchar(); return c == EOF ? Value::none() : Value::str(std::string(1, (char)c));
+#else
+                char c = 0;
+                if (::read(STDIN_FILENO, &c, 1) != 1) return Value::none();
+                if (c != '\033') return Value::str(std::string(1, c));
+                char seq[2]{};
+                if (::read(STDIN_FILENO, seq, 2) == 2 && seq[0] == '[') {
+                    if (seq[1] == 'A') return Value::str("UP");
+                    if (seq[1] == 'B') return Value::str("DOWN");
+                    if (seq[1] == 'C') return Value::str("RIGHT");
+                    if (seq[1] == 'D') return Value::str("LEFT");
+                }
+                return Value::str("ESC");
+#endif
+            });
+        if (name == "read_password")
+            return biFn({"prompt"}, [](std::vector<Value>& a) -> Value {
+                if (!a.empty()) std::cout << toStr(a[0]) << std::flush;
+#ifdef _WIN32
+                std::string line; std::getline(std::cin, line); std::cout << '\n'; return Value::str(std::move(line));
+#else
+                struct termios old{};
+                if (tcgetattr(STDIN_FILENO, &old) != 0) panicHere("console.read_password: tcgetattr failed");
+                struct termios hidden = old; hidden.c_lflag &= ~ECHO;
+                tcsetattr(STDIN_FILENO, TCSAFLUSH, &hidden);
+                std::string line; std::getline(std::cin, line);
+                tcsetattr(STDIN_FILENO, TCSAFLUSH, &old);
+                std::cout << '\n'; return Value::str(std::move(line));
+#endif
+            });
+        panicHere(mod + " has no member '" + name + "'");
     }
 
     if (mod == "process" &&

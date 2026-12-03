@@ -920,6 +920,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > tag stripping.
 > **11a `sqlite` = `[DONE]`** with a DB-API-style Connection facade, parameterized
 > execute/query, query-one, changes/last-insert-id, close, and explicit transactions.
+> **12a `console`/`keyboard` = `[DONE]`** with terminal detection, output/input helpers,
+> raw-mode toggling, key decoding, password input, and terminal-size queries.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

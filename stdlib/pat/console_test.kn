@@ -1,0 +1,10 @@
+import pat.console;
+import pat.keyboard;
+
+fn main() -> none {
+    assert(console.is_tty(0) == false or console.is_tty(0) == true);
+    size = console.term_size();
+    assert(size[0] >= 0 and size[1] >= 0);
+    assert(keyboard.term_size()[0] >= 0);
+    print("console_test ok");
+}

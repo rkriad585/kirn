@@ -1,0 +1,6 @@
+# stdlib/pat/keyboard.kn - key-oriented alias over the console substrate.
+import keyboard as native_keyboard;
+
+pub fn raw_mode(on: Bool) -> Bool { return native_keyboard.raw_mode(on); }
+pub fn get_key() -> any { return native_keyboard.get_key(); }
+pub fn term_size() -> any { return native_keyboard.term_size(); }

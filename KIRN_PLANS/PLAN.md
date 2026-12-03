@@ -321,6 +321,16 @@ tests→`<name>_test.kn` (already established).
 
 ## Phase 4 — Bytecode VM (faster interpreter) + expression compiler
 
+**Status: COMPLETE (2026-12-03) for the shipped default VM tier.** The VM is default-on,
+`--no-vm` remains the tree-walker oracle, and the required parity/performance/sanitizer
+checks are now repeatable repository gates. `scripts/gates/4_vm_diff.sh` passes the full
+123-case deterministic corpus and tiering fixtures; `scripts/gates/4_vm_fuzz.sh` runs
+1,000 deterministic randomized programs through both engines and reports byte-for-byte
+matching status/output. The release benchmark gate passes the native-vs-VM budget, the
+AddressSanitizer corpus passes when LeakSanitizer is disabled for this sandbox's ptrace
+restriction (`ASAN_OPTIONS=detect_leaks=0`), and `scripts/ubsanall.sh` passes all 92
+examples. CTest registers the randomized gate alongside the existing VM gate.
+
 **Goal:** get a **~1.9–2.2×+** interpreter speedup from a bytecode VM (well documented in the
 shadowed-literature: tree-walk → unoptimized VM is the big win), while keeping the AST as the
 authoritative correctness model.

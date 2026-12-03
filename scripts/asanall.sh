@@ -18,7 +18,11 @@ for f in "$ROOT"/examples/*.kn; do
   [ -e "$f" ] || continue
   count=$((count+1))
   name="$(basename "$f")"
-  out="$(ASAN_OPTIONS="detect_leaks=1:halt_on_error=1" "$RUNNER" "$f" 2>&1 || true)"
+  # Keep leak checking enabled by default, but allow hosted/sandboxed runners
+  # to disable only LeakSanitizer when ptrace is unavailable. Address/UB
+  # sanitizer diagnostics remain fatal in either mode.
+  asan_opts="${ASAN_OPTIONS:-detect_leaks=1:halt_on_error=1}"
+  out="$(ASAN_OPTIONS="$asan_opts" "$RUNNER" "$f" 2>&1 || true)"
   ec=$?
   if echo "$out" | grep -q "AddressSanitizer\|LeakSanitizer\|runtime error"; then
     echo "ASAN: $name ERROR"

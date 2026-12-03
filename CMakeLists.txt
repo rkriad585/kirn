@@ -44,6 +44,12 @@ if(KIRN_ASAN)
     add_link_options(-fsanitize=address)
 endif()
 
+option(KIRN_UBSAN "Build with UndefinedBehaviorSanitizer" OFF)
+if(KIRN_UBSAN)
+    add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=undefined)
+endif()
+
 option(KIRN_TSAN "Build with ThreadSanitizer" OFF)
 if(KIRN_TSAN)
     if(KIRN_ASAN)
@@ -327,7 +333,7 @@ if(WIN32)
                 "${CMAKE_SOURCE_DIR}/scripts/runall.ps1"
                 -Runner "$<TARGET_FILE:kirnrun>")
 else()
-        foreach(gate IN ITEMS 1_runall.sh 2_types.sh 3_negative.sh 4_vm_diff.sh
+        foreach(gate IN ITEMS 1_runall.sh 2_types.sh 3_negative.sh 4_vm_diff.sh 4_vm_fuzz.sh
                              5_conventions.sh 6_test.sh 7_pets.sh 8b_HIR.sh 9_MIR.sh
                              10_release.sh)
         string(REPLACE ".sh" "" test_name "${gate}")

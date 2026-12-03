@@ -1,0 +1,26 @@
+import pat.sqlite;
+import pat.sql;
+import pat.orm;
+
+fn main() -> none {
+    db = sqlite.connect(":memory:");
+    db.execute("create table users (id integer primary key, name text, score integer)");
+    users = orm.table("users");
+    users.insert({"name": "ada", "score": 10}).execute(db);
+    users.insert({"name": "grace", "score": 20}).execute(db);
+
+    q = users.select(["name", "score"]).where_eq("score", 20).limit(1);
+    assert_eq(q.to_sql(), "select name, score from users where score = ? limit 1");
+    rows = q.query(db);
+    assert_eq(rows[0][0], "grace");
+    assert_eq(rows[0][1], 20);
+
+    raw = sql.select(["name"]).from("users").where_raw("score >= ?", [10]).order_by("score", true);
+    assert_eq(raw.query(db)[0][0], "grace");
+    users.update({"score": 30}).where_eq("name", "ada").execute(db);
+    assert_eq(users.select(["score"]).where_eq("name", "ada").query(db)[0][0], 30);
+    users.delete().where_eq("name", "grace").execute(db);
+    assert_eq(users.select().query(db).len(), 1);
+    db.close();
+    print("sql_orm_test ok");
+}

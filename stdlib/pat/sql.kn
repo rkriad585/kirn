@@ -1,0 +1,73 @@
+# stdlib/pat/sql.kn - parameterized SQL query builder over pat.sqlite.
+import pat.strings as strings;
+
+fn ident(name: Str) -> Str {
+    if name == "*" { return name; }
+    if name == "" { raise("sql: empty identifier"); }
+    for c in name {
+        if not ((c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or
+                (c >= '0' and c <= '9') or c == '_' or c == '.') {
+            raise("sql: unsafe identifier '" + name + "'");
+        }
+    }
+    return name;
+}
+
+pub struct Query {
+    var text: Str;
+    var params: list;
+
+    fn from(self, table: Str) -> Query {
+        return Query(text: self.text + " from " + ident(table), params: self.params);
+    }
+
+    fn where_eq(self, column: Str, value) -> Query {
+        joiner = " where ";
+        if self.text.find(" where ") >= 0 { joiner = " and "; }
+        return Query(text: self.text + joiner + ident(column) + " = ?",
+                     params: self.params + [value]);
+    }
+
+    fn where_raw(self, expression: Str, params: list=[]) -> Query {
+        joiner = " where ";
+        if self.text.find(" where ") >= 0 { joiner = " and "; }
+        return Query(text: self.text + joiner + expression,
+                     params: self.params + params);
+    }
+
+    fn order_by(self, column: Str, descending: Bool=false) -> Query {
+        direction = " asc";
+        if descending { direction = " desc"; }
+        return Query(text: self.text + " order by " + ident(column) + direction,
+                     params: self.params);
+    }
+
+    fn limit(self, count: Int, offset: Int=0) -> Query {
+        if count < 0 or offset < 0 { raise("sql: limit and offset must be non-negative"); }
+        text = self.text + " limit " + Str(count);
+        if offset > 0 { text = text + " offset " + Str(offset); }
+        return Query(text: text, params: self.params);
+    }
+
+    fn query(self, db) -> list { return db.query(self.text, self.params); }
+    fn execute(self, db) -> Int { return db.execute(self.text, self.params); }
+    fn to_sql(self) -> Str { return self.text; }
+}
+
+pub fn select(columns: list=["*"]) -> Query {
+    if columns.len() == 0 { raise("sql: select needs at least one column"); }
+    safe = [];
+    for column in columns { safe.append(ident(Str(column))); }
+    return Query(text: "select " + strings.join(safe, ", "), params: []);
+}
+
+pub fn insert(table: Str, row: dict) -> Query {
+    columns = [];
+    values = [];
+    for key in row { columns.append(ident(Str(key))); values.append(row[key]); }
+    if columns.len() == 0 { raise("sql: insert needs at least one value"); }
+    marks = [];
+    for value in values { marks.append("?"); }
+    return Query(text: "insert into " + ident(table) + " (" + strings.join(columns, ", ") + ") values (" + strings.join(marks, ", ") + ")",
+                 params: values);
+}

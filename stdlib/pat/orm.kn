@@ -1,0 +1,31 @@
+# stdlib/pat/orm.kn - tiny table-oriented ORM facade over pat.sql.
+import pat.sql as query_sql;
+
+pub struct Table {
+    var name: Str;
+
+    fn select(self, columns: list=["*"]) -> any {
+        return query_sql.select(columns).from(self.name);
+    }
+
+    fn insert(self, row: dict) -> any {
+        return query_sql.insert(self.name, row);
+    }
+
+    fn update(self, row: dict) -> any {
+        columns = [];
+        params = [];
+        for key in row {
+            columns.append(Str(key) + " = ?");
+            params.append(row[key]);
+        }
+        if columns.len() == 0 { raise("orm: update needs at least one value"); }
+        return query_sql.Query(text: "update " + self.name + " set " + columns.join(", "), params: params);
+    }
+
+    fn delete(self) -> any {
+        return query_sql.Query(text: "delete from " + self.name, params: []);
+    }
+}
+
+pub fn table(name: Str) -> Table { return Table(name: name); }

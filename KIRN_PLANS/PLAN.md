@@ -679,6 +679,12 @@ fn bench_fib() {
 
 ## Phase 9 — `kirn fmt`, `kirn repl`, `kirn check`/`lint`, `kirn get`, LSP
 
+**Status: COMPLETE (2026-12-03).** Formatter idempotence, REPL startup,
+project CLI workflow, and the complete LSP acceptance suite are green. The
+LSP suite covers transport, diagnostics, lint, completion, hover, signatures,
+navigation, rename, semantic tokens, inlay hints, formatting, code actions,
+workspace/package indexing, cross-file invalidation, and symbol identity.
+
 **Goal:** the "one executable, like `go`" toolchain from KIRN_PLAN §14, all with the new
 diagnostics engine.
 

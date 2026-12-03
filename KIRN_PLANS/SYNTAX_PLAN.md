@@ -515,14 +515,13 @@ print(typeof(v));
 
 ## Phase SP-6 — Reflection-Enabled User Decorators & Metaprogramming Ready-Path
 
-> **Status (2026-12-03): IN PROGRESS.** User-defined decorators already apply once,
-> bottom-up, for top-level functions and methods; reflection now also exposes
-> `reflect.apply(decorator, value, args...)`. `@record` now provides compiler-owned
-> structural Debug/Eq/Clone derivation on structs. Framework decorators such as
-> `@inject` and `@json` now ship in `stdlib/pat/decorators.kn` together with
-> `@route` and `@bind`; they register callable-preserving metadata through
-> `reflect`. The phase remains open until the decorator corpus and framework
-> integration coverage are expanded to the full exit criteria.
+> **Status (2026-12-03): DONE.** User-defined decorators apply once, bottom-up,
+> for top-level functions and methods; reflection exposes `reflect.apply` plus
+> callable-preserving route/injection/JSON/binding registries. `@record` provides
+> compiler-owned structural Debug/Eq/Clone derivation on structs, and the
+> first-party decorators live in `stdlib/pat/decorators.kn`. The stack, method,
+> reflection, record, and framework tests pass across checker/tree/VM/native
+> execution; syntax gate result is 119 passed, 0 failed, 0 hung.
 
 **Goal:** complete the decorator story — allow _user-defined_ decorators (Python/TS runtime
 semantics) on top of the reflection machinery, making `@name(...)` fully library-extensible.

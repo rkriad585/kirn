@@ -972,6 +972,13 @@ release/native versus 762.101 ms bundled VM and 804.935 ms with quickening enabl
 131x faster for the native scalar path. This proves
 the current hot-suite comparison criterion for native AOT, while the quickening tier remains an
 opt-in bytecode specialization rather than machine-code JIT compilation.
+The opt-in `KIRN_VM_JIT_NATIVE=1` tier now compiles hot, closed integer VM functions to a small
+position-independent shared object with the host `clang++`, loads the entry point with `dlopen`,
+and executes recursive self-calls directly in generated machine code. Its accepted subset is
+deliberately narrow (one integer parameter, integer locals/constants, checked add/sub/mul, integer
+comparisons, branches, and self-recursion); overflow, dynamic calls, containers, and every other
+unsupported operation deopt to the normal VM. `scripts/gates/4_vm_diff.sh` verifies this path with
+`profile_hot.kn`, while the default VM and the existing bytecode quickening remain unchanged.
 The optional optimizer now also performs local common-subexpression elimination for pure scalar
 MIR expressions before liveness DCE; `tests/mir/optimizer_cse.kn` and `scripts/gates/9_MIR.sh`
 cover the pass while preserving the unoptimized dump.

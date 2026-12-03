@@ -317,11 +317,19 @@ public:
     bool gcEnabled_ = false;
     bool vmProfileEnabled_ = false;
     bool vmJitEnabled_ = false;
+    bool vmNativeJitEnabled_ = false;
     uint64_t vmHotThreshold_ = 1000;
+    struct VmNativeJitEntry {
+        using Fn = int64_t (*)(int64_t, bool*);
+        void* handle = nullptr;
+        Fn fn = nullptr;
+    };
     mutable std::mutex vmProfileM_;
     std::unordered_map<std::string, uint64_t> vmCallCounts_;
     std::unordered_map<const vm::VmFunction*, std::shared_ptr<const std::vector<vm::Ins>>>
         vmQuickenedCode_;
+    std::unordered_map<const vm::VmFunction*, std::shared_ptr<VmNativeJitEntry>>
+        vmNativeJit_;
     void dumpVmProfile() const;
     const vm::VmFunction* vmFuncFor(const Stmt* fn) const;
     Value vmRunBody(const vm::VmFunction& vf, Env fenv);

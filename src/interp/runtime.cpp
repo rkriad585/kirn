@@ -45,6 +45,7 @@
 
 #ifndef _WIN32
 #include <cerrno>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -72,6 +73,111 @@ namespace kirn {
 namespace interp {
 
 namespace fs = std::filesystem;
+
+#ifndef _WIN32
+// A deliberately small native tier.  It only accepts closed integer stack
+// programs, so generated code cannot observe or mutate Kirn runtime state.
+static std::shared_ptr<Interpreter::VmNativeJitEntry>
+compileVmNativeJit(const kirn::vm::VmFunction& vf) {
+    using Entry = Interpreter::VmNativeJitEntry;
+    if (vf.interpreted || vf.nParams != 1 || vf.code.empty()) return nullptr;
+    for (const auto& name : vf.paramNames)
+        if (name.empty()) return nullptr;
+
+    std::string src;
+    src += "#include <cstdint>\n#include <limits>\n\n";
+    src += "extern \"C\" int64_t kirn_jit(int64_t, bool*);\n";
+    src += "extern \"C\" int64_t kirn_jit(int64_t a0, bool* ok) {\n";
+    src += "  *ok = true; int64_t s[" + std::to_string(vf.code.size() + 8) + "]; int sp=0;\n";
+    for (size_t i = 0; i < vf.slotNames.size(); ++i) {
+        src += "  int64_t l" + std::to_string(i) + "=0;\n";
+        if (!vf.paramNames.empty() && vf.slotNames[i] == vf.paramNames[0])
+            src += "  l" + std::to_string(i) + "=a0;\n";
+    }
+    for (size_t ip = 0; ip < vf.code.size(); ++ip)
+        src += "L" + std::to_string(ip) + ":;\n";
+    // The labels above are replaced by the actual instruction bodies below;
+    // emit in a second pass so every branch target is a valid C++ label.
+    src.resize(src.find("L0:;\n"));
+    for (size_t ip = 0; ip < vf.code.size(); ++ip) {
+        const auto& in = vf.code[ip];
+        src += "L" + std::to_string(ip) + ":;\n";
+        auto jump = [&](int32_t off) -> std::string {
+            int64_t target = static_cast<int64_t>(ip) + off;
+            if (target < 0 || target >= static_cast<int64_t>(vf.code.size())) return {};
+            return "L" + std::to_string(target);
+        };
+        switch (in.op) {
+        case vm::OP_INT:
+            if (in.a < 0 || static_cast<size_t>(in.a) >= vf.constants.size() ||
+                vf.constants[static_cast<size_t>(in.a)].k != VK::Int) return nullptr;
+            src += "s[sp++]=" + std::to_string(vf.constants[static_cast<size_t>(in.a)].i) + ";\n";
+            break;
+        case vm::OP_LOAD_LOCAL:
+            if (in.a < 0 || static_cast<size_t>(in.a) >= vf.slotNames.size()) return nullptr;
+            src += "s[sp++]=l" + std::to_string(in.a) + ";\n";
+            break;
+        case vm::OP_STORE_LOCAL:
+            if (in.a < 0 || static_cast<size_t>(in.a) >= vf.slotNames.size()) return nullptr;
+            src += "l" + std::to_string(in.a) + "=s[--sp];\n";
+            break;
+        case vm::OP_TRUE: src += "s[sp++]=1;\n"; break;
+        case vm::OP_FALSE: src += "s[sp++]=0;\n"; break;
+        case vm::OP_BINARY_ADD: src += "{int64_t z; if(__builtin_add_overflow(s[sp-2],s[sp-1],&z)){*ok=false;return 0;} s[--sp-1]=z;}\n"; break;
+        case vm::OP_BINARY_SUB: src += "{int64_t z; if(__builtin_sub_overflow(s[sp-2],s[sp-1],&z)){*ok=false;return 0;} s[--sp-1]=z;}\n"; break;
+        case vm::OP_BINARY_MUL: src += "{int64_t z; if(__builtin_mul_overflow(s[sp-2],s[sp-1],&z)){*ok=false;return 0;} s[--sp-1]=z;}\n"; break;
+        case vm::OP_LT: case vm::OP_LE: case vm::OP_GT: case vm::OP_GE:
+        case vm::OP_EQ: case vm::OP_NE: {
+            const char* op = in.op == vm::OP_LT ? "<" : in.op == vm::OP_LE ? "<=" :
+                in.op == vm::OP_GT ? ">" : in.op == vm::OP_GE ? ">=" :
+                in.op == vm::OP_EQ ? "==" : "!=";
+            src += "s[sp-2]=s[sp-2]" + std::string(op) + "s[sp-1]; --sp;\n";
+            break;
+        }
+        case vm::OP_NEG: src += "if(s[sp-1]==std::numeric_limits<int64_t>::min()){*ok=false;return 0;} s[sp-1]=-s[sp-1];\n"; break;
+        case vm::OP_JUMP: {
+            auto label = jump(in.a); if (label.empty()) return nullptr;
+            src += "goto " + label + ";\n"; break;
+        }
+        case vm::OP_JUMP_IF_FALSE: case vm::OP_JUMP_IF_TRUE: {
+            auto label = jump(in.a); if (label.empty()) return nullptr;
+            src += "if(" + std::string(in.op == vm::OP_JUMP_IF_TRUE ? "s[--sp]" : "!s[--sp]") + ") goto " + label + ";\n";
+            break;
+        }
+        case vm::OP_CALL_NAME:
+            if (in.b != 1 || in.a < 0 || static_cast<size_t>(in.a) >= vf.strConsts.size() ||
+                vf.strConsts[static_cast<size_t>(in.a)] != vf.name) return nullptr;
+            src += "{bool child=true; int64_t z=kirn_jit(s[--sp],&child); if(!child){*ok=false;return 0;} s[sp++]=z;}\n";
+            break;
+        case vm::OP_POP: src += "--sp;\n"; break;
+        case vm::OP_SCOPE_ENTER: case vm::OP_SCOPE_LEAVE: case vm::OP_EXPR:
+            break;
+        case vm::OP_RETURN: src += "return sp ? s[--sp] : 0;\n"; break;
+        case vm::OP_RETURN_NONE: src += "return 0;\n"; break;
+        default:
+            return nullptr;
+        }
+    }
+    src += "*ok=false; return 0;\n}\n";
+
+    char dirTemplate[] = "/tmp/kirn-jit-XXXXXX";
+    char* dir = mkdtemp(dirTemplate);
+    if (!dir) return nullptr;
+    fs::path root(dir), cpp = root / "unit.cpp", so = root / "unit.so";
+    { std::ofstream out(cpp); if (!out) return nullptr; out << src; }
+    std::string cmd = "clang++ -std=c++20 -O3 -shared -fPIC " + cpp.string() +
+                      " -o " + so.string();
+    cmd += " >/dev/null 2>&1";
+    if (std::system(cmd.c_str()) != 0) { fs::remove_all(root); return nullptr; }
+    void* handle = dlopen(so.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!handle) { fs::remove_all(root); return nullptr; }
+    auto fn = reinterpret_cast<Entry::Fn>(dlsym(handle, "kirn_jit"));
+    if (!fn) { dlclose(handle); fs::remove_all(root); return nullptr; }
+    fs::remove(cpp); fs::remove(so); fs::remove(root);
+    auto entry = std::make_shared<Entry>(); entry->handle = handle; entry->fn = fn;
+    return entry;
+}
+#endif
 
 namespace vm = kirn::vm;
 using namespace kirn::vm;
@@ -2018,6 +2124,11 @@ Interpreter::Interpreter(const Stmt& program) {
 
 Interpreter::~Interpreter() {
     dumpVmProfile();
+#ifndef _WIN32
+    for (const auto& [fn, entry] : vmNativeJit_)
+        if (entry && entry->handle) dlclose(entry->handle);
+    vmNativeJit_.clear();
+#endif
     shutdownThreads();
     {
         std::lock_guard<std::mutex> lock(callbackM_);
@@ -14916,6 +15027,7 @@ void Interpreter::enableVm() {
     }
     vmProfileEnabled_ = envGet("KIRN_VM_PROFILE") != nullptr;
     vmJitEnabled_ = envGet("KIRN_VM_JIT") != nullptr;
+    vmNativeJitEnabled_ = envGet("KIRN_VM_JIT_NATIVE") != nullptr;
     if (const char* configured = envGet("KIRN_VM_HOT_THRESHOLD")) {
         char* end = nullptr;
         unsigned long long threshold = std::strtoull(configured, &end, 10);
@@ -14954,6 +15066,8 @@ void Interpreter::dumpVmProfile() const {
                   << " hot=" << (calls >= vmHotThreshold_ ? "yes" : "no") << "\n";
     if (vmJitEnabled_)
         std::cerr << "vm jit quickened=" << vmQuickenedCode_.size() << "\n";
+    if (vmNativeJitEnabled_)
+        std::cerr << "vm jit native compiled=" << vmNativeJit_.size() << "\n";
 }
 
 const vm::VmFunction* Interpreter::vmFuncFor(const Stmt* fn) const {
@@ -15051,9 +15165,27 @@ Value Interpreter::makeEnumVPos(const std::string& enumName,
 }
 
 Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
+#ifndef _WIN32
+    if (vmNativeJitEnabled_) {
+        std::shared_ptr<VmNativeJitEntry> native;
+        {
+            std::lock_guard<std::mutex> lock(vmProfileM_);
+            auto it = vmNativeJit_.find(&vf);
+            if (it != vmNativeJit_.end()) native = it->second;
+        }
+        if (native && native->fn && vf.paramNames.size() == 1) {
+            const Value* arg = fenv ? fenv->find(vf.paramNames[0]) : nullptr;
+            if (arg && arg->k == VK::Int) {
+                bool ok = false;
+                int64_t result = native->fn(arg->i, &ok);
+                if (ok) return Value::integer(result);
+            }
+        }
+    }
+#endif
     std::shared_ptr<const std::vector<vm::Ins>> quickened =
         std::atomic_load(&vf.quickenedCode);
-    if (vmProfileEnabled_ || vmJitEnabled_) {
+    if (vmProfileEnabled_ || vmJitEnabled_ || vmNativeJitEnabled_) {
         if (vmProfileEnabled_ || !quickened) {
             std::lock_guard<std::mutex> lock(vmProfileM_);
             const uint64_t calls = ++vmCallCounts_[vf.name];
@@ -15080,6 +15212,12 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                 std::atomic_store(&vf.quickenedCode, quickened);
                 vmQuickenedCode_[&vf] = std::move(code);
             }
+#ifndef _WIN32
+            if (vmNativeJitEnabled_ && vmNativeJit_.find(&vf) == vmNativeJit_.end() &&
+                calls >= vmHotThreshold_) {
+                if (auto native = compileVmNativeJit(vf)) vmNativeJit_[&vf] = std::move(native);
+            }
+#endif
         }
     }
     const auto& code = quickened ? *quickened : vf.code;

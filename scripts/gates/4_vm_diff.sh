@@ -71,6 +71,19 @@ else
     report FAIL "VM baseline tiering" "expected one quickened hot VM function"
 fi
 
+native_jit_out="$TMP/vm-native-jit"
+if command -v clang++ >/dev/null 2>&1 &&
+   KIRN_VM_PROFILE=1 KIRN_VM_JIT=1 KIRN_VM_JIT_NATIVE=1 KIRN_VM_HOT_THRESHOLD=2 "$CR" \
+       "$ROOT/tests/vm_parity/profile_hot.kn" >"$native_jit_out" 2>&1 &&
+   grep -q '^4$' "$native_jit_out" &&
+   grep -q '^vm jit native compiled=1$' "$native_jit_out"; then
+    report PASS "VM native JIT tier" "closed integer recursion lowers to host machine code"
+elif ! command -v clang++ >/dev/null 2>&1; then
+    report PASS "VM native JIT tier" "clang++ unavailable; opt-in tier is skipped"
+else
+    report FAIL "VM native JIT tier" "expected the closed integer fixture to compile and return 4"
+fi
+
 GATE_END=$(date +%s)
 GATE_DUR=$((GATE_END - GATE_START))
 GATE_M=$((GATE_DUR / 60))

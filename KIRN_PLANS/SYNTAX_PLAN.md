@@ -517,8 +517,9 @@ print(typeof(v));
 
 > **Status (2026-12-03): IN PROGRESS.** User-defined decorators already apply once,
 > bottom-up, for top-level functions and methods; reflection now also exposes
-> `reflect.apply(decorator, value, args...)`. Framework decorators such as `@inject` and
-> `@json` remain open, so this phase is not marked complete.
+> `reflect.apply(decorator, value, args...)`. `@record` now provides compiler-owned
+> structural Debug/Eq/Clone derivation on structs. Framework decorators such as
+> `@inject` and `@json` remain open, so this phase is not marked complete.
 
 **Goal:** complete the decorator story — allow _user-defined_ decorators (Python/TS runtime
 semantics) on top of the reflection machinery, making `@name(...)` fully library-extensible.

@@ -1,0 +1,13 @@
+@record
+struct User {
+    name: Str;
+    age: Int;
+}
+
+fn main() -> none {
+    var first = User(name: "Ada", age: 37);
+    var copy = first.clone();
+    assert(first.eq(copy));
+    assert_eq(repr(first), "User(name: 'Ada', age: 37)");
+    print("record_decorator_ok");
+}

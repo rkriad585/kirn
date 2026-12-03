@@ -883,6 +883,11 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
         }
         return false;
     };
+    auto isRecord = [](const ast::Stmt& s) {
+        for (const auto& d : s.decorators)
+            if (!d.bracket && d.name == "record") return true;
+        return false;
+    };
     for (const auto& st : prog) {
         switch (st->kind) {
             case StKind::StructDef: {
@@ -917,7 +922,10 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
                                           std::string("Clone"),
                                           std::string("Ord"),
                                           std::string("Default")})
-                    if (derivesSerde(*st, trait.c_str())) impls_.insert({trait, st->name});
+                    if (derivesSerde(*st, trait.c_str()) ||
+                        (isRecord(*st) && (trait == "Debug" || trait == "Eq" ||
+                                           trait == "Clone")))
+                        impls_.insert({trait, st->name});
                 break;
             }
             case StKind::EnumDef: {
@@ -3379,12 +3387,14 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
             // decorator calls.
             const bool compilerBare = d.name == "test" || d.name == "unsafe" ||
                 d.name == "deprecated" || d.name == "allow" ||
-                d.name == "warn" || d.name == "deny";
+                d.name == "warn" || d.name == "deny" || d.name == "record";
             if (compilerBare) {
                 if (!declaration)
                     error(d.span, "@" + d.name + " is only valid on declarations");
                 if ((d.name == "test" || d.name == "unsafe") && !d.args.empty())
                     error(d.span, "@" + d.name + " takes no arguments");
+                if (d.name == "record" && !d.args.empty())
+                    error(d.span, "@record takes no arguments");
                 if ((d.name == "allow" || d.name == "warn" || d.name == "deny") &&
                     (d.args.empty() || d.args.size() > 1 || !d.args[0].value ||
                      (d.args[0].value->kind != ExKind::Ident &&
@@ -3518,6 +3528,9 @@ void Checker::validateDecoratorsDeep(const ast::Stmt& s) {
         case StKind::FuncDef:
         case StKind::ConstDecl:
             checkDecorators(s.decorators, s.name, true);
+            for (const auto& d : s.decorators)
+                if (d.name == "record")
+                    error(d.span, "@record is only valid on structs");
             break;
         case StKind::StructDef:
             checkDecorators(s.decorators, s.name, true);

@@ -1236,6 +1236,12 @@ static bool decoratorDerives(const ast::Stmt& s, const std::string& trait) {
     return false;
 }
 
+static bool decoratorIsRecord(const ast::Stmt& s) {
+    for (const auto& d : s.decorators)
+        if (!d.bracket && d.name == "record") return true;
+    return false;
+}
+
 // Minimal `@[derive(Error)]` Display (thiserror): render the variant's
 // `@[error("…")]` template — `{field}`, `{0}`, `{field:?}`, `{{`/`}}` — or, for
 // `@[error(transparent)]`, delegate to the sole field's Display.
@@ -1827,7 +1833,7 @@ static bool compilerBareDecorator(const ast::Decorator& d) {
     // decoration filtering.)
     return !d.bracket && (d.name == "test" || d.name == "unsafe" ||
         d.name == "deprecated" || d.name == "allow" || d.name == "warn" ||
-        d.name == "deny");
+        d.name == "deny" || d.name == "record");
 }
 
 // POWER_PLAN §3.2: serde's rename_all rules, byte-for-byte the field/variant
@@ -2275,7 +2281,10 @@ void Interpreter::registerDerivedSerdeTraits(const Stmt& s, Env env) {
                               std::string("Debug"), std::string("Eq"),
                               std::string("Hash"), std::string("Clone"),
                               std::string("Ord"), std::string("Default")}) {
-        if (!decoratorDerives(s, trait)) continue;
+        const bool record = decoratorIsRecord(s);
+        const bool recordTrait = record &&
+            (trait == "Debug" || trait == "Eq" || trait == "Clone");
+        if (!decoratorDerives(s, trait) && !recordTrait) continue;
         ImplEntry ent;
         ent.traitName = trait;
         ent.typeName = s.name;

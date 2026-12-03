@@ -1,5 +1,5 @@
 # stdlib/pat/collections.kn - data-structure utilities (Kirn-written, Phase 6).
-# Provides a HashMap struct plus functional list helpers. Import with:
+# Provides HashMap/HashSet/SortedList plus functional list helpers. Import with:
 #   import pat.collections;
 
 # A string-keyed hash map over a runtime dict. The dict type keys are coerced
@@ -27,6 +27,52 @@ pub struct HashMap {
     fn size(self) -> Int {
         return self.buckets.len();
     }
+}
+
+# A string-keyed set facade. Values are retained as keys so membership is
+# constant-time on the runtime dictionary and insertion order is preserved.
+pub struct HashSet {
+    var buckets: dict;
+    fn add(self, v) -> none {
+        self.buckets[Str(v)] = v;
+    }
+    fn has(self, v) -> Bool {
+        return Str(v) in self.buckets;
+    }
+    fn remove(self, v) -> none {
+        k = Str(v);
+        if k in self.buckets { self.buckets.remove(k); }
+    }
+    fn size(self) -> Int { return self.buckets.len(); }
+    fn to_list(self) -> list { return self.buckets.values(); }
+    fn union(self, other) -> HashSet {
+        out = HashSet();
+        for v in self.to_list() { out.add(v); }
+        for v in other.to_list() { out.add(v); }
+        return out;
+    }
+    fn intersection(self, other) -> HashSet {
+        out = HashSet();
+        for v in self.to_list() { if other.has(v) { out.add(v); } }
+        return out;
+    }
+    fn difference(self, other) -> HashSet {
+        out = HashSet();
+        for v in self.to_list() { if not other.has(v) { out.add(v); } }
+        return out;
+    }
+}
+
+pub struct SortedList {
+    var items: list;
+    fn add(self, v) -> none {
+        i = 0;
+        while i < self.items.len() and self.items[i] <= v { i = i + 1; }
+        self.items.insert(i, v);
+    }
+    fn get(self, i: Int) -> none { return self.items[i]; }
+    fn len(self) -> Int { return self.items.len(); }
+    fn to_list(self) -> list { return [] + self.items; }
 }
 
 # Split a string on a separator into a list of parts ("" -> empty when empty).
@@ -67,6 +113,52 @@ pub fn unique(xs: list) -> list {
         }
     }
     return out;
+}
+
+pub fn chain(xs: list) -> list {
+    out = [];
+    for group in xs { for x in group { out.append(x); } }
+    return out;
+}
+
+pub fn flatten(xs: list) -> list {
+    out = [];
+    for group in xs {
+        if typeof(group) == "list" { for x in group { out.append(x); } }
+        else { out.append(group); }
+    }
+    return out;
+}
+
+pub fn zip2(a: list, b: list) -> list {
+    out = [];
+    n = a.len();
+    if b.len() < n { n = b.len(); }
+    i = 0;
+    while i < n { out.append((a[i], b[i])); i = i + 1; }
+    return out;
+}
+
+pub fn dedup(xs: list) -> list { return unique(xs); }
+
+pub fn binary_search(xs: list, v) -> Int {
+    lo = 0;
+    hi = xs.len();
+    while lo < hi {
+        mid = (lo + hi) // 2;
+        if xs[mid] < v { lo = mid + 1; } else { hi = mid; }
+    }
+    if lo < xs.len() and xs[lo] == v { return lo; }
+    return -1;
+}
+
+pub fn partition(xs: list, pred) -> (list, list) {
+    yes = [];
+    no = [];
+    for x in xs {
+        if pred(x) { yes.append(x); } else { no.append(x); }
+    }
+    return (yes, no);
 }
 
 # Fisher-Yates shuffle of a copy.

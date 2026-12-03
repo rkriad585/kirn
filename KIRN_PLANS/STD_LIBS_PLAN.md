@@ -393,9 +393,9 @@ green. **Consumes:** Phase 0. **Consumed by:** all later phases.
 > (`stdlib/pat/characters.kn` supplies the stable ASCII predicate/conversion surface and
 > Unicode-scalar-preserving `chr`; a runtime Unicode property table is still required for full
 > non-ASCII classification).
-> **2c `collections` = `[NEEDS-ENHANCE]`** (the existing `collections.kn` has `HashMap` + helper
-> fns; the deque/Counter/ordered-collections TYPES are pending — type model in `DATA_TYPE_PLAN.md`
-> Phase 10, module here). **2d `itertools` = PENDING; 2e `sort` = `[DONE]`**
+> **2c `collections` = `[DONE]`** (`HashSet`, `SortedList`, and functional helpers now ship in
+> `stdlib/pat/collections.kn`; the canonical runtime-owned `Deque`/`Counter` types are covered by
+> the same module test). **2d `itertools` = PENDING; 2e `sort` = `[DONE]`**
 > (`stdlib/pat/sort.kn` + `sort_test.kn`, including stable key sorting and Go-style lower-bound search).
 
 **Goal:** rich text + data-structure pats used by nearly every other pat.

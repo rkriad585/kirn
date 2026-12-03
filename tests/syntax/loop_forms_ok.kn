@@ -1,0 +1,28 @@
+fn main() -> none {
+    var onceCount = 0;
+    once { onceCount = onceCount + 1; }
+    assert_eq(onceCount, 1);
+
+    var repeated = 0;
+    repeat {
+        repeated = repeated + 1;
+    } while repeated < 3;
+    assert_eq(repeated, 3);
+
+    var inner = 0;
+    loop outer: {
+        loop {
+            inner = inner + 1;
+            break outer;
+        }
+        inner = 99;
+    }
+    assert_eq(inner, 1);
+
+    @allow(W0102)
+    loop {
+        scopedUnused = 1;
+        break;
+    }
+    print("loop_forms_ok");
+}

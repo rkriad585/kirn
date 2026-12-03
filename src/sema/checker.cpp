@@ -3592,6 +3592,24 @@ void Checker::validateDecoratorsDeep(const ast::Stmt& s) {
 }
 
 void Checker::checkStmt(const ast::Stmt& s) {
+    // Statement-level lint attributes are scoped to this statement and all of
+    // its nested bodies. This makes loop/block annotations behave like the
+    // existing function-level policy without leaking into following siblings.
+    Save<std::set<std::string>> stmtAllowG(lintAllow_);
+    Save<std::set<std::string>> stmtDenyG(lintDeny_);
+    for (const auto& d : s.decorators) {
+        if (d.name != "allow" && d.name != "warn" && d.name != "deny") continue;
+        for (const auto& a : d.args) {
+            if (!a.value) continue;
+            std::string code;
+            if (a.value->kind == ExKind::Ident || a.value->kind == ExKind::Str)
+                code = a.value->text;
+            if (code.empty()) continue;
+            if (d.name == "allow") { lintAllow_.insert(code); lintDeny_.erase(code); }
+            if (d.name == "warn") { lintAllow_.erase(code); lintDeny_.erase(code); }
+            if (d.name == "deny") { lintAllow_.erase(code); lintDeny_.insert(code); }
+        }
+    }
     switch (s.kind) {
         case StKind::EnumDef:
         case StKind::StructDef:

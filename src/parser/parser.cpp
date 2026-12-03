@@ -472,6 +472,7 @@ ast::StmtP Parser::parseTopOrStmt() {
     if (atIdent("with") && looksLikeWithStmt()) return parseWithStmt();
     if (atIdent("if") || atIdent("unless") || atIdent("while") ||
         atIdent("until") || atIdent("for") || atIdent("each") ||
+        atIdent("loop") || atIdent("once") || atIdent("repeat") ||
         atIdent("match") || atIdent("when") || atIdent("select") || atIdent("unsafe") ||
         (atIdent("do") && atPunct("{", 1)) ||
         (atIdent("gather") && atPunct("{", 1)))
@@ -1262,6 +1263,51 @@ ast::StmtP Parser::parseCompound() {
         s->exprs.push_back(negate(parseExpr(), s->span));
         s->body = parseBlock();
         endBlock();
+        return s;
+    }
+    if (atIdent("loop")) {
+        advance();
+        s->kind = ast::StKind::While;
+        // `loop { ... }` is the readable spelling of `while true`.
+        auto cond = std::make_unique<ast::Expr>();
+        cond->kind = ast::ExKind::Ident;
+        cond->span = s->span;
+        cond->text = "true";
+        s->exprs.push_back(std::move(cond));
+        // `loop name: { ... }` gives break/continue a targetable loop label.
+        if (cur().kind == Tok::Ident && atPunct(":", 1)) {
+            s->label = advance().text;
+            advance();
+        }
+        s->body = parseBlock();
+        endBlock();
+        return s;
+    }
+    if (atIdent("once")) {
+        advance();
+        s->kind = ast::StKind::DoWhile;
+        s->body = parseBlock();
+        endBlock();
+        auto cond = std::make_unique<ast::Expr>();
+        cond->kind = ast::ExKind::Ident;
+        cond->span = s->span;
+        cond->text = "false";
+        s->cond = std::move(cond);
+        return s;
+    }
+    if (atIdent("repeat")) {
+        advance();
+        s->kind = ast::StKind::DoWhile;
+        s->body = parseBlock();
+        endBlock();
+        if (!atIdent("while")) {
+            diags_.report(s->span.line, s->span.col,
+                          "expected 'while' after 'repeat { ... }'");
+            throw Abort("repeat");
+        }
+        advance();
+        s->cond = parseExpr();
+        if (atPunct(";")) advance();
         return s;
     }
     if (atIdent("while")) {

@@ -1163,14 +1163,125 @@ bool loadRegistryText(std::string& text, fs::path* sourceRoot = nullptr) {
 
 // resolve a bare library name through the Pats Registry
 // (github.com/pats-regestry/pats -> registry.toml, [pats."<name>"] sections)
+struct RegistryVersion {
+    int major = 0, minor = 0, patch = 0, prerelease = 0;
+    bool valid = false, hasPrerelease = false;
+};
+
+static RegistryVersion parseRegistryVersion(std::string text) {
+    RegistryVersion out;
+    text = kirn::tomlmini::strip(text);
+    if (!text.empty() && text.front() == 'v') text.erase(text.begin());
+    size_t dash = text.find('-');
+    std::string core = dash == std::string::npos ? text : text.substr(0, dash);
+    std::vector<int> parts;
+    size_t start = 0;
+    while (start <= core.size()) {
+        size_t dot = core.find('.', start);
+        std::string piece = core.substr(start, dot == std::string::npos
+                                                 ? std::string::npos : dot - start);
+        if (piece.empty() || piece.find_first_not_of("0123456789") != std::string::npos)
+            return out;
+        parts.push_back(std::stoi(piece));
+        if (dot == std::string::npos) break;
+        start = dot + 1;
+    }
+    if (parts.empty() || parts.size() > 3) return out;
+    out.major = parts[0];
+    out.minor = parts.size() > 1 ? parts[1] : 0;
+    out.patch = parts.size() > 2 ? parts[2] : 0;
+    if (dash != std::string::npos) {
+        std::string pre = text.substr(dash + 1);
+        out.hasPrerelease = true;
+        if (pre.rfind("b", 0) == 0 && pre.size() > 1)
+            out.prerelease = std::stoi(pre.substr(1));
+    }
+    out.valid = true;
+    return out;
+}
+
+static int compareRegistryVersion(const RegistryVersion& a,
+                                  const RegistryVersion& b) {
+    if (a.major != b.major) return a.major < b.major ? -1 : 1;
+    if (a.minor != b.minor) return a.minor < b.minor ? -1 : 1;
+    if (a.patch != b.patch) return a.patch < b.patch ? -1 : 1;
+    if (a.hasPrerelease != b.hasPrerelease) return a.hasPrerelease ? -1 : 1;
+    if (a.prerelease != b.prerelease) return a.prerelease < b.prerelease ? -1 : 1;
+    return 0;
+}
+
+static bool registryVersionSatisfies(const std::string& actualText,
+                                     std::string range) {
+    if (range.empty() || range == "*" || range == "latest") return true;
+    RegistryVersion actual = parseRegistryVersion(actualText);
+    if (!actual.valid) return false;
+    size_t start = 0;
+    while (start <= range.size()) {
+        size_t comma = range.find(',', start);
+        std::string token = kirn::tomlmini::strip(range.substr(
+            start, comma == std::string::npos ? std::string::npos : comma - start));
+        if (!token.empty() && token != "*") {
+            char op = 0;
+            if (token[0] == '^' || token[0] == '~') op = token[0];
+            else if (token.rfind(">=", 0) == 0 || token.rfind("<=", 0) == 0)
+                op = token[0];
+            else if (token[0] == '>' || token[0] == '<' || token[0] == '=') op = token[0];
+            std::string value = token;
+            if (op == '^' || op == '~') value = token.substr(1);
+            else if (token.rfind(">=", 0) == 0 || token.rfind("<=", 0) == 0)
+                value = token.substr(2);
+            else if (op) value = token.substr(1);
+            if (value.find('x') != std::string::npos || value.find('*') != std::string::npos) {
+                size_t dot = value.find('.');
+                std::string first = dot == std::string::npos ? value : value.substr(0, dot);
+                if (first != "x" && std::stoi(first) != actual.major) return false;
+                if (dot != std::string::npos) {
+                    size_t next = value.find('.', dot + 1);
+                    std::string second = value.substr(dot + 1, next - dot - 1);
+                    if (second != "x" && std::stoi(second) != actual.minor) return false;
+                }
+            } else {
+                RegistryVersion wanted = parseRegistryVersion(value);
+                if (!wanted.valid) return false;
+                int cmp = compareRegistryVersion(actual, wanted);
+                if (op == '^') {
+                    RegistryVersion upper = wanted;
+                    if (wanted.major > 0) ++upper.major;
+                    else if (wanted.minor > 0) ++upper.minor;
+                    else ++upper.patch;
+                    if (cmp < 0 || compareRegistryVersion(actual, upper) >= 0) return false;
+                } else if (op == '~') {
+                    RegistryVersion upper = wanted;
+                    ++upper.minor;
+                    if (cmp < 0 || compareRegistryVersion(actual, upper) >= 0) return false;
+                } else if (op == '>' && token.rfind(">=", 0) == 0) {
+                    if (cmp < 0) return false;
+                } else if (op == '<' && token.rfind("<=", 0) == 0) {
+                    if (cmp > 0) return false;
+                } else if (op == '>' && cmp <= 0) return false;
+                else if (op == '<' && cmp >= 0) return false;
+                else if ((op == '=' || op == 0) && cmp != 0) return false;
+            }
+        }
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+    }
+    return true;
+}
+
 bool lookupRegistry(const std::string& name, std::string& url,
-                    std::string* artifact = nullptr) {
+                    std::string* artifact = nullptr,
+                    const std::string& versionRange = "") {
     std::string text;
     fs::path sourceRoot;
     if (!loadRegistryText(text, &sourceRoot)) return false;
     Doc d = kirn::tomlmini::parse(text);
     for (const auto& [pname, kv] : enumPats(d)) {
         if (pname != name) continue;
+        auto version = kv.find("version");
+        if (!versionRange.empty() && version != kv.end() &&
+            !registryVersionSatisfies(version->second, versionRange))
+            return false;
         if (artifact) artifact->clear();
         auto a = kv.find("artifact");
         if (a != kv.end() && !a->second.empty() && !sourceRoot.empty()) {
@@ -1309,7 +1420,7 @@ static void installPkgDeps(const Manifest& pkg, const fs::path& pkgDir,
             if (spec.count("tag")) dref.tag = spec.at("tag");
         } else if (spec.count("version")) {
             std::string url;
-            if (!lookupRegistry(name, url)) continue;
+            if (!lookupRegistry(name, url, nullptr, spec.at("version"))) continue;
             dref.kind = PkgRef::Kind::Git;
             dref.spec = url;
         } else
@@ -1530,7 +1641,7 @@ if (fs::exists(pkgBase(false) / name)) continue;
                 if (spec.count("tag")) ref.tag = spec.at("tag");
             } else if (spec.count("version")) {
                 std::string url;
-                if (!lookupRegistry(name, url)) {
+                if (!lookupRegistry(name, url, nullptr, spec.at("version"))) {
                     std::cerr << "kirn add: '" << name
                               << "' not found in the Pats Registry\n";
                     rc = 1;
@@ -1585,7 +1696,7 @@ int cmdUpdate(const std::string& only) {
             ref.spec = spec.at("git");
         } else if (spec.count("version")) {
             std::string url;
-            if (!lookupRegistry(name, url)) {
+            if (!lookupRegistry(name, url, nullptr, spec.at("version"))) {
                 std::cerr << "kirn update: '" << name
                           << "' not found in the Pats Registry\n";
                 rc = 1;

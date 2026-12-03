@@ -1124,6 +1124,10 @@ The package manifest now round-trips optional `[features]` groups and
 deterministic `kirn.package.v1` metadata. The cross-platform CJE harness asserts
 that metadata survives publication while the existing package gate continues
 to cover checksum rejection and private-registry installation.
+Registry dependency constraints now enforce exact, wildcard, comparison, caret,
+tilde, and comma-conjunction semver ranges against the registry's advertised
+version before any Git fallback is attempted; the CJE harness covers rejection
+of a non-matching range.
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 

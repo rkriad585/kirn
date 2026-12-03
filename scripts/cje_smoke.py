@@ -63,6 +63,25 @@ def main() -> int:
         if '[entry_points]' not in metadata or 'hello = "code/pin.kn"' not in metadata:
             raise RuntimeError("published metadata lost package entry points")
 
+        run(kirn, root, "new", "rejected")
+        rejected = root / "rejected"
+        rejected_manifest = rejected / "kirn.toml"
+        rejected_manifest.write_text(
+            rejected_manifest.read_text(encoding="utf-8")
+            + '\ngreet = "^9.0.0"\n',
+            encoding="utf-8",
+        )
+        # The local registry advertises 0.0.1-b3. A non-matching semver range
+        # must be rejected before the resolver attempts a Git fallback.
+        mismatch = subprocess.run(
+            [str(kirn), "add"], cwd=rejected,
+            env={**os.environ, "KIRN_REGISTRY": str(registry / "registry.toml")},
+            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            check=False,
+        )
+        if mismatch.returncode == 0:
+            raise RuntimeError("registry accepted a non-matching semver range")
+
         run(kirn, root, "new", "consumer")
         consumer = root / "consumer"
         run(kirn, consumer, "install", str(artifacts[0]))

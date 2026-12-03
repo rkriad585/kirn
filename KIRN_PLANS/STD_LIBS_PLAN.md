@@ -745,9 +745,6 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > configurable separators, reader iteration, and writer generation.
 > **5d `json` = `[DONE]`** for additive pretty-print and file helper APIs; compact
 > native dumps and the existing recursive parser remain unchanged.
-> **5c `toml` = `[PARTIAL]`** with tables, dotted tables, arrays of tables, inline
-> tables, arrays, booleans, strings, and numeric scalars; datetime literals and
-> fully faithful nested-table dumping remain open.
 
 **Goal:** binary + integrity/security primitives (Python `base64/hashlib/hmac/
 secrets/binascii`, Go `encoding/base64/encoding/hex/hash/crypto`, Ruby

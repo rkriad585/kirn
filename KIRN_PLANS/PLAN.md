@@ -786,6 +786,13 @@ and multi-archive releases.
 
 ## Phase 11 — Ergonomics & Syntax Polish (English-friendly)
 
+**Status: COMPLETE (2026-12-03).** Kirn supports expression lambdas and
+multi-statement `fn (...) { ... }` closures, structured `pat.error` source
+chains, and the documented `kirn fmt`/`check`/`lint` workflow. The new
+`examples/93_ergonomics.kn` and `scripts/gates/11_ergonomics.sh` acceptance
+gate demonstrate and verify the approachable surface without changing the
+existing corpus.
+
 **Goal:** the "more user- & English-friendly" ask — smaller helpers, clearer grammar, and a
 more approachable surface, without breaking the frozen keyword set.
 

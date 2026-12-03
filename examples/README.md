@@ -94,6 +94,7 @@ keep working. Numbered files (`n_*.kn`) each demonstrate a focused feature;
 | 43  | `43_nested_constructs.kn`       | deeply nested compound constructs                                                                |
 | 44  | `44_block_closures.kn`          | block-scoped closures                                                                            |
 | 89  | `89_recursive_repr.kn`          | cycle-safe rendering of recursive lists and dictionaries                                         |
+| 93  | `93_ergonomics.kn`              | block closures, result errors, and source-chain inspection                                       |
 
 Plus:
 

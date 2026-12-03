@@ -1,0 +1,23 @@
+# 93 — Phase 11 ergonomics: readable block closures and chained errors.
+import pat.error;
+
+fn load() -> result[Str] {
+    raise error.msg("root");
+}
+
+fn main() -> none {
+    nums = [1, 2, 3];
+    doubled = nums.map(fn (n) -> Int {
+        value = n * 2;
+        return value;
+    });
+    print("doubled:", doubled);
+
+    match load().context("loading") {
+        case err(e) {
+            print("chain:", error.chain(e));
+            print("source:", error.source(e) != none);
+        }
+        case ok(_) { print("unexpected success"); }
+    }
+}

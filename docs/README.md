@@ -44,6 +44,9 @@ irm https://raw.githubusercontent.com/rkriad585/kirn/main/installer.ps1 | iex
 
 Design and engineering documentation for the Kirn language.
 
+New users should begin with the [Tour of Kirn](TOUR.md), then run the examples
+from the repository's normative corpus.
+
 For cross-language setup, declarations, toolchain discovery, and platform
 notes, see [`docs/FFI.md`](FFI.md).
 
@@ -51,6 +54,7 @@ notes, see [`docs/FFI.md`](FFI.md).
 | ------------------------------ | ----------------------------------------------------------------------------------------- |
 | `docs/KIRN_PLAN.md`            | The master design + roadmap document: phases, grammar history/change record, feature list |
 | `docs/FEATURE_GAP_ANALYSIS.md` | Tracks implemented vs planned language features                                           |
+| `docs/TOUR.md`                 | Guided introduction to closures, errors, and the project workflow                         |
 
 Related planning lives in [`KIRN_PLANS/`](../KIRN_PLANS/) (per-topic,
 phased implementation plans such as the docs website, standard library,

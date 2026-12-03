@@ -1,0 +1,21 @@
+from pat.decorators import route, inject, json, bind;
+
+@route("/users")
+@inject("database")
+@json
+@bind("users")
+fn users(id: Int) -> Int { return id; }
+
+fn main() -> none {
+    const routes = reflect.routes();
+    const injections = reflect.injections();
+    const jsonHandlers = reflect.json_handlers();
+    const bindings = reflect.bindings();
+    assert_eq(routes[0]["path"], "/users");
+    assert_eq(routes[0]["method"], "GET");
+    assert_eq(injections[0]["dependencies"][0], "database");
+    assert_eq(len(jsonHandlers), 1);
+    assert_eq(bindings[0]["name"], "users");
+    assert_eq(users(7), 7);
+    print("framework_decorators_ok");
+}

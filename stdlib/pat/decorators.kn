@@ -1,0 +1,35 @@
+# First-party framework decorators (SP-6).
+#
+# Decorators remain ordinary Kirn functions. Their small registration calls
+# make the metadata visible to routers, dependency injectors, and JSON adapters
+# through reflect.routes()/injections()/json_handlers()/bindings(). Each
+# decorator returns the original callable, so decoration never changes the
+# handler's call signature or applies more than once.
+
+import reflect;
+
+pub fn route(path: Str) -> any {
+    return fn(handler: any) -> any {
+        reflect.register_route(path, handler);
+        return handler;
+    };
+}
+
+pub fn inject(dependency: any) -> any {
+    return fn(handler: any) -> any {
+        reflect.register_inject(handler, [dependency]);
+        return handler;
+    };
+}
+
+pub fn json(handler: any) -> any {
+    reflect.register_json(handler);
+    return handler;
+}
+
+pub fn bind(name: Str) -> any {
+    return fn(handler: any) -> any {
+        reflect.register_binding(name, handler);
+        return handler;
+    };
+}

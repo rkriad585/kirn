@@ -208,6 +208,14 @@ private:
     // program arguments surfaced as os.args()
     std::vector<std::string> argv_;
 
+    // First-party framework decorators register metadata through the reflect
+    // module. Keep the callable itself in the record so routers and adapters
+    // can invoke the exact decorated handler without re-running decorators.
+    std::vector<Value> routeDecorators_;
+    std::vector<Value> injectionDecorators_;
+    std::vector<Value> jsonDecorators_;
+    std::vector<Value> bindingDecorators_;
+
     // ---- setup -----------------------------------------------------------------
     void collectProgram(const Stmt& program);
     const Stmt* program_ = nullptr;

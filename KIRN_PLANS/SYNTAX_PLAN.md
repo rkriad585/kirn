@@ -519,7 +519,10 @@ print(typeof(v));
 > bottom-up, for top-level functions and methods; reflection now also exposes
 > `reflect.apply(decorator, value, args...)`. `@record` now provides compiler-owned
 > structural Debug/Eq/Clone derivation on structs. Framework decorators such as
-> `@inject` and `@json` remain open, so this phase is not marked complete.
+> `@inject` and `@json` now ship in `stdlib/pat/decorators.kn` together with
+> `@route` and `@bind`; they register callable-preserving metadata through
+> `reflect`. The phase remains open until the decorator corpus and framework
+> integration coverage are expanded to the full exit criteria.
 
 **Goal:** complete the decorator story — allow _user-defined_ decorators (Python/TS runtime
 semantics) on top of the reflection machinery, making `@name(...)` fully library-extensible.

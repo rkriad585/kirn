@@ -6548,6 +6548,66 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                 }
                 return callValue(a[0], std::move(argv), 0, 0);
             });
+        if (name == "register_route")
+            return biFn({"path", "method", "handler"},
+                        [this](std::vector<Value>& a) -> Value {
+                if (a.size() < 2)
+                    panicHere("reflect.register_route expects (path, handler) or (path, method, handler)");
+                Value rec = Value::dict();
+                rec.map->push_back({Value::str("path"), a[0]});
+                if (a.size() == 2) {
+                    rec.map->push_back({Value::str("method"), Value::str("GET")});
+                    rec.map->push_back({Value::str("handler"), a[1]});
+                } else {
+                    rec.map->push_back({Value::str("method"), a[1]});
+                    rec.map->push_back({Value::str("handler"), a[2]});
+                }
+                routeDecorators_.push_back(std::move(rec));
+                return Value::none();
+            });
+        if (name == "routes")
+            return biFn({}, [this](std::vector<Value>&) -> Value {
+                return Value::list(std::vector<Value>(routeDecorators_));
+            });
+        if (name == "register_inject")
+            return biFn({"handler", "dependencies"},
+                        [this](std::vector<Value>& a) -> Value {
+                if (a.size() < 2)
+                    panicHere("reflect.register_inject expects (handler, dependencies)");
+                Value rec = Value::dict();
+                rec.map->push_back({Value::str("handler"), a[0]});
+                rec.map->push_back({Value::str("dependencies"), a[1]});
+                injectionDecorators_.push_back(std::move(rec));
+                return Value::none();
+            });
+        if (name == "injections")
+            return biFn({}, [this](std::vector<Value>&) -> Value {
+                return Value::list(std::vector<Value>(injectionDecorators_));
+            });
+        if (name == "register_json")
+            return biFn({"handler"}, [this](std::vector<Value>& a) -> Value {
+                if (a.empty()) panicHere("reflect.register_json expects a handler");
+                jsonDecorators_.push_back(a[0]);
+                return Value::none();
+            });
+        if (name == "json_handlers")
+            return biFn({}, [this](std::vector<Value>&) -> Value {
+                return Value::list(std::vector<Value>(jsonDecorators_));
+            });
+        if (name == "register_binding")
+            return biFn({"name", "handler"}, [this](std::vector<Value>& a) -> Value {
+                if (a.size() < 2)
+                    panicHere("reflect.register_binding expects (name, handler)");
+                Value rec = Value::dict();
+                rec.map->push_back({Value::str("name"), a[0]});
+                rec.map->push_back({Value::str("handler"), a[1]});
+                bindingDecorators_.push_back(std::move(rec));
+                return Value::none();
+            });
+        if (name == "bindings")
+            return biFn({}, [this](std::vector<Value>&) -> Value {
+                return Value::list(std::vector<Value>(bindingDecorators_));
+            });
         if (name == "is_of_type")
             return biFn({"v", "t"}, [](std::vector<Value>& a) -> Value {
                 if (a.size() < 2) return Value::boolean(false);

@@ -1128,6 +1128,9 @@ Registry dependency constraints now enforce exact, wildcard, comparison, caret,
 tilde, and comma-conjunction semver ranges against the registry's advertised
 version before any Git fallback is attempted; the CJE harness covers rejection
 of a non-matching range.
+Filesystem private registries now advertise the package entry point and feature
+names directly in `registry.toml`, in addition to the richer adjacent metadata
+sidecar; the package gate verifies the index field.
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 

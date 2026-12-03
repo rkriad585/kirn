@@ -726,6 +726,18 @@ int cmdPublish() {
                      kirn::tomlmini::quote(remoteArtifact.filename().string()) + "\n";
         indexText += "version = " + kirn::tomlmini::quote(m.version) + "\n";
         indexText += "sha256 = " + kirn::tomlmini::quote(digest) + "\n";
+        indexText += "entry_point = " +
+                     kirn::tomlmini::quote(resolveEntry(m, ".")) + "\n";
+        if (!m.features.empty()) {
+            indexText += "features = [";
+            size_t featureIndex = 0;
+            for (const auto& [feature, values] : m.features) {
+                (void)values;
+                indexText += (featureIndex++ ? ", " : "") +
+                             kirn::tomlmini::quote(feature);
+            }
+            indexText += "]\n";
+        }
         if (!writeFile(index, indexText)) {
             std::cerr << "kirn publish: cannot update registry index\n";
             return 1;

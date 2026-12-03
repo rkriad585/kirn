@@ -1,0 +1,29 @@
+import pat.datetime;
+
+fn main() -> none {
+    d = datetime.Date(year: 2024, month: 2, day: 29);
+    assert(d.is_leap());
+    assert(d.days_in_month() == 29);
+    assert(d.iso() == "2024-02-29");
+    assert(d.weekday() == 3);
+    assert(d.add_days(1).iso() == "2024-03-01");
+    assert(datetime.parse("2000-01-02").to_ordinal() == 730121);
+    assert(datetime.from_ordinal(730121).iso() == "2000-01-02");
+    assert(datetime.add_months(d, 1).iso() == "2024-03-29");
+    assert(datetime.add_months(datetime.Date(year: 2024, month: 1, day: 31), 1).iso() ==
+           "2024-02-29");
+
+    dt = datetime.DateTime(year: 1970, month: 1, day: 1, hour: 1,
+                           min: 2, sec: 3, tz_min: 0);
+    assert(dt.to_epoch() == 3723);
+    assert(datetime.from_epoch(3723).iso() == "1970-01-01T01:02:03Z");
+    assert(datetime.DateTime(year: 2024, month: 1, day: 2, hour: 3,
+                             min: 4, sec: 5, tz_min: 0).iso() ==
+           "2024-01-02T03:04:05Z");
+
+    span = datetime.from_millis(2501);
+    assert(span.as_secs() == 2);
+    assert(span.as_millis() == 2501);
+    assert(span.add(datetime.from_secs(1)).as_millis() == 3501);
+    print("datetime_test ok");
+}

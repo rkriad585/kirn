@@ -1,0 +1,167 @@
+# stdlib/pat/datetime.kn — UTC civil dates, datetimes, and durations.
+#
+# Date arithmetic is pure Kirn. Epoch conversion is UTC and uses the existing
+# millisecond clock; no host-local timezone rules are guessed in this module.
+
+import time;
+
+fn pad2(n: Int) -> Str {
+    if n < 10 { return "0" + Str(n); }
+    return Str(n);
+}
+
+fn leap_year(y: Int) -> Bool {
+    return (y % 4 == 0 and y % 100 != 0) or y % 400 == 0;
+}
+
+fn month_length(y: Int, m: Int) -> Int {
+    if m == 2 { if leap_year(y) { return 29; } return 28; }
+    if m == 4 or m == 6 or m == 9 or m == 11 { return 30; }
+    if m >= 1 and m <= 12 { return 31; }
+    raise("datetime: month out of range");
+}
+
+fn check_date(y: Int, m: Int, d: Int) -> none {
+    if y < 1 or m < 1 or m > 12 or d < 1 or d > month_length(y, m) {
+        raise("datetime: invalid date");
+    }
+}
+
+pub struct Date {
+    var year: Int;
+    var month: Int;
+    var day: Int;
+
+    fn is_leap(self) -> Bool { return leap_year(self.year); }
+    fn days_in_month(self) -> Int { return month_length(self.year, self.month); }
+    fn to_ordinal(self) -> Int {
+        check_date(self.year, self.month, self.day);
+        total = 0;
+        y = 1;
+        while y < self.year {
+            if leap_year(y) { total = total + 366; } else { total = total + 365; }
+            y = y + 1;
+        }
+        m = 1;
+        while m < self.month { total = total + month_length(self.year, m); m = m + 1; }
+        return total + self.day;
+    }
+    fn weekday(self) -> Int { return (self.to_ordinal() - 1) % 7; }
+    fn add_days(self, n: Int) -> Date { return from_ordinal(self.to_ordinal() + n); }
+    fn iso(self) -> Str {
+        check_date(self.year, self.month, self.day);
+        return Str(self.year) + "-" + pad2(self.month) + "-" + pad2(self.day);
+    }
+    fn strftime(self, fmt: Str) -> Str {
+        var out = fmt.replace("%Y", Str(self.year));
+        out = out.replace("%m", pad2(self.month));
+        out = out.replace("%d", pad2(self.day));
+        out = out.replace("%w", Str((self.weekday() + 1) % 7));
+        return out;
+    }
+}
+
+pub fn from_ordinal(n: Int) -> Date {
+    if n < 1 { raise("datetime.from_ordinal: ordinal must be positive"); }
+    y = 1;
+    rest = n;
+    while true {
+        days = 365;
+        if leap_year(y) { days = 366; }
+        if rest <= days { break; }
+        rest = rest - days;
+        y = y + 1;
+    }
+    m = 1;
+    while rest > month_length(y, m) { rest = rest - month_length(y, m); m = m + 1; }
+    return Date(year: y, month: m, day: rest);
+}
+
+pub fn parse(s: Str) -> Date {
+    parts = s.split("-");
+    if parts.len() != 3 { raise("datetime.parse: expected YYYY-MM-DD"); }
+    d = Date(year: Int(parts[0]), month: Int(parts[1]), day: Int(parts[2]));
+    check_date(d.year, d.month, d.day);
+    return d;
+}
+
+pub fn today() -> Date {
+    return from_epoch(time.now() // 1000).date();
+}
+
+pub fn add_months(d: Date, n: Int) -> Date {
+    zero = d.year * 12 + d.month - 1 + n;
+    y = zero // 12;
+    m = zero % 12 + 1;
+    if y < 1 { raise("datetime.add_months: year out of range"); }
+    day = d.day;
+    if day > month_length(y, m) { day = month_length(y, m); }
+    return Date(year: y, month: m, day: day);
+}
+
+pub struct DateTime {
+    var year: Int;
+    var month: Int;
+    var day: Int;
+    var hour: Int;
+    var min: Int;
+    var sec: Int;
+    var tz_min: Int;
+
+    fn date(self) -> Date { return Date(year: self.year, month: self.month, day: self.day); }
+    fn date_iso(self) -> Str { return self.date().iso(); }
+    fn time_iso(self) -> Str { return pad2(self.hour) + ":" + pad2(self.min) + ":" + pad2(self.sec); }
+    fn iso(self) -> Str {
+        out = self.date_iso() + "T" + self.time_iso();
+        if self.tz_min == 0 { return out + "Z"; }
+        sign = "+";
+        offset = self.tz_min;
+        if offset < 0 { sign = "-"; offset = -offset; }
+        return out + sign + pad2(offset // 60) + ":" + pad2(offset % 60);
+    }
+    fn to_epoch(self) -> Int {
+        check_date(self.year, self.month, self.day);
+        if self.hour < 0 or self.hour > 23 or self.min < 0 or self.min > 59 or
+           self.sec < 0 or self.sec > 59 { raise("datetime: invalid time"); }
+        base = Date(year: 1970, month: 1, day: 1).to_ordinal();
+        days = self.date().to_ordinal() - base;
+        return days * 86400 + self.hour * 3600 + self.min * 60 + self.sec - self.tz_min * 60;
+    }
+}
+
+pub fn from_epoch(seconds: Int) -> DateTime {
+    days = seconds // 86400;
+    rem = seconds % 86400;
+    if rem < 0 { rem = rem + 86400; days = days - 1; }
+    d = from_ordinal(Date(year: 1970, month: 1, day: 1).to_ordinal() + days);
+    return DateTime(year: d.year, month: d.month, day: d.day,
+                    hour: rem // 3600, min: (rem % 3600) // 60,
+                    sec: rem % 60, tz_min: 0);
+}
+
+pub fn now() -> DateTime { return from_epoch(time.now() // 1000); }
+
+pub struct Duration {
+    var secs: Int;
+    var nanos: Int;
+    fn from_secs(s: Int) -> Duration { return Duration(secs: s, nanos: 0); }
+    fn from_millis(ms: Int) -> Duration {
+        return Duration(secs: ms // 1000, nanos: (ms % 1000) * 1000000);
+    }
+    fn as_secs(self) -> Int { return self.secs; }
+    fn as_millis(self) -> Int { return self.secs * 1000 + self.nanos // 1000000; }
+    fn as_nanos(self) -> Int { return self.secs * 1000000000 + self.nanos; }
+    fn add(self, other: Duration) -> Duration {
+        total = self.as_nanos() + other.as_nanos();
+        return Duration(secs: total // 1000000000, nanos: total % 1000000000);
+    }
+    fn sub(self, other: Duration) -> Duration {
+        total = self.as_nanos() - other.as_nanos();
+        return Duration(secs: total // 1000000000, nanos: total % 1000000000);
+    }
+}
+
+pub fn from_secs(s: Int) -> Duration { return Duration(secs: s, nanos: 0); }
+pub fn from_millis(ms: Int) -> Duration {
+    return Duration(secs: ms // 1000, nanos: (ms % 1000) * 1000000);
+}

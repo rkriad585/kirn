@@ -14,6 +14,7 @@
 // See driver.h for the public surface and src/driver/README.md for the
 // extraction map.
 #include "driver/driver.h"
+#include "build/toolchain.h"
 #include "driver/payload.h"
 
 #include "ast/ast.h"
@@ -2852,23 +2853,7 @@ std::string detectRuntimeFlags(const std::string& binRoot) {
 // Targets: <os>-<arch>, os in {windows,linux,darwin}, arch in {amd64,arm64}
 
 
-std::string hostTarget() {
-#if defined(_WIN32)
-    std::string os = "windows";
-#elif defined(__APPLE__)
-    std::string os = "darwin";
-#elif defined(__linux__)
-    std::string os = "linux";
-#else
-    std::string os = "unknown";
-#endif
-#if defined(_M_ARM64) || defined(__aarch64__)
-    std::string arch = "arm64";
-#else
-    std::string arch = "amd64";
-#endif
-    return os + "-" + arch;
-}
+std::string hostTarget() { return kirn::build::hostTarget(); }
 
 // ---- target matrix (Go's GOOS/GOARCH model) ---------------------------------
 // Like `go tool dist list`, this table is the source of truth for what can be
@@ -2876,54 +2861,22 @@ std::string hostTarget() {
 // produce it; users override via KIRN_CXX_<TARGET> (e.g. KIRN_CXX_LINUX_AMD64).
 
 const std::vector<TargetInfo>& targetMatrix() {
-    static const std::vector<TargetInfo> kTargets = {
-        {"windows-amd64", ".exe", true,
-         {"x86_64-w64-mingw32-g++", "x86_64-w64-mingw32-clang++"}},
-        {"windows-arm64", ".exe", true,
-         {"aarch64-w64-mingw32-g++", "aarch64-w64-mingw32-clang++"}},
-        {"linux-amd64", "", false,
-         {"x86_64-linux-gnu-g++", "x86_64-linux-gnu-c++",
-          "x86_64-linux-musl-g++"}},
-        {"linux-arm64", "", false,
-         {"aarch64-linux-gnu-g++", "aarch64-linux-gnu-c++",
-          "aarch64-linux-musl-g++"}},
-        {"darwin-amd64", "", false,
-         {"o64-clang++", "x86_64-apple-darwin-clang++"}},
-        {"darwin-arm64", "", false,
-         {"oa64-clang++", "aarch64-apple-darwin-clang++"}},
-    };
-    return kTargets;
+    return kirn::build::targetMatrix();
 }
 
 const TargetInfo* findTarget(const std::string& t) {
-    for (const auto& ti : targetMatrix())
-        if (t == ti.triple) return &ti;
-    return nullptr;
+    return kirn::build::findTarget(t);
 }
 
-bool validTarget(const std::string& t) { return findTarget(t) != nullptr; }
+bool validTarget(const std::string& t) { return kirn::build::validTarget(t); }
 
 bool toolchainWorks(const std::string& cxx) {
-    std::string probe =
-        "cd . && \"" + cxx + "\" --version >" + shellNullDevice() + " 2>" + shellNullDevice();
-    return std::system(probe.c_str()) == 0;
+    return kirn::build::toolchainWorks(cxx);
 }
 
 // CC_FOR_<GOOS>_<GOARCH>-style override: KIRN_CXX_<TRIPLE>, then PATH probing
 std::string resolveCrossCxx(const TargetInfo* ti) {
-    std::string envName = "KIRN_CXX_";
-    for (const char* p = ti->triple; *p; ++p)
-        envName += (*p == '-') ? '_' : (char)toupper((unsigned char)*p);
-    if (const char* env = std::getenv(envName.c_str())) {
-        if (toolchainWorks(env)) return env;
-        std::cerr << "kirn build: warning[W9007]: $" << envName << "=" << env
-                  << " is not runnable, probing PATH\n";
-    }
-    if (const char* any = std::getenv("KIRN_CXX"))
-        if (toolchainWorks(any)) return any;
-    for (const auto& cand : ti->cxxCandidates)
-        if (toolchainWorks(cand)) return cand;
-    return "";
+    return kirn::build::resolveCrossCxx(ti);
 }
 
 // Phase 8: KIRN_LIBS was renamed to KIRN_PATS and is a hard cut. Do not list

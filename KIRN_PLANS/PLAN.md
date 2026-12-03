@@ -737,6 +737,9 @@ and ARM64 slices with `llvm-lipo` and publishes a `darwin-universal2` archive
 and raw tools.
 `installer.sh` prefers that universal2 archive on macOS and falls back to the
 architecture-specific archive for older releases.
+Target triples and compiler discovery are now implemented in the shared
+`src/build/toolchain.*` module; the driver retains compatibility façades while
+all compiler front ends use the same data-driven policy.
 
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.

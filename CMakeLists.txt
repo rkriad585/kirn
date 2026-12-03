@@ -148,6 +148,14 @@ add_library(kirn_backend STATIC
 )
 target_link_libraries(kirn_backend PUBLIC kirn_sema)
 
+# Shared, data-driven host/target/compiler policy. The driver keeps thin
+# compatibility façades for its public API, while CLI, kirnc, CI, and future
+# IDE backends all consume this one implementation.
+add_library(kirn_build STATIC
+    src/build/toolchain.cpp
+)
+target_link_libraries(kirn_build PUBLIC kirn_support)
+
 # The driver core (BUILDER-PLAN.md phase 0). One translation unit on purpose:
 # the code was moved out of tools/kirn.cpp's anonymous namespace, and an unnamed
 # namespace has internal linkage per translation unit, so keeping it whole is
@@ -161,7 +169,7 @@ add_library(kirn_driver STATIC
     src/driver/driver.cpp
     src/lsp/lsp.cpp
 )
-target_link_libraries(kirn_driver PUBLIC kirn_interp kirn_backend kirn_prepro kirn_hir kirn_mir)
+target_link_libraries(kirn_driver PUBLIC kirn_interp kirn_backend kirn_build kirn_prepro kirn_hir kirn_mir)
 if(WIN32)
     # The interpreter owns the portable net module, including its WinSock
     # implementation. Keep the import library on the shared driver so every

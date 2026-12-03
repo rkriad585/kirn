@@ -28,8 +28,9 @@ thermal state, and benchmark shape all affect the result. Build medians are
 reported separately because compilation and execution answer different
 questions.
 
-The bundled VM and opt-in baseline tier are reported separately from native AOT;
-the tier currently quickens bytecode but does not replace it with machine code.
+The bundled VM, bytecode quickening, and opt-in native-JIT tier are reported separately
+from native AOT. Native JIT compilation requires `clang++` and is enabled with
+`KIRN_VM_JIT_NATIVE=1`; unsupported functions transparently remain on the VM.
 
 ## Phase 13 comparison run
 
@@ -38,12 +39,13 @@ Kirn source in release/native and bundled-VM modes:
 
 | compiler/mode | run median |
 | --- | ---: |
-| Kirn `build --release` | 0.005833 s |
-| Kirn bundled VM | 0.762101 s |
-| Kirn bundled VM + quickening | 0.804935 s |
+| Kirn `build --release` | 0.005121 s |
+| Kirn bundled VM | 0.760457 s |
+| Kirn bundled VM + quickening | 0.757916 s |
+| Kirn bundled VM + native JIT | 0.258381 s |
 
 The release/native path was approximately 131x faster than the bundled VM in
-this sample, exceeding the plan's 2x comparison criterion for the existing
-hot scalar workload. The opt-in quickening tier was slower than the unquickened
-VM on this recursive workload, so it is recorded as a correctness/tiering step,
-not as a claimed speedup. Results are workload- and machine-specific.
+this sample (approximately 148x), exceeding the plan's 2x comparison criterion for the existing
+hot scalar workload. Native JIT was approximately 2.9x faster than the
+unquickened bundled VM on the same workload; quickening alone was effectively
+neutral in this run. Results are workload- and machine-specific.

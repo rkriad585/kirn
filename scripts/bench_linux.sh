@@ -164,6 +164,8 @@ build_one go env GO111MODULE=off GOTOOLCHAIN=local GOCACHE="$TMP/go-cache" "$GOC
 run_one kirn "$TMP/bin/kirn"
 run_one kirn_vm "$TMP/bin/kirn_vm"
 run_one_env kirn_vm_jit "$TMP/bin/kirn_vm" KIRN_VM_JIT=1 KIRN_VM_HOT_THRESHOLD=2
+run_one_env kirn_vm_native_jit "$TMP/bin/kirn_vm" \
+    KIRN_VM_JIT=1 KIRN_VM_JIT_NATIVE=1 KIRN_VM_HOT_THRESHOLD=2
 run_one rust "$TMP/bin/rust"
 run_one go "$TMP/bin/go"
 

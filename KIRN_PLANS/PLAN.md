@@ -979,6 +979,11 @@ deliberately narrow (one integer parameter, integer locals/constants, checked ad
 comparisons, branches, and self-recursion); overflow, dynamic calls, containers, and every other
 unsupported operation deopt to the normal VM. `scripts/gates/4_vm_diff.sh` verifies this path with
 `profile_hot.kn`, while the default VM and the existing bytecode quickening remain unchanged.
+The native-JIT gate also covers branching recursion in `native_jit_fib.kn` (two self-call sites),
+and the Linux benchmark harness now reports `KIRN_VM_JIT_NATIVE=1` separately. In the 2026-12-03
+three-run sample, native JIT reduced `fib(20)` from 760.457 ms on the bundled VM to 258.381 ms
+(approximately 2.9x), while release/native AOT remained 5.121 ms; these measurements are kept
+separate because the JIT intentionally covers a narrower subset than the complete native backend.
 The optional optimizer now also performs local common-subexpression elimination for pure scalar
 MIR expressions before liveness DCE; `tests/mir/optimizer_cse.kn` and `scripts/gates/9_MIR.sh`
 cover the pass while preserving the unoptimized dump.

@@ -84,6 +84,19 @@ else
     report FAIL "VM native JIT tier" "expected the closed integer fixture to compile and return 4"
 fi
 
+native_jit_fib_out="$TMP/vm-native-jit-fib"
+if command -v clang++ >/dev/null 2>&1 &&
+   KIRN_VM_PROFILE=1 KIRN_VM_JIT=1 KIRN_VM_JIT_NATIVE=1 KIRN_VM_HOT_THRESHOLD=2 "$CR" \
+       "$ROOT/tests/vm_parity/native_jit_fib.kn" >"$native_jit_fib_out" 2>&1 &&
+   grep -q '^144$' "$native_jit_fib_out" &&
+   grep -q '^vm jit native compiled=1$' "$native_jit_fib_out"; then
+    report PASS "VM native JIT branching recursion" "two self-call sites compile and return 144"
+elif ! command -v clang++ >/dev/null 2>&1; then
+    report PASS "VM native JIT branching recursion" "clang++ unavailable; opt-in tier is skipped"
+else
+    report FAIL "VM native JIT branching recursion" "expected fib(12)=144 from native JIT"
+fi
+
 GATE_END=$(date +%s)
 GATE_DUR=$((GATE_END - GATE_START))
 GATE_M=$((GATE_DUR / 60))

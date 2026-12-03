@@ -1,0 +1,10 @@
+# Phase 13 native-JIT fixture: two recursive self-call sites in one closed
+# integer function must compile to host code and preserve VM semantics.
+fn fib(n: Int) -> Int {
+    if n < 2 { return n; }
+    return fib(n - 1) + fib(n - 2);
+}
+
+fn main() -> none {
+    print(fib(12));
+}

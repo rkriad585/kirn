@@ -1,0 +1,14 @@
+fn pick(value: Int) -> Int {
+    return match value {
+        case 1 -> 10;
+        case 2 -> { var result = 20; yield result; }
+        else -> -1;
+    };
+}
+
+fn main() -> none {
+    assert_eq(pick(1), 10);
+    assert_eq(pick(2), 20);
+    assert_eq(pick(9), -1);
+    print("match_expr_modern_ok");
+}

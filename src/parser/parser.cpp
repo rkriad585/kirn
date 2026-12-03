@@ -2741,7 +2741,10 @@ ast::ExprP Parser::parsePrimary() {
     }
 
     // match-expression: `match <subj> { case pat [if g] { body } ... }` yields
-    // the trailing expression of the chosen arm's body (else none).
+    // the trailing expression of the chosen arm's body. Expression matches also
+    // accept Rust/Java-style `case pat -> expr`, `else -> expr`, and `yield`
+    // inside a braced arm. Arrow/yield values are normalized to the same trailing
+    // expression statement representation used by the existing runtime paths.
     if (t.kind == Tok::Ident && t.text == "match") {
         advance();
         auto e = std::make_unique<ast::Expr>();
@@ -2751,12 +2754,46 @@ ast::ExprP Parser::parsePrimary() {
         expectPunct("{");
         for (;;) {
             if (atPunct("}") || at(Tok::Eof)) break;
-            expect(Tok::Ident, "'case'");
             ast::MatchArm arm;
-            arm.pat = parsePattern();
+            if (atIdent("else")) {
+                advance();
+                arm.pat = mkPat(ast::PatKind::Wild, spanHere());
+            } else {
+                expect(Tok::Ident, "'case'");
+                arm.pat = parsePattern();
+            }
             if (atIdent("if")) { advance(); arm.guard = parseExpr(); }
-            arm.body = parseBlock();
-            endBlock();
+            if (atOp("->")) {
+                advance();
+                if (atPunct("{")) {
+                    arm.body = parseBlock();
+                    endBlock();
+                } else {
+                    auto value = parseExpr();
+                    auto st = std::make_unique<ast::Stmt>();
+                    st->kind = ast::StKind::ExprStmt;
+                    st->span = value ? value->span : e->span;
+                    if (value) st->exprs.push_back(std::move(value));
+                    arm.body.push_back(std::move(st));
+                }
+                if (atPunct(";")) advance();
+            } else {
+                arm.body = parseBlock();
+                endBlock();
+            }
+            // `yield E` is value syntax only in an expression arm. Normalize
+            // the final yield so all existing checkers/backends see one arm
+            // value and ordinary statements before it remain ordinary code.
+            if (!arm.body.empty() && arm.body.back()->kind == ast::StKind::Yield) {
+                auto yielded = std::move(arm.body.back());
+                arm.body.pop_back();
+                auto st = std::make_unique<ast::Stmt>();
+                st->kind = ast::StKind::ExprStmt;
+                st->span = yielded->span;
+                if (!yielded->exprs.empty())
+                    st->exprs.push_back(std::move(yielded->exprs.front()));
+                arm.body.push_back(std::move(st));
+            }
             e->matchArms.push_back(std::move(arm));
         }
         expectPunct("}");

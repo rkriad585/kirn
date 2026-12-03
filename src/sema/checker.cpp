@@ -3649,7 +3649,7 @@ void Checker::checkStmt(const ast::Stmt& s) {
 
         case StKind::Yield: {
             if (!inGen_) {
-                error(s.span, "'yield' outside of a generator function");
+                error(s.span, "E0121: yield outside match expression");
                 break;
             }
             TyP et = !s.exprs.empty() ? checkExpr(*s.exprs[0]) : noneTy();

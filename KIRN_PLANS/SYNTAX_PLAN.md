@@ -352,13 +352,14 @@ tests/negative for `x := 5` at statement start (must still be a statement, not a
 
 ---
 
-## Phase SP-3 — Match & Switch Expressions (Java/Rust modern forms) — **[core IMPLEMENTED]**
+## Phase SP-3 — Match & Switch Expressions (Java/Rust modern forms) — **[DONE]**
 
-> **Status:** the **`match`-as-expression** core ships — a `match` yielding a value in
+> **Status (2026-12-03): DONE.** The **`match`-as-expression** core ships — a `match` yielding a value in
 > assignment/`return` positions (`s = match n { … };`, `return match t { … };`) is implemented and
 > verified in `examples/38_patterns_power.kn` (VM ≡ tree-walker); see `DO_FIRST_PLAN.md` Phase 3.
-> **Still new below:** the Java-style `->` arrow-arm form and the `yield expr`-inside-an-arm form,
-> plus the `else` catch-all arm. Those are the remaining greenfield parts of this phase.
+> The Java-style `->` arrow-arm form, `yield expr` inside braced arms, and `else` catch-all arms
+> are now parsed and normalized through the same arm-value path. `tests/syntax/match_expr_modern_ok.kn`
+> covers all three; `tests/syntax/match_yield_err.kn` covers E0121.
 
 **Goal:** make `match` yield a value (Java 13 `switch`-expression + `yield`; Rust `match`
 already yields) so it can be assigned, returned, and chained — a big "more expressions" win.

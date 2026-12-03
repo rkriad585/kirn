@@ -1,0 +1,23 @@
+import pat.sort;
+
+struct Row { var name: Str; var rank: Int; }
+
+fn main() -> none {
+    assert(sort.sort([3, 1, 2, 1]) == [1, 1, 2, 3]);
+    assert(sort.reverse([1, 2, 3]) == [3, 2, 1]);
+    assert(sort.sort_by(["bbb", "a", "cc"], fn (x) { return x.len(); }) ==
+           ["a", "cc", "bbb"]);
+    rows = [Row(name: "first", rank: 2), Row(name: "second", rank: 1),
+            Row(name: "third", rank: 2)];
+    ordered = sort.sort_by(rows, fn (x) { return x.rank; });
+    assert(ordered[0].name == "second");
+    assert(ordered[1].name == "first");
+    assert(ordered[2].name == "third");
+    assert(sort.search([1, 3, 3, 7], 0) == 0);
+    assert(sort.search([1, 3, 3, 7], 3) == 1);
+    assert(sort.search([1, 3, 3, 7], 5) == 3);
+    assert(sort.search([1, 3, 3, 7], 9) == 4);
+    assert(sort.is_sorted([1, 1, 2, 3]));
+    assert(not sort.is_sorted([1, 3, 2]));
+    print("sort_test ok");
+}

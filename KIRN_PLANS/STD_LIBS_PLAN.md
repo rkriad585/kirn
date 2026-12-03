@@ -395,7 +395,8 @@ green. **Consumes:** Phase 0. **Consumed by:** all later phases.
 > non-ASCII classification).
 > **2c `collections` = `[NEEDS-ENHANCE]`** (the existing `collections.kn` has `HashMap` + helper
 > fns; the deque/Counter/ordered-collections TYPES are pending — type model in `DATA_TYPE_PLAN.md`
-> Phase 10, module here). **2d/2e `itertools`/sort = PENDING.**
+> Phase 10, module here). **2d `itertools` = PENDING; 2e `sort` = `[DONE]`**
+> (`stdlib/pat/sort.kn` + `sort_test.kn`, including stable key sorting and Go-style lower-bound search).
 
 **Goal:** rich text + data-structure pats used by nearly every other pat.
 **Must Follow:** extend `strings`/`collections` in place; new types (`Deque`/`Counter`) package here while their type model lives in `DATA_TYPE_PLAN.md` Phase 10.

@@ -1,0 +1,55 @@
+# stdlib/pat/sort.kn — stable list sorting and search helpers.
+#
+# The runtime owns the native sorted/reversed fast paths. `sort_by` uses a
+# stable insertion pass so key functions are evaluated once per element.
+
+pub fn sort(xs: list) -> list {
+    return sorted(xs);
+}
+
+pub fn reverse(xs: list) -> list {
+    return reversed(xs);
+}
+
+pub fn sort_by(xs: list, key) -> list {
+    out = [];
+    keys = [];
+    for x in xs {
+        k = key(x);
+        pos = 0;
+        while pos < keys.len() and keys[pos] <= k {
+            pos = pos + 1;
+        }
+        keys.insert(pos, k);
+        out.insert(pos, x);
+    }
+    return out;
+}
+
+pub fn stable_sort(xs: list) -> list {
+    return sort_by(xs, fn (x) { return x; });
+}
+
+# Return the lower-bound insertion point, matching Go sort.Search.
+pub fn search(xs: list, v) -> Int {
+    lo = 0;
+    hi = xs.len();
+    while lo < hi {
+        mid = (lo + hi) // 2;
+        if xs[mid] < v {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
+}
+
+pub fn is_sorted(xs: list) -> Bool {
+    i = 1;
+    while i < xs.len() {
+        if xs[i] < xs[i - 1] { return false; }
+        i = i + 1;
+    }
+    return true;
+}

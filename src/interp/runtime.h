@@ -315,6 +315,8 @@ public:
     std::unique_ptr<vm::CompileResult> vmProg_;
     bool vmEnabled_ = false;
     bool gcEnabled_ = false;
+    std::atomic<uint64_t> gcAllocations_{0};
+    mutable std::mutex gcM_;
     bool vmProfileEnabled_ = false;
     bool vmJitEnabled_ = false;
     bool vmNativeJitEnabled_ = false;

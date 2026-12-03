@@ -1,0 +1,14 @@
+# Phase 14: with --gc enabled, unreachable cycles are reclaimed during
+# allocation pressure instead of waiting for an explicit gc_collect() call.
+struct Node {
+    var next: Node?;
+}
+
+fn main() -> none {
+    for i in 0..300 {
+        node = new Node();
+        node.next = node;
+        del node;
+    }
+    print(gc_collect());
+}

@@ -2172,6 +2172,7 @@ Interpreter::~Interpreter() {
 
 size_t Interpreter::collectGc() {
     if (!gcEnabled_) return 0;
+    std::lock_guard<std::mutex> lock(gcM_);
     return collectHeapCycles();
 }
 
@@ -13773,6 +13774,22 @@ Value Interpreter::makeHeapValue(const std::string& name,
     auto hobj = std::make_shared<HeapObj>();
     hobj->typeName = name;
     registerHeapObject(hobj);
+    // Cycle collection remains opt-in, but once enabled it also runs
+    // periodically so long-lived programs do not need to remember an explicit
+    // gc_collect() call. The threshold is deliberately coarse: the registry
+    // already uses weak handles, and the collection itself is serialized by
+    // gcM_ so worker threads cannot run overlapping graph scans.
+    if (gcEnabled_) {
+        constexpr uint64_t kGcAllocationThreshold = 256;
+        const uint64_t allocated = gcAllocations_.fetch_add(1, std::memory_order_relaxed) + 1;
+        uint64_t observed = allocated;
+        if (allocated >= kGcAllocationThreshold &&
+            gcAllocations_.compare_exchange_strong(observed, 0,
+                                                    std::memory_order_relaxed)) {
+            std::lock_guard<std::mutex> lock(gcM_);
+            collectHeapCycles();
+        }
+    }
     for (const auto& fd : sd.fields) {
         if (fd.weak) hobj->weakFields.push_back(fd.name);
         const ast::CallArg* arg = nullptr;

@@ -1020,6 +1020,11 @@ and floating-atomic updates through `WaitGroup.go`.
 `tests/vm_parity/repr_depth.kn` verifies a 256-level acyclic list renders safely with truncation.
 The local TSan corpus (`scripts/tsanall.sh`) passed all 91 examples with no race or lock-order
 reports, including `91_10k_crawler.kn`; the dedicated `sync_m9.kn` fixture also passes under TSan.
+With `--gc`, cycle collection now also runs after a coarse allocation threshold (256 heap
+allocations), serialized by the interpreter's GC mutex so concurrent workers cannot overlap graph
+scans. Explicit `gc_collect()` remains supported. `tests/vm_parity/gc_periodic.kn` and
+`scripts/gates/14_gc.sh` verify that collection occurs before the final explicit call while the
+existing `90_gc_cycle.kn` fixture continues to exercise explicit reclamation.
 
 ---
 

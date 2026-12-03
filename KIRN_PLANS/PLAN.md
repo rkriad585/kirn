@@ -796,6 +796,13 @@ more approachable surface, without breaking the frozen keyword set.
 
 ## Phase 12 — Full Borrow Checker & Memory Safety v1 (Rust-grade, staged)
 
+> **Status: COMPLETE (2026-12-03).** The strict checker now performs CFG-aware region
+> inference over the complete supported MIR surface, including SSA liveness, branch/loop joins,
+> field/index places, mutable aliasing, moves, closures, environments, aggregates, buckets,
+> weak/heap allocation, and direct reference-parameter summaries. Unknown provenance entering
+> from an external pointer boundary remains conservatively accepted by design; it is not treated
+> as a proven local borrow.
+
 **Goal:** graduate the conservative Phase-6.5 pass into a real ownership/move checker with
 region inference — the "advanced like Rust" differentiator.
 
@@ -903,6 +910,10 @@ The same reference-parameter summary now treats `BucketPark` as an escape, cover
 `negative_ref_bucket_escape.kn`, extending the gate to 37 passing checks.
 Comprehension results now preserve borrow provenance through their generated aggregate operands;
 `negative_comprehension_escape.kn` extends the gate to 38 passing checks.
+The completed gate now reports **39 passed, 0 failed, 0 hung** (including the strict attribute
+and non-strict runtime regression), and the focused strict borrow regression passes under ASan.
+This closes the Phase-12 exit criteria without weakening the gradual-language default: strict
+borrow checking remains opt-in through `--strict`/`@[strict]`.
 
 ---
 

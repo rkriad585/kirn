@@ -1,0 +1,24 @@
+import pat.itertools;
+
+fn main() -> none {
+    assert(itertools.chain([[1, 2], [3]]) == [1, 2, 3]);
+    assert(itertools.product([[1, 2], ["a", "b"]]).len() == 4);
+    assert(itertools.permutations([1, 2, 3], 2).len() == 6);
+    assert(itertools.combinations([1, 2, 3], 2) == [[1, 2], [1, 3], [2, 3]]);
+    assert(itertools.repeat("x", 3) == ["x", "x", "x"]);
+    assert(itertools.accumulate([1, 2, 3, 4]) == [1, 3, 6, 10]);
+    assert(itertools.pairwise([1, 2, 3]) == [(1, 2), (2, 3)]);
+    assert(itertools.starmap(fn (a, b) { return a + b; }, [(1, 2), (3, 4)]) == [3, 7]);
+    assert(itertools.islice([0, 1, 2, 3], 1, 3) == [1, 2]);
+    assert(itertools.take(2, [1, 2, 3]) == [1, 2]);
+    assert(itertools.drop(2, [1, 2, 3]) == [3]);
+    assert(itertools.takewhile(fn (x) { return x < 3; }, [1, 2, 3, 1]) == [1, 2]);
+    assert(itertools.dropwhile(fn (x) { return x < 3; }, [1, 2, 3, 1]) == [3, 1]);
+    left, right = itertools.tee([1, 2]);
+    assert(left == right);
+    assert(itertools.zip_longest([1], [2, 3], 0) == [(1, 2), (0, 3)]);
+    assert(itertools.cycle([1, 2], 2) == [1, 2, 1, 2]);
+    assert(itertools.count(3, 2, 3) == [3, 5, 7]);
+    assert(itertools.groupby([1, 1, 2, 2, 1], fn (x) { return x; })[1][1] == [2, 2]);
+    print("itertools_test ok");
+}

@@ -395,7 +395,7 @@ green. **Consumes:** Phase 0. **Consumed by:** all later phases.
 > non-ASCII classification).
 > **2c `collections` = `[DONE]`** (`HashSet`, `SortedList`, and functional helpers now ship in
 > `stdlib/pat/collections.kn`; the canonical runtime-owned `Deque`/`Counter` types are covered by
-> the same module test). **2d `itertools` = PENDING; 2e `sort` = `[DONE]`**
+> the same module test). **2d `itertools` = `[DONE]`; 2e `sort` = `[DONE]`**
 > (`stdlib/pat/sort.kn` + `sort_test.kn`, including stable key sorting and Go-style lower-bound search).
 
 **Goal:** rich text + data-structure pats used by nearly every other pat.

@@ -1,0 +1,178 @@
+# stdlib/pat/itertools.kn — eager iterator adapters.
+#
+# Results are materialized lists. Operations that are infinite in Python's
+# itertools (`cycle` and `count`) therefore take an explicit finite bound.
+
+pub fn chain(groups: list) -> list {
+    out = [];
+    for group in groups { for x in group { out.append(x); } }
+    return out;
+}
+
+pub fn product(groups: list) -> list {
+    out = [];
+    build_product(groups, 0, [], out);
+    return out;
+}
+
+fn build_product(groups: list, index: Int, prefix: list, out: list) -> none {
+    if index == groups.len() { out.append([] + prefix); return none; }
+    for x in groups[index] {
+        next = [] + prefix;
+        next.append(x);
+        build_product(groups, index + 1, next, out);
+    }
+}
+
+pub fn permutations(xs: list, r: Int) -> list {
+    out = [];
+    used = [];
+    i = 0;
+    while i < xs.len() { used.append(false); i = i + 1; }
+    build_permutations(xs, r, [], used, out);
+    return out;
+}
+
+fn build_permutations(xs: list, r: Int, prefix: list, used: list, out: list) -> none {
+    if prefix.len() == r { out.append([] + prefix); return none; }
+    i = 0;
+    while i < xs.len() {
+        if not used[i] {
+            used[i] = true;
+            prefix.append(xs[i]);
+            build_permutations(xs, r, prefix, used, out);
+            prefix.pop();
+            used[i] = false;
+        }
+        i = i + 1;
+    }
+}
+
+pub fn combinations(xs: list, r: Int) -> list {
+    out = [];
+    build_combinations(xs, r, 0, [], out);
+    return out;
+}
+
+fn build_combinations(xs: list, r: Int, start: Int, prefix: list, out: list) -> none {
+    if prefix.len() == r { out.append([] + prefix); return none; }
+    i = start;
+    while i < xs.len() {
+        prefix.append(xs[i]);
+        build_combinations(xs, r, i + 1, prefix, out);
+        prefix.pop();
+        i = i + 1;
+    }
+}
+
+pub fn repeat(v, n: Int) -> list {
+    out = [];
+    i = 0;
+    while i < n { out.append(v); i = i + 1; }
+    return out;
+}
+
+pub fn accumulate(xs: list) -> list {
+    out = [];
+    if xs.len() == 0 { return out; }
+    total = xs[0];
+    out.append(total);
+    i = 1;
+    while i < xs.len() { total = total + xs[i]; out.append(total); i = i + 1; }
+    return out;
+}
+
+pub fn pairwise(xs: list) -> list {
+    out = [];
+    i = 1;
+    while i < xs.len() { out.append((xs[i - 1], xs[i])); i = i + 1; }
+    return out;
+}
+
+pub fn starmap(f, xs: list) -> list {
+    out = [];
+    for args in xs { out.append(f(args[0], args[1])); }
+    return out;
+}
+
+pub fn islice(xs: list, start: Int, stop: Int) -> list {
+    out = [];
+    i = start;
+    while i < stop and i < xs.len() { out.append(xs[i]); i = i + 1; }
+    return out;
+}
+
+pub fn take(n: Int, xs: list) -> list { return islice(xs, 0, n); }
+
+pub fn drop(n: Int, xs: list) -> list { return islice(xs, n, xs.len()); }
+
+pub fn takewhile(pred, xs: list) -> list {
+    out = [];
+    for x in xs {
+        if not pred(x) { break; }
+        out.append(x);
+    }
+    return out;
+}
+
+pub fn dropwhile(pred, xs: list) -> list {
+    out = [];
+    dropping = true;
+    for x in xs {
+        if dropping and pred(x) { continue; }
+        dropping = false;
+        out.append(x);
+    }
+    return out;
+}
+
+pub fn tee(xs: list) -> (list, list) { return ([] + xs, [] + xs); }
+
+pub fn zip_longest(a: list, b: list, fill=none) -> list {
+    out = [];
+    n = a.len();
+    if b.len() > n { n = b.len(); }
+    i = 0;
+    while i < n {
+        left = fill;
+        right = fill;
+        if i < a.len() { left = a[i]; }
+        if i < b.len() { right = b[i]; }
+        out.append((left, right));
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn cycle(xs: list, repeats: Int) -> list {
+    out = [];
+    i = 0;
+    while i < repeats { out = out + xs; i = i + 1; }
+    return out;
+}
+
+pub fn count(start: Int, step: Int, n: Int) -> list {
+    out = [];
+    i = 0;
+    value = start;
+    while i < n { out.append(value); value = value + step; i = i + 1; }
+    return out;
+}
+
+pub fn groupby(xs: list, key) -> list {
+    out = [];
+    if xs.len() == 0 { return out; }
+    current_key = key(xs[0]);
+    group = [];
+    for x in xs {
+        k = key(x);
+        if k != current_key and group.len() > 0 {
+            out.append((current_key, group));
+            group = [];
+            current_key = k;
+        }
+        group.append(x);
+    }
+    if group.len() > 0 { out.append((current_key, group)); }
+    return out;
+}

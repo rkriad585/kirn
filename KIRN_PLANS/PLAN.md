@@ -729,6 +729,8 @@ The user-facing driver also packages successful builds with
 `kirn build --install --result DIR`, producing a target archive and
 `SHA256SUMS`; universal2 merging and the remaining cross-host release checks
 are still open.
+Portable Debug/Release Ninja presets and Windows-only Debug/Release MSVC
+presets are now checked into `CMakePresets.json`.
 
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.

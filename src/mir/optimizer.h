@@ -9,4 +9,10 @@ namespace kirn::mir {
 // continue to refer to the original MIR locations.
 size_t optimizeConstants(Program& p);
 
+// Mark closed, non-escaping struct allocations as stack-lowering candidates.
+// This is intentionally conservative: only direct field reads/writes are
+// accepted; calls, returns, captures, aggregates, and memory stores keep the
+// allocation heap-backed.
+size_t markNonEscapingAllocations(Program& p);
+
 }  // namespace kirn::mir

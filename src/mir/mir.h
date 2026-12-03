@@ -168,6 +168,12 @@ struct Inst {
     // has one incoming per predecessor" is checkable without indirection.
     std::vector<PhiIncoming> incoming;
 
+    // Escape analysis marks a non-escaping aggregate allocation as eligible
+    // for stack lowering.  The marker is metadata: it does not change the
+    // source-level heap semantics, and backends may lower it to an entry-block
+    // temporary when their representation supports that aggregate type.
+    bool stackAllocated = false;
+
     // Op-specific immediates.
     std::string opName;        // Unary/Binary/Call name
     hir::DeclId calleeDecl = hir::NO_DECL; // direct Call target, if resolved

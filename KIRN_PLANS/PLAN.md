@@ -996,6 +996,11 @@ caller-parameter case.
 The optimizer also performs conservative LICM for non-trapping scalar constants and comparisons
 when a natural loop has a unique preheader; `tests/mir/optimizer_licm.kn` covers the CFG-preserving
 hoist.
+The optimizer now runs a conservative aggregate escape analysis: constructor results used only by
+direct scalar field access through a local are marked `stack-allocated` for backend stack lowering;
+returns, calls, captures, aggregate propagation, and other stores remain heap-backed. The marker
+is metadata-only until an aggregate-capable backend consumes it, and
+`tests/mir/optimizer_escape.kn` plus gate 9 prove the positive and negative cases.
 
 Phase 14 progress: channel length now takes the same mutex as channel send/receive, removing
 the unsynchronized `q.size()` read from the runtime; `tests/vm_parity/sync_m9.kn` covers the

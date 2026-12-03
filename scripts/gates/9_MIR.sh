@@ -181,6 +181,23 @@ else
     report FAIL "MIR loop invariant motion" "expected a hoisted constant and intact loop header"
 fi
 
+ESCAPE_OPT="$ROOT/tests/mir/optimizer_escape.kn"
+escape_unopt="$TMP/optimizer-escape-unopt.mir"
+escape_opt="$TMP/optimizer-escape-opt.mir"
+if "$KN" rt "$ESCAPE_OPT" >"$escape_unopt" 2>&1 &&
+   "$KN" rt --opt "$ESCAPE_OPT" >"$escape_opt" 2>&1 &&
+   ! grep -q 'stack-allocated' "$escape_unopt" &&
+   [ "$(grep -c 'stack-allocated' "$escape_opt")" -eq 1 ]; then
+    escaping_section="$(sed -n '/func escaping_point/,/func main/p' "$escape_opt")"
+    if grep -q 'stack-allocated' <<<"$escaping_section"; then
+        report FAIL "MIR escape analysis" "escaping allocation was marked stack-eligible"
+    else
+    report PASS "MIR escape analysis" "only the direct-field struct allocation is stack-eligible"
+    fi
+else
+    report FAIL "MIR escape analysis" "expected one conservative stack-allocation candidate"
+fi
+
 BRANCH_OPT="$ROOT/tests/mir/optimizer_branch.kn"
 branch_unopt="$TMP/optimizer-branch-unopt.mir"
 branch_opt="$TMP/optimizer-branch-opt.mir"

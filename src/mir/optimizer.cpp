@@ -679,6 +679,86 @@ size_t hoistLoopInvariantScalars(Func& f) {
 
 }  // namespace
 
+size_t markNonEscapingAllocations(Program& p) {
+    size_t marked = 0;
+    for (Func& f : p.funcs) {
+        std::vector<std::vector<std::pair<const Inst*, size_t>>> uses(f.valueTypes.size());
+        std::vector<bool> structMarkers(f.valueTypes.size(), false);
+        for (const Block& block : f.blocks) {
+            for (const Inst& in : block.insts) {
+                if (in.op == Op::MakeStruct && in.result != NO_VALUE &&
+                    in.result < structMarkers.size())
+                    structMarkers[in.result] = true;
+                for (size_t ai = 0; ai < in.args.size(); ++ai) {
+                    if (in.args[ai] < uses.size()) uses[in.args[ai]].push_back({&in, ai});
+                }
+                for (const auto& inc : in.incoming) {
+                    if (inc.val < uses.size()) uses[inc.val].push_back({&in, 0});
+                }
+            }
+        }
+        for (Block& block : f.blocks) {
+            for (Inst& in : block.insts) {
+                const bool directStruct = in.op == Op::MakeStruct;
+                const bool structConstructor = in.op == Op::Call && !in.args.empty() &&
+                    in.args[0] < structMarkers.size() && structMarkers[in.args[0]];
+                if ((!directStruct && !structConstructor) || in.result == NO_VALUE ||
+                    in.result >= uses.size() || in.stackAllocated) continue;
+                std::unordered_set<Value> seen;
+                std::function<std::pair<bool, bool>(Value)> escapes =
+                    [&](Value value) -> std::pair<bool, bool> {
+                    if (!seen.insert(value).second) return {false, false};
+                    bool observed = false;
+                    for (const auto& use : uses[value]) {
+                        const Inst& user = *use.first;
+                        if (user.op == Op::Field) {
+                            observed = true;
+                            // A nested aggregate field can carry the receiver
+                            // beyond this function; scalar fields are local.
+                            if (user.result < f.valueTypes.size() &&
+                                f.valueTypes[user.result] < f.types.size()) {
+                                const Ty kind = f.types[f.valueTypes[user.result]].kind;
+                                if (kind == Ty::List || kind == Ty::Dict || kind == Ty::Set ||
+                                    kind == Ty::Tuple || kind == Ty::Struct || kind == Ty::Enum)
+                                    return {true, observed};
+                            }
+                            continue;
+                        }
+                        if (user.op == Op::FieldStore && use.second == 0) {
+                            observed = true;
+                            continue;
+                        }
+                        if (user.op == Op::Store && use.second == 0 && !user.opName.empty()) {
+                            // A local store is safe only when every subsequent
+                            // load of that same local remains a direct field use.
+                            for (const Block& b : f.blocks) {
+                                for (const Inst& candidate : b.insts) {
+                                    if (candidate.op == Op::Load &&
+                                        candidate.opName == user.opName &&
+                                        candidate.result != NO_VALUE) {
+                                        auto child = escapes(candidate.result);
+                                        observed = observed || child.second;
+                                        if (child.first) return {true, observed};
+                                    }
+                                }
+                            }
+                            continue;
+                        }
+                        return {true, observed};
+                    }
+                    return {false, observed};
+                };
+                const auto result = escapes(in.result);
+                if (!result.first && result.second) {
+                    in.stackAllocated = true;
+                    ++marked;
+                }
+            }
+        }
+    }
+    return marked;
+}
+
 size_t optimizeConstants(Program& p) {
     size_t changed = 0;
     std::unordered_map<hir::DeclId, const Func*> functions;
@@ -767,6 +847,7 @@ size_t optimizeConstants(Program& p) {
         changed += hoistLoopInvariantScalars(f);
         changed += eliminateDeadScalarCode(f);
     }
+    changed += markNonEscapingAllocations(p);
     changed += inlinePureScalarCalls(p);
     return changed;
 }

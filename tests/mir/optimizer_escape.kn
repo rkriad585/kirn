@@ -1,0 +1,19 @@
+# Phase 13 optimizer fixture: a struct allocated and consumed only by direct
+# field access is eligible for stack lowering; passing/returning it is not.
+struct Point {
+    x: Int;
+}
+
+fn local_point() -> Int {
+    p = new Point(x: 7);
+    return p.x;
+}
+
+fn escaping_point() -> Point {
+    p = new Point(x: 9);
+    return p;
+}
+
+fn main() -> none {
+    print(local_point());
+}

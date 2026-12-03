@@ -497,6 +497,7 @@ void dump(const Program& p, std::ostream& out) {
                     for (Value a : in.args) out << " %" << a;
                 }
                 if (!in.opName.empty() && in.op != Op::Phi) out << "   ; " << in.opName;
+                if (in.stackAllocated) out << "   ; stack-allocated";
                 if (in.op == Op::Br) out << "  ; -> b" << in.succ;
                 if (in.op == Op::CondBr) out << "  ; -> b" << in.succ
                                              << " / b" << in.elseSucc;

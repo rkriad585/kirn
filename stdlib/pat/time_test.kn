@@ -10,6 +10,14 @@ fn main() -> none {
     assert_eq(time.ordinal(2), "2nd");
     assert_eq(time.ordinal(11), "11th");
     assert_eq(time.ordinal(21), "21st");
+    m = time.gmtime(0);
+    assert(m["year"] == 1970 and m["month"] == 1 and m["day"] == 1);
+    assert(m["hour"] == 0 and m["min"] == 0 and m["sec"] == 0);
+    assert_eq(time.strftime("%Y-%m-%d %H:%M:%S", m), "1970-01-01 00:00:00");
+    assert_eq(time.format_iso(0), "1970-01-01T00:00:00");
+    before = time.monotonic();
+    time.sleep(1);
+    assert(time.monotonic() >= before);
     time.sleep(1);                # must not hang or error
 
     print("time_test ok");

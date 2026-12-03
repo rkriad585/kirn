@@ -536,8 +536,9 @@ pub fn stable_sort(xs) -> list { ... }
 
 > **Status/dedup:** **3a `math` = `[DONE]`** (`stdlib/pat/math.kn` now captures native math
 > primitives and supplies the reference constants, transcendental wrappers, predicates, and
-> integer helpers). **3c `time` = `[NEEDS-ENHANCE]`** (extend the existing
-> `stdlib/lib/math.kn` and `time.kn`). The **builtin names** for math/random are owned by
+> integer helpers). **3c `time` = `[DONE]`** (`stdlib/pat/time.kn` now provides
+> monotonic milliseconds, local/UTC calendar breakdowns, narrow `strftime`, and ISO
+> formatting). The **builtin names** for math/random are owned by
 > `EXP_PLAN.md` Phases 1 & 15 (→); the **float/time TYPES** by `DATA_TYPE_PLAN.md` Phases 2 & 13
 > (→). **3b `random` = `[DONE]`** (`stdlib/pat/random.kn` + deterministic/reseed tests;
 > crypto entropy is used only for the default seed). **3e `statistics` = `[DONE]`**
@@ -630,11 +631,16 @@ pub fn choice(xs) { ... }
 pub fn shuffle(xs) -> list { ... }
 ```
 
-### 3c. `lib.time` (extend; Python `time`, Rust `std::time`, Go `time`)
+### 3c. `lib.time` (extend; Python `time`, Rust `std::time`, Go `time`) `[DONE]`
 
 **Goal:** extend the existing `time` pat with breakdown/monotonic/format helpers.
 **Must Follow:** capture pseudo `time.*` at load (`priv_*`); formatting/locale logic stays in Kirn.
-**Important Note:** `now_ns`/`monotonic`/`local_breakdown` come from Phase 0; no wall-clock logic in C++.
+**Implementation:** `stdlib/pat/time.kn` captures the pseudo-module members at load,
+provides `monotonic`, optional-epoch `localtime`/`gmtime`, `%Y/%m/%d/%H/%M/%S`
+`strftime`, and UTC ISO formatting. The native substrate supplies process-local
+monotonic milliseconds plus portable local/UTC calendar breakdown fields; locale
+formatting remains in Kirn. `mktime`, nanosecond precision, and timezone database
+objects remain outside this minimal phase.
 
 > Reference: Rust — `std::time` `Instant/Duration` (`rust/library/std/src/time.rs`).
 

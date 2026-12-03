@@ -24,6 +24,7 @@
 #include <complex>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -6986,6 +6987,40 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
         if (name == "now")
             return biFn({}, [](std::vector<Value>&) -> Value {
                 return Value::integer(nowMs());
+            });
+        if (name == "monotonic")
+            return biFn({}, [](std::vector<Value>&) -> Value {
+                static const auto start = std::chrono::steady_clock::now();
+                return Value::integer(std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - start).count());
+            });
+        if (name == "local_breakdown" || name == "utc_breakdown")
+            return biFn({"ms"}, [name](std::vector<Value>& a) -> Value {
+                int64_t ms = a.empty() || a[0].k != VK::Int ? nowMs() : a[0].i;
+                std::time_t seconds = static_cast<std::time_t>(ms / 1000);
+                std::tm tm{};
+#ifdef _WIN32
+                if (name == "local_breakdown") localtime_s(&tm, &seconds);
+                else gmtime_s(&tm, &seconds);
+#else
+                if (name == "local_breakdown") localtime_r(&seconds, &tm);
+                else gmtime_r(&seconds, &tm);
+#endif
+                Value out = Value::dict();
+                auto put = [&out](const char* key, int64_t value) {
+                    out.map->push_back({Value::str(key), Value::integer(value)});
+                };
+                put("year", tm.tm_year + 1900);
+                put("month", tm.tm_mon + 1);
+                put("day", tm.tm_mday);
+                put("hour", tm.tm_hour);
+                put("min", tm.tm_min);
+                put("sec", tm.tm_sec);
+                put("wday", tm.tm_wday);
+                put("yday", tm.tm_yday);
+                put("isdst", tm.tm_isdst > 0 ? 1 : 0);
+                put("ms", ms % 1000);
+                return out;
             });
         // Wait on a task handle until it finishes or `ms` elapses: returns true
         // if the task completed (ready), false on timeout. `pat.async.timeout`

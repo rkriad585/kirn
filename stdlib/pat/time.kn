@@ -7,6 +7,9 @@
 priv_now = time.now;
 priv_ms = time.now;
 priv_sleep = time.sleep;
+priv_monotonic = time.monotonic;
+priv_local = time.local_breakdown;
+priv_utc = time.utc_breakdown;
 
 # Seconds since epoch as Float (millisecond precision from the substrate).
 pub fn now() -> Float {
@@ -16,6 +19,39 @@ pub fn now() -> Float {
 # Epoch milliseconds as int.
 pub fn now_ms() -> Int {
     return priv_ms();
+}
+
+# Monotonic milliseconds since this process initialized the clock facade.
+# Use this for elapsed measurements, never for wall-clock timestamps.
+pub fn monotonic() -> Int { return priv_monotonic(); }
+
+pub fn localtime(ms=none) -> dict {
+    if ms is none { return priv_local(); }
+    return priv_local(ms);
+}
+
+pub fn gmtime(ms=none) -> dict {
+    if ms is none { return priv_utc(); }
+    return priv_utc(ms);
+}
+
+pub fn pad2(n: Int) -> Str {
+    if n < 10 { return "0" + Str(n); }
+    return Str(n);
+}
+
+pub fn strftime(fmt: Str, fields: dict) -> Str {
+    var out = fmt.replace("%Y", Str(fields["year"]));
+    out = out.replace("%m", pad2(fields["month"]));
+    out = out.replace("%d", pad2(fields["day"]));
+    out = out.replace("%H", pad2(fields["hour"]));
+    out = out.replace("%M", pad2(fields["min"]));
+    out = out.replace("%S", pad2(fields["sec"]));
+    return out;
+}
+
+pub fn format_iso(ms=none) -> Str {
+    return strftime("%Y-%m-%dT%H:%M:%S", gmtime(ms));
 }
 
 # Sleep for ms milliseconds (no-op in < 0).

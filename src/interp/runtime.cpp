@@ -15040,13 +15040,13 @@ Value Interpreter::makeEnumVPos(const std::string& enumName,
 }
 
 Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
-    std::shared_ptr<const std::vector<vm::Ins>> quickened;
+    std::shared_ptr<const std::vector<vm::Ins>> quickened =
+        std::atomic_load(&vf.quickenedCode);
     if (vmProfileEnabled_ || vmJitEnabled_) {
-        std::lock_guard<std::mutex> lock(vmProfileM_);
-        const uint64_t calls = ++vmCallCounts_[vf.name];
-        if (vmJitEnabled_ && calls >= vmHotThreshold_) {
-            auto found = vmQuickenedCode_.find(&vf);
-            if (found == vmQuickenedCode_.end()) {
+        if (vmProfileEnabled_ || !quickened) {
+            std::lock_guard<std::mutex> lock(vmProfileM_);
+            const uint64_t calls = ++vmCallCounts_[vf.name];
+            if (vmJitEnabled_ && !quickened && calls >= vmHotThreshold_) {
                 auto code = std::make_shared<std::vector<vm::Ins>>(vf.code);
                 for (auto& ins : *code) {
                     if (ins.op != vm::OP_BINARY || ins.a < 0 ||
@@ -15065,9 +15065,10 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                     else if (op == "==") ins.op = vm::OP_EQ;
                     else if (op == "!=") ins.op = vm::OP_NE;
                 }
-                found = vmQuickenedCode_.emplace(&vf, std::move(code)).first;
+                quickened = code;
+                std::atomic_store(&vf.quickenedCode, quickened);
+                vmQuickenedCode_[&vf] = std::move(code);
             }
-            quickened = found->second;
         }
     }
     const auto& code = quickened ? *quickened : vf.code;

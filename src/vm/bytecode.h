@@ -15,6 +15,7 @@
 // construct outside the core slice, guaranteeing the VM is always a correct
 // superset path.
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -159,6 +160,9 @@ struct VmFunction {
     // body was compiled with OP_LOAD_LOCAL/OP_STORE_LOCAL for these names.
     std::vector<std::string> slotNames;
     bool useSlots = false;
+    // Published by the optional VM baseline tier. Atomic shared_ptr free
+    // functions make hot calls lock-free after the first quickening.
+    mutable std::shared_ptr<const std::vector<Ins>> quickenedCode;
 };
 
 struct VmProgram {

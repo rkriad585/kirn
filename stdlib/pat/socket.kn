@@ -1,0 +1,37 @@
+# stdlib/pat/socket.kn - synchronous TCP wrappers over the native net substrate.
+import net;
+
+pub struct Socket {
+    var fd: Int;
+    var peer: Str;
+    fn send(self, data: any) -> Int { return net.tcp_write(self.fd, data); }
+    fn recv(self, n: Int=4096) -> bytes { return net.tcp_read(self.fd, n); }
+    fn close(self) -> none { net.close(self.fd); }
+    fn set_nodelay(self, enabled: Bool) -> none { net.tcp_set_nodelay(self.fd, enabled); }
+    fn set_keepalive(self, enabled: Bool) -> none { net.tcp_set_keepalive(self.fd, enabled); }
+    fn peer_addr(self) -> Str { return self.peer; }
+}
+
+pub struct Server {
+    var fd: Int;
+    var addr: Str;
+    fn accept(self) -> Socket {
+        d = net.tcp_accept(self.fd);
+        return Socket(fd: d["fd"], peer: d["peer"]);
+    }
+    fn close(self) -> none { net.close(self.fd); }
+    fn local_addr(self) -> Str { return self.addr; }
+    fn set_reuseaddr(self, enabled: Bool) -> none { net.socket_set_reuseaddr(self.fd, enabled); }
+}
+
+pub fn tcp_connect(addr: Str) -> Socket {
+    d = net.tcp_connect(addr);
+    return Socket(fd: d["fd"], peer: d["peer"]);
+}
+
+pub fn tcp_server(addr: Str) -> Server {
+    d = net.tcp_bind(addr);
+    return Server(fd: d["fd"], addr: d["addr"]);
+}
+
+pub fn resolve(host: Str) -> list { return net.lookup_host(host); }

@@ -1,0 +1,10 @@
+import pat.socket;
+
+fn main() -> none {
+    assert(socket.tcp_connect != nil);
+    assert(socket.tcp_server != nil);
+    assert(socket.resolve != nil);
+    s = socket.Server(fd: 0, addr: "");
+    assert(s.local_addr() == "");
+    print("socket_wrapper_test ok");
+}

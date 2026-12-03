@@ -1,0 +1,22 @@
+# stdlib/pat/errors.kn — canonical lightweight error values and sentinels.
+#
+# Recoverable operations use these plain strings as stable, comparable error
+# values. Rich cause chains and typed errors remain owned by pat.error.
+
+pub const NotFound: Str = "not found";
+pub const Exists: Str = "already exists";
+pub const PermissionDenied: Str = "permission denied";
+pub const InvalidJson: Str = "invalid json";
+
+# `new` is a reserved language keyword; `make` is the source-level constructor.
+pub fn make(msg: Str) -> Str {
+    return msg;
+}
+
+pub fn message(e: any) -> Str {
+    return Str(e);
+}
+
+pub fn is_error(e: any) -> Bool {
+    return e != none;
+}

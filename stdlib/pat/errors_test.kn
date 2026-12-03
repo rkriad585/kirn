@@ -1,0 +1,13 @@
+import pat.errors;
+
+fn main() -> none {
+    var e = errors.make("disk full");
+    assert(errors.is_error(e));
+    assert(errors.message(e) == "disk full");
+    assert(errors.message(errors.NotFound) == "not found");
+    assert(errors.Exists == "already exists");
+    assert(errors.PermissionDenied == "permission denied");
+    assert(errors.InvalidJson == "invalid json");
+    assert(not errors.is_error(none));
+    print("errors_test ok");
+}

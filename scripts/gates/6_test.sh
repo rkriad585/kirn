@@ -34,8 +34,8 @@ else
     out6=$(cd "$ROOT" && timeout "$WATCH" "$KIRN" test stdlib/pat 2>&1); c6=$?
 fi
 rm -f "$ROOT/.io_tmp_test.txt"
+expected_tests=$(find "$ROOT/stdlib/pat" -maxdepth 1 -name '*_test.kn' -type f | wc -l)
 if [ "${KIRN_CTEST:-0}" = 1 ]; then
-    expected_tests=$(find "$ROOT/stdlib/pat" -maxdepth 1 -name '*_test.kn' -type f | wc -l)
     if [ "${KIRN_RESTRICTED_NETWORK:-0}" = 1 ]; then
         expected_tests=$((expected_tests - 2))
     fi
@@ -46,7 +46,7 @@ if [ "${KIRN_CTEST:-0}" = 1 ]; then
         printf '%s\n' "$out6"
         report FAIL "kirn test stdlib/pat (isolated)" "$passed_tests/$expected_tests passed"
     fi
-elif [ "$c6" = 0 ] && echo "$out6" | grep -q "25 passed, 0 failed"; then
+elif [ "$c6" = 0 ] && echo "$out6" | grep -q "$expected_tests passed, 0 failed"; then
     report PASS "kirn test stdlib/pat" "$(echo "$out6" | grep -c 'PASS') tests"
 else
     printf '%s\n' "$out6"

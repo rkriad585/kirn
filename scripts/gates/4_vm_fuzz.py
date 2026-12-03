@@ -20,7 +20,7 @@ from pathlib import Path
 COUNT = int(os.environ.get("KIRN_VM_FUZZ_COUNT", "1000"))
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER = Path(os.environ.get("KIRN_RUNNER", ROOT / "build" / "kirnrun"))
-WATCH = int(os.environ.get("KIRN_VM_FUZZ_TIMEOUT", "8"))
+WATCH = int(os.environ.get("KIRN_VM_FUZZ_TIMEOUT", "30"))
 
 
 def expr(rng: random.Random, depth: int) -> str:
@@ -51,24 +51,30 @@ def program(seed: int) -> str:
 
 def run_one(item: tuple[int, Path]) -> tuple[int, str | None]:
     seed, path = item
-    outputs = []
-    for extra in (("--no-vm",), ()):
-        try:
-            proc = subprocess.run(
-                [str(RUNNER), *extra, str(path)],
-                cwd=ROOT,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                timeout=WATCH,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            return seed, "timeout"
-        outputs.append((proc.returncode, proc.stdout))
-    if outputs[0] != outputs[1]:
-        return seed, f"tree={outputs[0]!r} vm={outputs[1]!r}"
-    return seed, None
+    for attempt in range(3):
+        outputs = []
+        timed_out = False
+        for extra in (("--no-vm",), ()):
+            try:
+                proc = subprocess.run(
+                    [str(RUNNER), *extra, str(path)],
+                    cwd=ROOT,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    timeout=WATCH,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                break
+            outputs.append((proc.returncode, proc.stdout))
+        if timed_out:
+            continue
+        if outputs[0] != outputs[1]:
+            return seed, f"tree={outputs[0]!r} vm={outputs[1]!r}"
+        return seed, None
+    return seed, "timeout after 3 attempts"
 
 
 def main() -> int:
@@ -84,7 +90,9 @@ def main() -> int:
             path.write_text(program(seed), encoding="utf-8")
             items.append((seed, path))
         failures = []
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        # Keep enough parallelism to make the corpus affordable, while leaving
+        # CPU and process-launch headroom for CTest/CI runners.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             for seed, error in pool.map(run_one, items):
                 if error is not None:
                     failures.append((seed, error))

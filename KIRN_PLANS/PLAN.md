@@ -609,6 +609,12 @@ fn main() {
 
 ## Phase 8 — Benchmarking, `kirn bench`, and Fast-AOT (faster than Rust/Go)
 
+**Status: COMPLETE (2026-12-03) for the supported hybrid native-AOT tier.**
+`kirn bench` has a reproducible cross-language harness, CI now enforces a
+conservative native-release versus bundled-VM regression budget, and the CI
+ASan/TSan corpus plus native sanitizer smoke tests cover the shipped native
+path. Dynamic/string/list-heavy functions intentionally retain VM fallback.
+
 **Goal:** verifiable speed, plus a proper optimized native path (the "faster than Rust/Go" ask).
 
 **Must Follow:** `kirn bench` is the single source of truth for perf and must gate CI; the native

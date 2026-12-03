@@ -9,9 +9,34 @@ GATE_FILES=0
 
 echo "=== gate 6: test (stdlib/pat via kirn driver) ==="
 rm -f "$ROOT/.io_tmp_test.txt"   # io_test.kn uses append-only scratch; no unlink primitive
-out6=$(cd "$ROOT" && timeout "$WATCH" "$KIRN" test stdlib/pat 2>&1); c6=$?
+if [ "${KIRN_CTEST:-0}" = 1 ]; then
+    # CTest runs this gate after the large example corpus. Keep each test in a
+    # fresh driver process so native socket descriptors and other process-wide
+    # runtime state cannot leak between otherwise independent test files.
+    out6=""
+    c6=0
+    for test_file in "$ROOT"/stdlib/pat/*_test.kn; do
+        one=$(cd "$ROOT" && timeout "$WATCH" "$KIRN" test "$test_file" 2>&1)
+        one_rc=$?
+        out6+="$one\n"
+        if [ "$one_rc" -ne 0 ] || ! echo "$one" | grep -q "1 passed, 0 failed"; then
+            c6=1
+        fi
+    done
+else
+    out6=$(cd "$ROOT" && timeout "$WATCH" "$KIRN" test stdlib/pat 2>&1); c6=$?
+fi
 rm -f "$ROOT/.io_tmp_test.txt"
-if [ "$c6" = 0 ] && echo "$out6" | grep -q "25 passed, 0 failed"; then
+if [ "${KIRN_CTEST:-0}" = 1 ]; then
+    expected_tests=$(find "$ROOT/stdlib/pat" -maxdepth 1 -name '*_test.kn' -type f | wc -l)
+    passed_tests=$(printf '%s\n' "$out6" | grep -c "1 passed, 0 failed" || true)
+    if [ "$c6" = 0 ] && [ "$passed_tests" = "$expected_tests" ]; then
+        report PASS "kirn test stdlib/pat (isolated)" "$passed_tests tests"
+    else
+        printf '%s\n' "$out6"
+        report FAIL "kirn test stdlib/pat (isolated)" "$passed_tests/$expected_tests passed"
+    fi
+elif [ "$c6" = 0 ] && echo "$out6" | grep -q "25 passed, 0 failed"; then
     report PASS "kirn test stdlib/pat" "$(echo "$out6" | grep -c 'PASS') tests"
 else
     printf '%s\n' "$out6"

@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.25)
 project(kirn C CXX)   # C is required by find_package(LLVM)'s CheckIncludeFile
                       # on CMake >= 4, which fails without a C language enabled
 
+include(CTest)
+enable_testing()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)   # feeds clangd/LSP
@@ -305,4 +308,25 @@ if(TARGET kirn_llvm)
     else()
         target_compile_options(kirn_llvm PRIVATE -Wall -Wextra -Wpedantic)
     endif()
+endif()
+
+# Phase 10: expose the same corpus gates used by CI through CTest. The gates
+# locate tools through KIRN_BUILD_DIR, so a non-default out-of-tree build is
+# tested without silently falling back to ./build.
+if(WIN32)
+    add_test(NAME kirn_corpus
+        COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass -File
+                "${CMAKE_SOURCE_DIR}/scripts/runall.ps1"
+                -Runner "$<TARGET_FILE:kirnrun>")
+else()
+    foreach(gate IN ITEMS 1_runall.sh 2_types.sh 3_negative.sh 4_vm_diff.sh
+                         5_conventions.sh 6_test.sh 7_pets.sh 8b_HIR.sh 9_MIR.sh)
+        string(REPLACE ".sh" "" test_name "${gate}")
+        add_test(NAME "kirn_${test_name}"
+            COMMAND "${CMAKE_COMMAND}" -E env
+                    "KIRN_BUILD_DIR=${CMAKE_BINARY_DIR}"
+                            "KIRN_CTEST=1"
+                            bash "${CMAKE_SOURCE_DIR}/scripts/gates/ctest_gate.sh"
+                            "${gate}")
+    endforeach()
 endif()

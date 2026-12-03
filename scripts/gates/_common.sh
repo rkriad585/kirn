@@ -2,10 +2,11 @@ GATE_START=${GATE_START:-$(date +%s)}
 GATE_FILES=0
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-CC="$ROOT/build/kirncheck"
-CR="$ROOT/build/kirnrun"
-KIRN="$ROOT/build/kirn"
-KN="$ROOT/build/kirnc"
+BUILD_DIR="${KIRN_BUILD_DIR:-$ROOT/build}"
+CC="$BUILD_DIR/kirncheck"
+CR="$BUILD_DIR/kirnrun"
+KIRN="$BUILD_DIR/kirn"
+KN="$BUILD_DIR/kirnc"
 WATCH=20
 for E in "$CC" "$CR" "$KIRN" "$KN"; do
     [ -x "$E" ] || { echo "missing executable: $E" >&2; exit 1; }

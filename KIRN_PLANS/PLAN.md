@@ -717,6 +717,12 @@ kirn test` all green. LSP passes a JSON-RPC smoke suite (completion + diagnostic
 
 ## Phase 10 — Cross-Platform Build & Cross-Compile Power-Up
 
+**Status: IN PROGRESS.** CMake now registers the corpus gates under CTest and
+supports out-of-tree tool resolution through `KIRN_BUILD_DIR`; the remaining
+release-artifact and full-CTest exit criteria are still open. The CTest run
+exposes a localhost bind failure after the corpus gate that does not reproduce
+in direct gate execution, so this phase is intentionally not marked complete.
+
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.
 

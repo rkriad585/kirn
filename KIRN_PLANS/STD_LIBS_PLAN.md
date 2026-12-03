@@ -901,6 +901,9 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > parsing; server routing, connection reuse, TLS, and network journey tests remain.
 > **7g `wsgi` = `[DONE]`** for the portable application/environment contract and a
 > blocking minimal socket server loop; production routing and hardened HTTP parsing remain outside it.
+> **8a `bigint` = `[DONE]`** as a thin stdlib facade over the existing native arbitrary
+> integer substrate, covering construction, arithmetic, powers, gcd/lcm, mod inverse,
+> primality, comparison, and conversion.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

@@ -1,0 +1,24 @@
+# stdlib/pat/bigint.kn - discoverable facade over native arbitrary integers.
+
+pub const BN: Str = "__bigint__";
+
+pub fn from_str(s: Str) -> any { return BigInt(s); }
+pub fn from_int(n: Int) -> any { return BigInt(n); }
+pub fn to_str(b: any) -> Str { return Str(b); }
+pub fn to_int(b: any) -> Int { return b.to_int(); }
+pub fn add(a: any, b: any) -> any { return a + b; }
+pub fn sub(a: any, b: any) -> any { return a - b; }
+pub fn mul(a: any, b: any) -> any { return a * b; }
+pub fn div(a: any, b: any) -> any { return a // b; }
+pub fn mod(a: any, b: any) -> any { return a % b; }
+pub fn pow(a: any, n: Int) -> any { return a.pow(n); }
+pub fn powmod(a: any, e: any, m: any) -> any { return a.powmod(e, m); }
+pub fn gcd(a: any, b: any) -> any { return a.gcd(b); }
+pub fn lcm(a: any, b: any) -> any { return a.lcm(b); }
+pub fn modinv(a: any, m: any) -> any { return a.mod_inverse(m); }
+pub fn is_prime(a: any) -> Bool { return a.is_prime(); }
+pub fn compare(a: any, b: any) -> Int {
+    if a < b { return -1; }
+    if a > b { return 1; }
+    return 0;
+}

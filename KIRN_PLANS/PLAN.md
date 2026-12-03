@@ -1059,8 +1059,9 @@ environment by `{type, method}` after the first lookup, while retaining the exis
 reverse-implementation precedence and dynamic fallback behavior.
 `scripts/bench_linux.sh --runs 3` also passes and records a reference scalar AOT run in
 `docs/BENCHMARKS.md` (Kirn 7.206 ms, Rust 7.933 ms, Go 13.476 ms in the recorded sample).
-Those historical numbers are explicitly AOT evidence, not JIT evidence. Native machine-code JIT
-compilation remains open; the current optimizer and VM tiering work are recorded separately below.
+Those historical numbers are explicitly AOT evidence, not JIT evidence. Universal machine-code
+JIT coverage remains outside the supported tier; the accepted closed-integer native-JIT subset,
+optimizer, and VM tiering work are recorded separately below.
 The benchmark harness now also measures the same `fib(20)` source as release/native Kirn,
 bundled VM, and `KIRN_VM_JIT=1` VM modes; the 2026-12-03 three-run sample recorded 5.833 ms
 release/native versus 762.101 ms bundled VM and 804.935 ms with quickening enabled, approximately

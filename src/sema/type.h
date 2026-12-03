@@ -35,6 +35,7 @@ enum class TyK {
     Gen,        // generator/view: args[0] elem
     Tuple,      // args = items
     Fn,         // args = params, ret
+    Union,      // args = accepted alternatives
     Opt,        // T?
     Ptr,        // *T
     Ref,        // &T

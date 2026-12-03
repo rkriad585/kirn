@@ -1,0 +1,12 @@
+fn main() -> none {
+    var value: Int | Str = 3;
+    assert_eq(typeof(value), "int");
+    value = "kirn";
+    assert_eq(typeof(value), "string");
+    const narrowed: Int | Str = value;
+    match narrowed {
+        case text is Str { assert_eq(text, "kirn"); }
+        case _ { assert(false); }
+    }
+    print("union_types_ok");
+}

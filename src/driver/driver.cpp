@@ -3179,6 +3179,8 @@ struct SasmEmitter {
                 return "fn[" + std::to_string(t->params.size()) + " args]";
             case kirn::ast::TyKind::Tuple:
                 return "(" + std::to_string(t->params.size()) + ")";
+            case kirn::ast::TyKind::Union:
+                return "union[" + std::to_string(t->params.size()) + "]";
             case kirn::ast::TyKind::TypeOf:
                 return "typeof(...)";
         }

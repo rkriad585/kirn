@@ -2032,6 +2032,15 @@ ast::TypeP Parser::parseType() {
         advance();
         t = ast::Type::makeOptional(std::move(t), spanHere());
     }
+    if (atOp("|")) {
+        std::vector<ast::TypeP> members;
+        members.push_back(std::move(t));
+        while (atOp("|")) {
+            advance();
+            members.push_back(parseType());
+        }
+        t = ast::Type::makeUnion(std::move(members), sp);
+    }
     return t;
 }
 

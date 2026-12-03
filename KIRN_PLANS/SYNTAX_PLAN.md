@@ -456,14 +456,15 @@ result = value ?? Fallback();
 
 ---
 
-## Phase SP-5 — Dynamic Typing: the `any` / `dynamic` Type & Duck Typing — **[any/dynamic IMPLEMENTED]**
+## Phase SP-5 — Dynamic Typing: the `any` / `dynamic` Type & Duck Typing — **[DONE]**
 
-> **Status:** the `any` (alias `dynamic`) type ships — `var x: any = 5; x = "hi"` works with the
+> **Status (2026-12-03): DONE.** The `any` (alias `dynamic`) type ships — `var x: any = 5; x = "hi"` works with the
 > checker deferring and the runtime dispatching on the value tag; verified in
 > `examples/37_dynamic_any.kn` (VM ≡ tree-walker). See `DO_FIRST_PLAN.md` Phase 2.
-> **Still new below:** `typeof(x)`, `is`-type-test patterns, union `Int | Str`, and
-> interface-as-method-set duck typing. (→ `EXP_PLAN.md` Phase 7 for the runtime-dispatch/reflection
-> side; `WHY_PLAN.md` WHY-2 for the adoption rationale; `DATA_TYPE_PLAN.md` Phase 14 for reflect.)
+> `typeof(x)`, `is`-type-test patterns, union `Int | Str`, and interface-as-method-set duck typing
+> are now covered as well. Union alternatives remain distinct from `any`: assignment accepts a
+> value only when an alternative matches, while a union source is accepted by a target only when
+> every alternative fits. See `tests/syntax/union_types_ok.kn` and `examples/37_dynamic_any.kn`.
 
 **Goal:** Python/TS-grade dynamic ergonomics _where the static system isn't required_, never
 weakening existing checks (extends PLAN.md Phase 5.1).

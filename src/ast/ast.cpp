@@ -54,6 +54,14 @@ TypeP Type::makeTuple(std::vector<TypeP> ts, Span s) {
     return t;
 }
 
+TypeP Type::makeUnion(std::vector<TypeP> ts, Span s) {
+    auto t = std::make_unique<Type>();
+    t->kind = TyKind::Union;
+    t->span = s;
+    t->params = std::move(ts);
+    return t;
+}
+
 TypeP Type::makeTypeOf(ExprP expr, Span s) {
     auto t = std::make_unique<Type>();
     t->kind = TyKind::TypeOf;

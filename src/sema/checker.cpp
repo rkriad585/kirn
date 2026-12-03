@@ -107,6 +107,14 @@ std::string toString(const Ty& t) {
             s += t.inner ? toString(*t.inner) : "none";
             return s;
         }
+        case TyK::Union: {
+            std::string s;
+            for (size_t i = 0; i < t.args.size(); ++i) {
+                if (i) s += " | ";
+                s += toString(*t.args[i]);
+            }
+            return s.empty() ? "<union>" : s;
+        }
         case TyK::Opt:      return (t.inner ? toString(*t.inner)
                                     : !t.args.empty() ? toString(*t.args[0])
                                                       : "?") + std::string("?");
@@ -1460,6 +1468,11 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             for (const auto& i : t->params) items.push_back(resolveType(i));
             return tupleTy(std::move(items));
         }
+        case TyKind::Union: {
+            std::vector<TyP> members;
+            for (const auto& i : t->params) members.push_back(resolveType(i));
+            return nominalWithArgs(TyK::Union, "", std::move(members));
+        }
     }
     return unkTy();
 }
@@ -1504,6 +1517,20 @@ bool Checker::assignable(const TyP& from, const TyP& to) const {
     if (from->isUnknown() || to->isUnknown()) return true;
     if (equal(from, to)) return true;
     if (to->is(TyK::TypeVar) || from->is(TyK::TypeVar)) return true;
+
+    // A union is soundly assignable to a target only when every alternative
+    // fits; a value is assignable to a union when at least one alternative
+    // accepts it. This keeps `Int | Str` distinct from dynamic `any`.
+    if (from->is(TyK::Union)) {
+        for (const auto& member : from->args)
+            if (!assignable(member, to)) return false;
+        return !from->args.empty();
+    }
+    if (to->is(TyK::Union)) {
+        for (const auto& member : to->args)
+            if (assignable(from, member)) return true;
+        return false;
+    }
 
     // Single inheritance subtyping: a derived struct is assignable to any of
     // its transitively-present base structs.
@@ -1638,6 +1665,26 @@ TyP Checker::unify(const TyP& a, const TyP& b, uint32_t line, uint32_t col,
     if (b->isUnknown()) return a;
     if (a->is(TyK::TypeVar)) return b;
     if (b->is(TyK::TypeVar)) return a;
+
+    if (a->is(TyK::Union) || b->is(TyK::Union)) {
+        std::vector<TyP> members;
+        auto append = [&members](const TyP& t) {
+            if (t->is(TyK::Union)) {
+                for (const auto& m : t->args) members.push_back(m);
+            } else {
+                members.push_back(t);
+            }
+        };
+        append(a);
+        append(b);
+        std::vector<TyP> unique;
+        for (const auto& m : members) {
+            bool seen = false;
+            for (const auto& u : unique) if (equal(m, u)) { seen = true; break; }
+            if (!seen) unique.push_back(m);
+        }
+        return nominalWithArgs(TyK::Union, "", std::move(unique));
+    }
 
     if (a->is(TyK::Int) && b->is(TyK::Int)) return intTy();
     if (a->is(TyK::Float) && b->is(TyK::Float)) return floatTy();

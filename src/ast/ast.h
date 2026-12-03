@@ -25,7 +25,7 @@ struct Span {
 
 // ---- Types ----------------------------------------------------------------
 
-enum class TyKind { Name, Pointer, Ref, Optional, Fn, Tuple, TypeOf };
+enum class TyKind { Name, Pointer, Ref, Optional, Fn, Tuple, Union, TypeOf };
 
 struct Type {
     TyKind kind{};
@@ -46,6 +46,7 @@ struct Type {
     static TypeP makeFn(std::vector<TypeP> ps, TypeP r, Span s);
     static TypeP makeTypeOf(ExprP expr, Span s);
     static TypeP makeTuple(std::vector<TypeP> ts, Span s);
+    static TypeP makeUnion(std::vector<TypeP> ts, Span s);
 };
 
 // ---- Patterns ---------------------------------------------------------------

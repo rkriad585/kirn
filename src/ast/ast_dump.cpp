@@ -88,6 +88,13 @@ void typeInto(const Type& t, std::string& out) {
             out += ')';
             break;
         }
+        case TyKind::Union: {
+            for (size_t i = 0; i < t.params.size(); ++i) {
+                if (i) out += " | ";
+                if (t.params[i]) typeInto(*t.params[i], out);
+            }
+            break;
+        }
     }
 }
 

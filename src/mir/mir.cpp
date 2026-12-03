@@ -128,6 +128,7 @@ Ty mapTy(sema::TyK k) {
         case sema::TyK::Ptr:      return Ty::Ptr;
         case sema::TyK::Ref:      return Ty::Ref;
         case sema::TyK::Fn:       return Ty::Fn;
+        case sema::TyK::Union:    return Ty::Any;
         case sema::TyK::Struct:   return Ty::Struct;
         case sema::TyK::EnumName:
         case sema::TyK::EnumVal:  return Ty::Enum;

@@ -38,6 +38,13 @@ def git_remote(path: Path) -> str:
         return ""
 
 
+def canonical_remote(value: str) -> str:
+    value = value.strip().lower()
+    if value.endswith(".git"):
+        value = value[:-4]
+    return value.rstrip("/")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("roots", nargs="+", type=Path, help="directories to scan")
@@ -46,6 +53,7 @@ def main() -> int:
     args = parser.parse_args()
 
     own_root = Path(__file__).resolve().parents[1]
+    own_remote = canonical_remote(git_remote(own_root))
     projects: dict[Path, dict[str, object]] = {}
     for raw_root in args.roots:
         root = raw_root.expanduser().resolve()
@@ -60,6 +68,9 @@ def main() -> int:
             repo = git_root(project)
             if repo == own_root:
                 continue
+            remote = canonical_remote(git_remote(project)) if repo else ""
+            if own_remote and remote and remote == own_remote:
+                continue
             entry = next(
                 (p for p in (project / "code/main.kn", project / "main.kn", project / "code/pin.kn") if p.is_file()),
                 None,
@@ -67,7 +78,7 @@ def main() -> int:
             item: dict[str, object] = {
                 "path": str(project),
                 "repository": str(repo) if repo else "",
-                "remote": git_remote(project) if repo else "",
+                "remote": remote,
                 "entry": str(entry) if entry else "",
                 "check": "not-run",
             }

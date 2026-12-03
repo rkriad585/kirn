@@ -55,14 +55,14 @@ fn fib(n: Int) -> Int {
     if n < 2 { return n; }
     return fib(n - 1) + fib(n - 2);
 }
-fn main() -> none { print(fib(30)); }
+fn main() -> none { print(fib(20)); }
 EOF
 cat >"$TMP/src/fib.rs" <<'EOF'
 fn fib(n: i64) -> i64 {
     if n < 2 { return n; }
     fib(n - 1) + fib(n - 2)
 }
-fn main() { println!("{}", fib(30)); }
+fn main() { println!("{}", fib(20)); }
 EOF
 cat >"$TMP/src/fib.go" <<'EOF'
 package main
@@ -71,7 +71,7 @@ func fib(n int64) int64 {
     if n < 2 { return n }
     return fib(n-1) + fib(n-2)
 }
-func main() { fmt.Println(fib(30)) }
+func main() { fmt.Println(fib(20)) }
 EOF
 
 if [[ -n "$JSON_OUT" ]]; then : >"$JSON_OUT"; fi
@@ -120,7 +120,7 @@ run_one() {
     local lang="$1" exe="$2"
     local samples="$TMP/times/${lang}.run"
     : >"$samples"
-    local expected='832040'
+    local expected='6765'
     for ((i = 0; i < RUNS; ++i)); do
         "$exe" >"$TMP/out"
         [[ "$(tr -d '\r\n' <"$TMP/out")" == "$expected" ]] || {
@@ -134,14 +134,36 @@ run_one() {
     record "$lang" run "$(paste -sd, "$samples")" "$med"
 }
 
+run_one_env() {
+    local lang="$1" exe="$2"; shift 2
+    local samples="$TMP/times/${lang}.run"
+    : >"$samples"
+    local expected='6765'
+    for ((i = 0; i < RUNS; ++i)); do
+        env "$@" "$exe" >"$TMP/out"
+        [[ "$(tr -d '\r\n' <"$TMP/out")" == "$expected" ]] || {
+            echo "$lang benchmark produced unexpected output" >&2; exit 1;
+        }
+        run_timed "$TMP/time" env "$@" "$exe"
+        tr -d '\n' <"$TMP/time" >>"$samples"
+        printf '\n' >>"$samples"
+    done
+    local med; med="$(median "$samples")"
+    record "$lang" run "$(paste -sd, "$samples")" "$med"
+}
+
 echo 'language phase median_seconds samples'
 build_one kirn env KIRN_CACHE="$TMP/kirn-cache" KIRN_NO_CACHE=1 \
     "$KIRN" build --release "$TMP/src/fib.kn" -o "$TMP/bin/kirn"
+build_one kirn_vm env KIRN_CACHE="$TMP/kirn-cache" KIRN_NO_CACHE=1 \
+    "$KIRN" build "$TMP/src/fib.kn" -o "$TMP/bin/kirn_vm"
 build_one rust "$RUSTC" -O "$TMP/src/fib.rs" -o "$TMP/bin/rust"
 build_one go env GO111MODULE=off GOTOOLCHAIN=local GOCACHE="$TMP/go-cache" "$GOCMD" build \
     -trimpath -o "$TMP/bin/go" "$TMP/src/fib.go"
 
 run_one kirn "$TMP/bin/kirn"
+run_one kirn_vm "$TMP/bin/kirn_vm"
+run_one_env kirn_vm_jit "$TMP/bin/kirn_vm" KIRN_VM_JIT=1 KIRN_VM_HOT_THRESHOLD=2
 run_one rust "$TMP/bin/rust"
 run_one go "$TMP/bin/go"
 

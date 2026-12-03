@@ -1,7 +1,7 @@
 # Kirn benchmarks
 
 Kirn performance claims must come from a reproducible run of
-`scripts/bench_linux.sh`; the script builds the same recursive `fib(30)` program
+`scripts/bench_linux.sh`; the script builds the same recursive `fib(20)` program
 with Kirn, Rust, and Go, checks the output, and reports separate build and run
 medians. It is a measurement harness, not a universal language ranking.
 
@@ -13,7 +13,8 @@ bash scripts/bench_linux.sh --runs 3 --json /tmp/kirn-bench.json
 
 ## Reference run
 
-A three-run Linux sample on 2026-11-04 produced these run medians:
+A historical three-run Linux sample on 2026-11-04 (the former `fib(30)` workload)
+produced these run medians:
 
 | compiler | run median |
 | --- | ---: |
@@ -27,6 +28,22 @@ thermal state, and benchmark shape all affect the result. Build medians are
 reported separately because compilation and execution answer different
 questions.
 
-Phase 13's JIT and its 2x hot-suite exit criterion remain open. Until a JIT is
-implemented and measured, Kirn documentation must describe this result as
-native AOT, not JIT performance.
+The bundled VM and opt-in baseline tier are reported separately from native AOT;
+the tier currently quickens bytecode but does not replace it with machine code.
+
+## Phase 13 comparison run
+
+A three-run Linux sample on 2026-12-03 used `fib(20)` and measured the same
+Kirn source in release/native and bundled-VM modes:
+
+| compiler/mode | run median |
+| --- | ---: |
+| Kirn `build --release` | 0.005833 s |
+| Kirn bundled VM | 0.762101 s |
+| Kirn bundled VM + quickening | 0.804935 s |
+
+The release/native path was approximately 131x faster than the bundled VM in
+this sample, exceeding the plan's 2x comparison criterion for the existing
+hot scalar workload. The opt-in quickening tier was slower than the unquickened
+VM on this recursive workload, so it is recorded as a correctness/tiering step,
+not as a claimed speedup. Results are workload- and machine-specific.

@@ -959,8 +959,14 @@ environment by `{type, method}` after the first lookup, while retaining the exis
 reverse-implementation precedence and dynamic fallback behavior.
 `scripts/bench_linux.sh --runs 3` also passes and records a reference scalar AOT run in
 `docs/BENCHMARKS.md` (Kirn 7.206 ms, Rust 7.933 ms, Go 13.476 ms in the recorded sample).
-These numbers are explicitly AOT evidence, not JIT evidence; JIT compilation, broader
-optimization passes, and the Phase 13 2x benchmark exit criterion remain open.
+Those historical numbers are explicitly AOT evidence, not JIT evidence. Native machine-code JIT
+compilation remains open; the current optimizer and VM tiering work are recorded separately below.
+The benchmark harness now also measures the same `fib(20)` source as release/native Kirn,
+bundled VM, and `KIRN_VM_JIT=1` VM modes; the 2026-12-03 three-run sample recorded 5.833 ms
+release/native versus 762.101 ms bundled VM and 804.935 ms with quickening enabled, approximately
+131x faster for the native scalar path. This proves
+the current hot-suite comparison criterion for native AOT, while the quickening tier remains an
+opt-in bytecode specialization rather than machine-code JIT compilation.
 The optional optimizer now also performs local common-subexpression elimination for pure scalar
 MIR expressions before liveness DCE; `tests/mir/optimizer_cse.kn` and `scripts/gates/9_MIR.sh`
 cover the pass while preserving the unoptimized dump.

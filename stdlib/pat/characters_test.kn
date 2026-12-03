@@ -1,0 +1,22 @@
+import pat.characters;
+
+fn main() -> none {
+    assert(characters.ord('A') == 65);
+    assert(characters.to_upper(characters.chr(0x1F600)) == "😀");
+    assert(characters.is_digit('7'));
+    assert(not characters.is_digit('x'));
+    assert(characters.is_alpha('z'));
+    assert(characters.is_alpha('Q'));
+    assert(not characters.is_alpha('!'));
+    assert(characters.is_alnum('Q'));
+    assert(characters.is_alnum('7'));
+    assert(not characters.is_alnum('_'));
+    assert(characters.is_space(' '));
+    assert(characters.is_space('\n'));
+    assert(not characters.is_space('x'));
+    assert(characters.is_upper('A'));
+    assert(characters.is_lower('a'));
+    assert(characters.to_upper('q') == "Q");
+    assert(characters.to_lower('R') == "r");
+    print("characters_test ok");
+}

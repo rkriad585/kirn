@@ -389,7 +389,10 @@ green. **Consumes:** Phase 0. **Consumed by:** all later phases.
 ## Phase 2 — Strings, characters, collections breadth
 
 > **Status/dedup:** **2a `strings` = `[DONE]`** (the listed function set already ships in
-> `stdlib/lib/strings.kn` — extend only where new names are added). **2b `characters` = PENDING.**
+> `stdlib/lib/strings.kn` — extend only where new names are added). **2b `characters` = `[PARTIAL]`**
+> (`stdlib/pat/characters.kn` supplies the stable ASCII predicate/conversion surface and
+> Unicode-scalar-preserving `chr`; a runtime Unicode property table is still required for full
+> non-ASCII classification).
 > **2c `collections` = `[NEEDS-ENHANCE]`** (the existing `collections.kn` has `HashMap` + helper
 > fns; the deque/Counter/ordered-collections TYPES are pending — type model in `DATA_TYPE_PLAN.md`
 > Phase 10, module here). **2d/2e `itertools`/sort = PENDING.**

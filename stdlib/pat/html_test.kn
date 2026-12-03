@@ -1,0 +1,9 @@
+import pat.html;
+
+fn main() -> none {
+    source = "5 < 7 & \"yes\" 'ok'";
+    assert_eq(html.escape(source), "5 &lt; 7 &amp; &quot;yes&quot; &#39;ok&#39;");
+    assert_eq(html.unescape("&lt;x&gt; &amp; &quot;q&quot; &#39;a&#39;"), "<x> & \"q\" 'a'");
+    assert_eq(html.strip_tags("<p>Hello <b>Kirn</b></p>!"), "Hello Kirn!");
+    print("html_test ok");
+}

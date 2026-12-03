@@ -1,0 +1,33 @@
+# stdlib/pat/html.kn - small, deterministic HTML text helpers.
+
+pub fn escape(s: Str) -> Str {
+    var out = s.replace("&", "&amp;");
+    out = out.replace("<", "&lt;");
+    out = out.replace(">", "&gt;");
+    out = out.replace("\"", "&quot;");
+    return out.replace("'", "&#39;");
+}
+
+pub fn unescape(s: Str) -> Str {
+    var out = s.replace("&lt;", "<");
+    out = out.replace("&gt;", ">");
+    out = out.replace("&quot;", "\"");
+    out = out.replace("&#39;", "'");
+    out = out.replace("&#x27;", "'");
+    return out.replace("&amp;", "&");
+}
+
+pub fn strip_tags(s: Str) -> Str {
+    var out = "";
+    var pos = 0;
+    while pos < s.len() {
+        var open = s[pos..s.len()].find("<");
+        if open < 0 { out = out + s[pos..s.len()]; break; }
+        open = pos + open;
+        out = out + s[pos..open];
+        close_rel = s[open..s.len()].find(">");
+        if close_rel < 0 { break; }
+        pos = open + close_rel + 1;
+    }
+    return out;
+}

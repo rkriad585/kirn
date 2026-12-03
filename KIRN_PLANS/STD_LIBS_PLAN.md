@@ -916,6 +916,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > verified with Python `tarfile` and system `tar`.
 > **10a `template` = `[DONE]`** with compile-once Template values, variable/dotted lookup,
 > conditional blocks, and list iteration blocks.
+> **10b `html` = `[DONE]`** with pure-Kirn escaping/unescaping for `& < > " '` and
+> tag stripping.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

@@ -658,6 +658,20 @@ int cmdPublish() {
              << "entry_point = " << kirn::tomlmini::quote(resolveEntry(m, ".")) << "\n"
              << "artifact = " << kirn::tomlmini::quote(cached.filename().string()) << "\n"
              << "sha256 = " << kirn::tomlmini::quote(digest) << "\n";
+    if (!m.features.empty()) {
+        metadata << "\n[features]\n";
+        for (const auto& [name, values] : m.features) {
+            metadata << name << " = [";
+            for (size_t i = 0; i < values.size(); ++i)
+                metadata << (i ? ", " : "") << kirn::tomlmini::quote(values[i]);
+            metadata << "]\n";
+        }
+    }
+    if (!m.entryPoints.empty()) {
+        metadata << "\n[entry_points]\n";
+        for (const auto& [name, path] : m.entryPoints)
+            metadata << name << " = " << kirn::tomlmini::quote(path) << "\n";
+    }
     if (!m.deps.empty()) {
         metadata << "\n[dependencies]\n";
         for (const auto& [name, spec] : m.deps) {

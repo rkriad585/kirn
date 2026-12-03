@@ -72,6 +72,8 @@ struct Manifest {
     std::vector<std::string> authors;
     std::vector<std::string> tags;
     std::vector<std::string> keywords;
+    std::map<std::string, std::vector<std::string>> features;
+    std::map<std::string, std::string> entryPoints;
     bool gitignore = true;
     bool gitkeep = false;
     std::vector<std::string> gitIgnoreExtra;

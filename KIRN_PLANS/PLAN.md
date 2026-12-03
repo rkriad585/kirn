@@ -1119,6 +1119,11 @@ The release job now emits and verifies `SHA256SUMS`, retains the installer’s
 `checksums.txt` compatibility alias, and requests artifact provenance
 attestation with `actions/attest`. The checksum block was executed locally for
 both valid and tampered inputs; tampering was rejected.
+The package manifest now round-trips optional `[features]` groups and
+`[entry_points]` declarations, and `kirn publish` carries both sections into
+deterministic `kirn.package.v1` metadata. The cross-platform CJE harness asserts
+that metadata survives publication while the existing package gate continues
+to cover checksum rejection and private-registry installation.
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 

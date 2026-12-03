@@ -291,6 +291,29 @@ Manifest readManifest(const fs::path& dir) {
         m.deps[name] = e;
     }
     for (const auto& [key, value] : d.kv) {
+        if (key.rfind("features.", 0) == 0) {
+            std::string raw = value;
+            size_t a = raw.find('['), b = raw.rfind(']');
+            if (a == std::string::npos || b == std::string::npos || b <= a) continue;
+            std::string body = raw.substr(a + 1, b - a - 1), cur;
+            bool quoted = false;
+            std::vector<std::string> values;
+            for (char c : body) {
+                if (c == '"') quoted = !quoted;
+                if (c == ',' && !quoted) {
+                    std::string item = kirn::tomlmini::strip(cur);
+                    if (!item.empty()) values.push_back(kirn::tomlmini::unquote(item));
+                    cur.clear();
+                } else cur += c;
+            }
+            std::string item = kirn::tomlmini::strip(cur);
+            if (!item.empty()) values.push_back(kirn::tomlmini::unquote(item));
+            m.features[key.substr(9)] = std::move(values);
+        } else if (key.rfind("entry_points.", 0) == 0) {
+            m.entryPoints[key.substr(13)] = kirn::tomlmini::unquote(value);
+        }
+    }
+    for (const auto& [key, value] : d.kv) {
         const std::string prefix = "foreign.";
         if (key.rfind(prefix, 0) == 0)
             m.foreign[key.substr(prefix.size())] = kirn::tomlmini::unquote(value);
@@ -329,6 +352,16 @@ void writeManifest(const fs::path& dir, const Manifest& m) {
     if (!m.tags.empty()) o << "tags = " << tomlArray(m.tags) << "\n";
     if (!m.keywords.empty())
         o << "keywords = " << tomlArray(m.keywords) << "\n";
+    if (!m.features.empty()) {
+        o << "\n[features]\n";
+        for (const auto& [name, values] : m.features)
+            o << name << " = " << tomlArray(values) << "\n";
+    }
+    if (!m.entryPoints.empty()) {
+        o << "\n[entry_points]\n";
+        for (const auto& [name, path] : m.entryPoints)
+            o << name << " = " << kirn::tomlmini::quote(path) << "\n";
+    }
     if (!m.gitignore || m.gitkeep || !m.gitIgnoreExtra.empty()) {
         o << "\n[git]\n";
         if (!m.gitignore) o << "gitignore = false\n";

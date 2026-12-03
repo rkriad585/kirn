@@ -35,6 +35,13 @@ def main() -> int:
         root = Path(raw)
         run(kirn, root, "new", "pat", "greet")
         pat = root / "greet"
+        manifest = pat / "kirn.toml"
+        manifest.write_text(
+            manifest.read_text(encoding="utf-8")
+            + '\n[features]\ndefault = ["core"]\nfull = ["core", "docs"]\n'
+            + '\n[entry_points]\nhello = "code/pin.kn"\n',
+            encoding="utf-8",
+        )
         (pat / "code" / "pin.kn").write_text(
             'pub fn hello(who: Str) -> Str { return "hello " + who + "!"; }\n',
             encoding="utf-8",
@@ -50,6 +57,11 @@ def main() -> int:
         artifacts = sorted(cache.glob("*.pat"))
         if len(artifacts) != 1:
             raise RuntimeError(f"expected one published .pat, found {artifacts}")
+        metadata = Path(str(artifacts[0]) + ".toml").read_text(encoding="utf-8")
+        if '[features]' not in metadata or 'default = ["core"]' not in metadata:
+            raise RuntimeError("published metadata lost package features")
+        if '[entry_points]' not in metadata or 'hello = "code/pin.kn"' not in metadata:
+            raise RuntimeError("published metadata lost package entry points")
 
         run(kirn, root, "new", "consumer")
         consumer = root / "consumer"

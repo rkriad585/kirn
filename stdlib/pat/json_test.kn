@@ -17,5 +17,13 @@ fn main() -> none {
     print("N4", back["nested"]["k"]);
     print("N5", back["list"].len());
     print("N6", back["list"][2]);
+    pretty = json.dumps_pretty(o);
+    assert(pretty.contains("\n"));
+    assert(pretty.contains("  \"name\": \"kirn\""));
+    path = ".json_phase5_test.json";
+    json.dumps_to_file(path, o);
+    from_file = json.loads_from_file(path);
+    assert_eq(from_file["nested"]["k"], "v");
+    json.dumps_pretty_to_file(path, o);
     print("json_test ok");
 }

@@ -743,6 +743,8 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > the planned bigint substrate.
 > **5b `csv` = `[DONE]`** with quoted fields, escaped quotes, embedded newlines,
 > configurable separators, reader iteration, and writer generation.
+> **5d `json` = `[DONE]`** for additive pretty-print and file helper APIs; compact
+> native dumps and the existing recursive parser remain unchanged.
 
 **Goal:** binary + integrity/security primitives (Python `base64/hashlib/hmac/
 secrets/binascii`, Go `encoding/base64/encoding/hex/hash/crypto`, Ruby

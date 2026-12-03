@@ -8,6 +8,7 @@
 import pat.codec as codec;
 import bytes as byte_ops;
 import reflect;
+import pat.io as fileio;
 
 # Writer/reader helpers use Kirn's structural file interface. Any value with
 # `write(Str)` or `read()` is accepted, so these also work with buffered or
@@ -20,6 +21,28 @@ priv_dumps = json.dumps;
 # Serialize a value to a JSON string (native dumper; structs/enums -> null).
 pub fn dumps(v) -> Str {
     return priv_dumps(v);
+}
+
+# Human-readable JSON with two-space nesting. Compact dumps remains the default
+# and continues to use the native serializer.
+pub fn dumps_pretty(v: any) -> Str { return render_pretty(v, 0); }
+
+pub fn loads_from_file(path: Str) -> any {
+    return loads(fileio.read_file(path));
+}
+
+pub fn dumps_to_file(path: Str, v: any) -> none {
+    f = fileio.open_mode(path, "w");
+    f.write(dumps(v));
+    f.close();
+    return none;
+}
+
+pub fn dumps_pretty_to_file(path: Str, v: any) -> none {
+    f = fileio.open_mode(path, "w");
+    f.write(dumps_pretty(v));
+    f.close();
+    return none;
 }
 
 # Serialize any value, struct/enum fields included, to a JSON string.
@@ -101,6 +124,38 @@ fn render_map(v: dict) -> Str {
         out = out + quote(Str(key)) + ":" + render(v[key]);
     }
     return out + "}";
+}
+
+fn indent(n: Int) -> Str {
+    out = "";
+    i = 0;
+    while i < n { out = out + "  "; i = i + 1; }
+    return out;
+}
+
+fn render_pretty(v: any, depth: Int) -> Str {
+    k = reflect.kind_of(v);
+    if k != "list" and k != "dict" { return render(v); }
+    if k == "list" {
+        if v.len() == 0 { return "[]"; }
+        var out = "[\n";
+        var i = 0;
+        for e in v {
+            if i > 0 { out = out + ",\n"; }
+            out = out + indent(depth + 1) + render_pretty(e, depth + 1);
+            i = i + 1;
+        }
+        return out + "\n" + indent(depth) + "]";
+    }
+    if v.len() == 0 { return "{}"; }
+    var out = "{\n";
+    var i = 0;
+    for key in v {
+        if i > 0 { out = out + ",\n"; }
+        out = out + indent(depth + 1) + quote(Str(key)) + ": " + render_pretty(v[key], depth + 1);
+        i = i + 1;
+    }
+    return out + "\n" + indent(depth) + "}";
 }
 
 fn quote(s: Str) -> Str {

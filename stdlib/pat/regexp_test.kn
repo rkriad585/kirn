@@ -15,6 +15,12 @@ fn main() -> none {
     assert(regexp.contains("hello 123", "[0-9]+"));
     assert_eq(regexp.replace("banana", "a+", "o"), "bonono");
     assert_eq(regexp.split("a,b;c", "[,;]").len(), 3);
+    p = regexp.compile("[0-9]+");
+    m = p.search("id 123");
+    assert_eq(m.span(), [3, 6]);
+    assert_eq(m.group(), "123");
+    assert_eq(p.findall("a1 b22"), ["1", "22"]);
+    assert_eq(p.sub("a1", "x"), "ax");
 
     print("regexp_test ok");
 }

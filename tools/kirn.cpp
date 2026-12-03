@@ -495,6 +495,100 @@ bool writeSha256Sidecar(const fs::path& artifact, const fs::path& sidecar) {
     return static_cast<bool>(out);
 }
 
+// Package a successful application build into the same small installer
+// contract used by release CI. `kirn build --install --result DIR` deliberately
+// packages only the produced executable; the runtime is already embedded or
+// statically linked by the compiler backend.
+int packageBuildArtifact(const std::vector<std::string>& args) {
+    bool release = false;
+    std::string target;
+    std::string output;
+    std::string result;
+    std::string positional;
+    for (size_t i = 1; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--release" || a == "-r") release = true;
+        else if (a == "--target" && i + 1 < args.size()) target = args[++i];
+        else if (a.rfind("--target=", 0) == 0) target = a.substr(9);
+        else if (a == "-o" && i + 1 < args.size()) output = args[++i];
+        else if (a.rfind("--output=", 0) == 0) output = a.substr(9);
+        else if (a == "--result" && i + 1 < args.size()) result = args[++i];
+        else if (a.rfind("--result=", 0) == 0) result = a.substr(9);
+        else if (a[0] != '-' && positional.empty()) positional = a;
+    }
+    if (target.empty()) target = std::getenv("KIRN_TARGET") && *std::getenv("KIRN_TARGET")
+                                  ? std::getenv("KIRN_TARGET") : hostTarget();
+
+    std::string name;
+    if (fs::is_regular_file(positional) && fs::path(positional).extension() == ".kn")
+        name = fs::path(positional).stem().string();
+    else {
+        Manifest m = readManifest(".");
+        name = m.name;
+    }
+    if (name.empty()) {
+        std::cerr << "kirn build --install: cannot determine application name\n";
+        return 1;
+    }
+    const std::string suffix = target.rfind("windows-", 0) == 0 ? ".exe" : "";
+    fs::path artifact = output.empty()
+                            ? fs::path("build") / (release ? "release" : "debug") /
+                                  target / (name + suffix)
+                            : fs::path(output);
+    if (!fs::is_regular_file(artifact)) {
+        std::cerr << "kirn build --install: build artifact not found: "
+                  << artifact << "\n";
+        return 1;
+    }
+    fs::path resultDir = result.empty() ? fs::path("build") / (release ? "release" : "debug")
+                                        : fs::path(result);
+    std::error_code ec;
+    fs::create_directories(resultDir, ec);
+    if (ec) {
+        std::cerr << "kirn build --install: cannot create result directory: "
+                  << ec.message() << "\n";
+        return 1;
+    }
+    const std::string archiveName = artifact.stem().string() + "-" + target +
+                                    (target.rfind("windows-", 0) == 0 ? ".zip" : ".tar.gz");
+    const fs::path archive = resultDir / archiveName;
+    auto quote = [](const std::string& value) {
+#ifdef _WIN32
+        return std::string("\"") + value + "\"";
+#else
+        return shellQuote(value);
+#endif
+    };
+    std::string command;
+#ifdef _WIN32
+    command = "cd /d " + quote(fs::absolute(artifact.parent_path()).string()) +
+              " && cmake -E tar cf " + quote(fs::absolute(archive).string()) +
+              " --format=zip " + quote(artifact.filename().string());
+#else
+    command = "tar -czf " + quote(fs::absolute(archive).string()) +
+              " -C " + quote(fs::absolute(artifact.parent_path()).string()) +
+              " " + quote(artifact.filename().string());
+#endif
+    if (std::system(command.c_str()) != 0) {
+        std::cerr << "kirn build --install: archive creation failed\n";
+        return 1;
+    }
+    std::string digest;
+    if (!sha256File(archive, digest)) {
+        std::cerr << "kirn build --install: cannot hash archive\n";
+        return 1;
+    }
+    std::ofstream sums(resultDir / "SHA256SUMS", std::ios::trunc);
+    if (!sums) {
+        std::cerr << "kirn build --install: cannot write SHA256SUMS\n";
+        return 1;
+    }
+    sums << digest << "  " << archive.filename().string() << "\n";
+    std::cout << "installer " << archive << "\nSHA256SUMS "
+              << (resultDir / "SHA256SUMS") << "\n";
+    return 0;
+}
+
 bool verifySha256Sidecar(const fs::path& artifact) {
     const fs::path sidecar = fs::path(artifact.string() + ".sha256");
     std::ifstream in(sidecar);
@@ -2852,7 +2946,11 @@ int main(int argc, char** argv) {
         if (cmd == "r") compilerArgs.push_back("run");
         else compilerArgs.push_back(cmd);
         compilerArgs.insert(compilerArgs.end(), args.begin() + 1, args.end());
-        return delegateToKirnc(compilerArgs);
+        const int rc = delegateToKirnc(compilerArgs);
+        if (rc != 0 || cmd != "build" ||
+            std::find(args.begin(), args.end(), "--install") == args.end())
+            return rc;
+        return packageBuildArtifact(args);
     }
 
     if ((cmd == "run" || cmd == "r") && !args.empty()) {

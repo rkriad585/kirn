@@ -725,6 +725,10 @@ in direct gate execution, so this phase is intentionally not marked complete.
 The compiler driver now accepts `--static` and propagates it through the GNU
 and MSVC link paths; a real static artifact still depends on static OpenSSL,
 zlib, and SQLite development libraries being present on the build host.
+The user-facing driver also packages successful builds with
+`kirn build --install --result DIR`, producing a target archive and
+`SHA256SUMS`; universal2 merging and the remaining cross-host release checks
+are still open.
 
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.

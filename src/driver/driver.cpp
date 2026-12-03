@@ -4533,6 +4533,9 @@ int cmdBuild(const std::vector<std::string>& args, size_t from) {
         else if (a.rfind("--include-dir=", 0) == 0) opts.foreignIncludeDirs.push_back(a.substr(14));
         else if (a == "--asan") opts.asan = true;
         else if (a == "--static") opts.staticLink = true;
+        else if (a == "--install") opts.installArtifact = true;
+        else if (a == "--result" && i + 1 < args.size()) opts.resultPath = args[++i];
+        else if (a.rfind("--result=", 0) == 0) opts.resultPath = a.substr(9);
         else if (a.rfind("--target=", 0) == 0)
             opts.target = a.substr(9);
         else if (a == "--target" && i + 1 < args.size())
@@ -4698,7 +4701,7 @@ void usage() {
         << "  kirn sync|update|remove <name>   manage project dependencies\n"
         << "  kirn clone <repo>                clone a repository\n"
         << "  kirn build [file.kn|pat]         compile or package a project\n"
-        << "      flags: --debug --release --target <triple> --native --asan --static -S -O -o <path>\n"
+        << "      flags: --debug --release --target <triple> --native --asan --static --install --result <dir> -S -O -o <path>\n"
         << "  kirn publish                     package, cache, and checksum a pat\n"
         << "  kirn targets                     list supported target triples\n"
         << "  kirn doc <pat|dir>               serve generated API docs\n"

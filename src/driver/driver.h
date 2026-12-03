@@ -100,8 +100,10 @@ struct BuildOpts {
     bool native_ = false;
     bool asan = false;
     bool staticLink = false;
+    bool installArtifact = false;
     std::string target;
     std::string outPath;
+    std::string resultPath;
     std::string defaultOut;
     std::vector<std::string> foreignLibs;
     std::vector<std::string> foreignLinkFlags;

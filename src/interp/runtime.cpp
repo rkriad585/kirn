@@ -14903,6 +14903,17 @@ void Interpreter::enableVm() {
     };
     vmProg_ = std::make_unique<vm::CompileResult>(
         vm::compileProgram(program_->body, mainFn, uf, bi, mod));
+    for (auto& function : vmProg_->prog.funcs) {
+        auto targets = std::make_shared<std::vector<const Stmt*>>(function.code.size(), nullptr);
+        for (size_t ip = 0; ip < function.code.size(); ++ip) {
+            const auto& ins = function.code[ip];
+            if (ins.op != vm::OP_CALL_NAME || ins.a < 0 ||
+                static_cast<size_t>(ins.a) >= function.strConsts.size()) continue;
+            auto found = funcs_.find(function.strConsts[static_cast<size_t>(ins.a)]);
+            if (found != funcs_.end()) (*targets)[ip] = found->second;
+        }
+        function.callTargets = std::move(targets);
+    }
     vmProfileEnabled_ = envGet("KIRN_VM_PROFILE") != nullptr;
     vmJitEnabled_ = envGet("KIRN_VM_JIT") != nullptr;
     if (const char* configured = envGet("KIRN_VM_HOT_THRESHOLD")) {
@@ -15625,7 +15636,12 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                 for (int32_t i = ins.b - 1; i >= 0; --i) args[(size_t)i] = pop().take();
                 Value callee;
                 if (const Value* v = env->find(n)) callee = *v;
-                else if (funcs_.count(n)) {
+                else if (vf.callTargets && (pc - 1) < vf.callTargets->size() &&
+                         (*vf.callTargets)[pc - 1]) {
+                    callee.k = VK::Fn;
+                    callee.fn = (*vf.callTargets)[pc - 1];
+                    callee.env = globals_;
+                } else if (funcs_.count(n)) {
                     callee.k = VK::Fn;
                     callee.fn = funcs_[n];
                     callee.env = globals_;

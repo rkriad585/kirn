@@ -957,6 +957,8 @@ remains unchanged.
 After publication, the quickened stream is read through an atomic shared-pointer snapshot, so hot
 calls no longer reacquire the profiling mutex; the VM differential gate and benchmark harness cover
 the lock-free steady state.
+Named VM call sites also precompute their global function target; environment bindings are still
+resolved first, so the cache removes repeated global lookup without changing shadowing semantics.
 Struct and heap method dispatch now caches the resolved method and defining
 environment by `{type, method}` after the first lookup, while retaining the existing
 reverse-implementation precedence and dynamic fallback behavior.

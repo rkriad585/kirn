@@ -163,6 +163,10 @@ struct VmFunction {
     // Published by the optional VM baseline tier. Atomic shared_ptr free
     // functions make hot calls lock-free after the first quickening.
     mutable std::shared_ptr<const std::vector<Ins>> quickenedCode;
+    // Per-instruction target cache for OP_CALL_NAME. A lexical/environment
+    // binding is still checked first; these entries cache only the global
+    // named-function fallback.
+    std::shared_ptr<const std::vector<const ast::Stmt*>> callTargets;
 };
 
 struct VmProgram {

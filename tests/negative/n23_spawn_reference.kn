@@ -1,0 +1,9 @@
+# expect: cannot pass &Int64 to 'spawn': reference is not sendable
+fn consume(p: &Int) -> none {
+    print(*p);
+}
+
+fn main() -> none {
+    x = 7;
+    spawn consume(&x);
+}

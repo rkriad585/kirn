@@ -1020,6 +1020,9 @@ and floating-atomic updates through `WaitGroup.go`.
 `tests/vm_parity/repr_depth.kn` verifies a 256-level acyclic list renders safely with truncation.
 The local TSan corpus (`scripts/tsanall.sh`) passed all 91 examples with no race or lock-order
 reports, including `91_10k_crawler.kn`; the dedicated `sync_m9.kn` fixture also passes under TSan.
+The compile-time sendability checker now has a dedicated negative regression for references
+crossing `spawn`: `tests/negative/n23_spawn_reference.kn` is included in gate 3, which reports
+23 passing diagnostics and prevents thread-foreign borrows from entering the worker runtime.
 With `--gc`, cycle collection now also runs after a coarse allocation threshold (256 heap
 allocations), serialized by the interpreter's GC mutex so concurrent workers cannot overlap graph
 scans. Explicit `gc_collect()` remains supported. `tests/vm_parity/gc_periodic.kn` and

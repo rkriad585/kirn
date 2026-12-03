@@ -1,0 +1,45 @@
+# stdlib/pat/bytes.kn - ergonomic facade over the native bytes substrate.
+# The substrate owns storage and bulk operations; this module only supplies
+# stable, discoverable names for standard-library consumers.
+import bytes;
+
+priv_new = bytes.new;
+priv_from_str = bytes.from_str;
+priv_to_str = bytes.to_str;
+priv_len = bytes.len;
+priv_get = bytes.get;
+priv_slice = bytes.slice;
+priv_concat = bytes.concat;
+priv_hex = bytes.hex;
+priv_unhex = bytes.unhex;
+
+pub fn new(cap: Int=0) -> bytes { return priv_new(cap); }
+pub fn from_str(s: Str) -> bytes { return priv_from_str(s); }
+pub fn from_list(xs: list) -> bytes { return priv_new(xs); }
+pub fn to_str(b: bytes) -> Str { return priv_to_str(b); }
+pub fn len(b: bytes) -> Int { return priv_len(b); }
+pub fn get(b: bytes, i: Int) -> Int { return priv_get(b, i); }
+pub fn slice(b: bytes, i: Int, j=none) -> bytes {
+    if j is none { return priv_slice(b, i); }
+    return priv_slice(b, i, j);
+}
+pub fn concat(a: bytes, b: bytes) -> bytes { return priv_concat(a, b); }
+pub fn hex(b: bytes) -> Str { return priv_hex(b); }
+pub fn unhex(s: Str) -> bytes { return priv_unhex(s); }
+
+pub fn to_list(b: bytes) -> list {
+    out = [];
+    i = 0;
+    while i < len(b) { out.append(get(b, i)); i = i + 1; }
+    return out;
+}
+
+pub fn equals(a: bytes, b: bytes) -> Bool {
+    if len(a) != len(b) { return false; }
+    i = 0;
+    while i < len(a) {
+        if get(a, i) != get(b, i) { return false; }
+        i = i + 1;
+    }
+    return true;
+}

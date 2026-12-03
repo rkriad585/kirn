@@ -1,0 +1,16 @@
+# Tests for the Phase 4 bytes facade.
+import pat.bytes;
+
+fn main() -> none {
+    b = bytes.from_str("abc");
+    assert_eq(bytes.len(b), 3);
+    assert_eq(bytes.get(b, -1), 99);
+    assert_eq(bytes.to_str(bytes.slice(b, 1)), "bc");
+    assert_eq(bytes.to_str(bytes.concat(b, bytes.from_list([33]))), "abc!");
+    assert_eq(bytes.to_list(b), [97, 98, 99]);
+    assert(bytes.equals(b, bytes.from_str("abc")));
+    assert(not bytes.equals(b, bytes.from_str("abd")));
+    assert_eq(bytes.hex(b), "616263");
+    assert_eq(bytes.to_str(bytes.unhex("616263")), "abc");
+    print("bytes_test ok");
+}

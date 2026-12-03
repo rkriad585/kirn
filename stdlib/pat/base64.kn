@@ -1,0 +1,63 @@
+# stdlib/pat/base64.kn - RFC 4648 base64 string helpers.
+# The algorithm operates on native bytes so input/output conversion is explicit.
+import bytes;
+
+pub const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+pub const URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+fn alphabet(urlsafe: Bool) -> Str {
+    if urlsafe { return URL_ALPHABET; }
+    return ALPHABET;
+}
+
+fn symbol(table: Str, n: Int) -> Str { return table[n..n + 1]; }
+
+pub fn b64encode(data: Str, urlsafe=false) -> Str {
+    table = alphabet(urlsafe);
+    raw = bytes.Bytes(data);
+    out = "";
+    i = 0;
+    while i < bytes.len(raw) {
+        a = bytes.get(raw, i); i = i + 1;
+        b = 0; c = 0; have_b = false; have_c = false;
+        if i < bytes.len(raw) { b = bytes.get(raw, i); i = i + 1; have_b = true; }
+        if i < bytes.len(raw) { c = bytes.get(raw, i); i = i + 1; have_c = true; }
+        out = out + symbol(table, a // 4);
+        out = out + symbol(table, ((a % 4) * 16) + (b // 16));
+        if have_b { out = out + symbol(table, ((b % 16) * 4) + (c // 64)); }
+        else { out = out + "="; }
+        if have_c { out = out + symbol(table, c % 64); }
+        else { out = out + "="; }
+    }
+    return out;
+}
+
+fn value(table: Str, ch: Str) -> Int {
+    var i = 0;
+    while i < table.len() {
+        c = table[i..i + 1];
+        if c == ch { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+pub fn b64decode(data: Str, urlsafe=false) -> Str {
+    table = alphabet(urlsafe);
+    chars = data;
+    if chars.len() % 4 != 0 { panic("base64: invalid length"); }
+    raw = [];
+    i = 0;
+    while i < chars.len() {
+        a = value(table, chars[i..i + 1]); b = value(table, chars[i + 1..i + 2]);
+        c = 0; d = 0;
+        if a < 0 or b < 0 { panic("base64: invalid character"); }
+        if chars[i + 2..i + 3] != "=" { c = value(table, chars[i + 2..i + 3]); if c < 0 { panic("base64: invalid character"); } }
+        if chars[i + 3..i + 4] != "=" { d = value(table, chars[i + 3..i + 4]); if d < 0 { panic("base64: invalid character"); } }
+        raw.append((a * 4) + (b // 16));
+        if chars[i + 2..i + 3] != "=" { raw.append(((b % 16) * 16) + (c // 4)); }
+        if chars[i + 3..i + 4] != "=" { raw.append(((c % 4) * 64) + d); }
+        i = i + 4;
+    }
+    return bytes.to_str(bytes.Bytes(raw));
+}

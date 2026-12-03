@@ -1,0 +1,14 @@
+import pat.base64;
+
+fn main() -> none {
+    assert_eq(base64.b64encode(""), "");
+    assert_eq(base64.b64encode("f"), "Zg==");
+    assert_eq(base64.b64encode("fo"), "Zm8=");
+    assert_eq(base64.b64encode("foo"), "Zm9v");
+    assert_eq(base64.b64decode("Zg=="), "f");
+    assert_eq(base64.b64decode("Zm8="), "fo");
+    assert_eq(base64.b64decode("Zm9v"), "foo");
+    assert_eq(base64.b64encode("?", true), "Pw==");
+    assert_eq(base64.b64decode("Pw==", true), "?");
+    print("base64_test ok");
+}

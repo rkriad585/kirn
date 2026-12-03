@@ -730,7 +730,8 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 
 > **Status:** **4a `bytes` = `[DONE]`** (`stdlib/pat/bytes.kn` wraps the native bytes
 > substrate with conversions, slicing, concatenation, list conversion, equality, and
-> hex helpers). 4b–4f remain open and will be completed as separate verified increments.
+> hex helpers). **4b `base64` = `[DONE]`** for standard and URL-safe padded string
+> encode/decode over native bytes. 4c–4f remain open and will be completed separately.
 
 **Goal:** binary + integrity/security primitives (Python `base64/hashlib/hmac/
 secrets/binascii`, Go `encoding/base64/encoding/hex/hash/crypto`, Ruby

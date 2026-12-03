@@ -904,6 +904,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > **8a `bigint` = `[DONE]`** as a thin stdlib facade over the existing native arbitrary
 > integer substrate, covering construction, arithmetic, powers, gcd/lcm, mod inverse,
 > primality, comparison, and conversion.
+> **9a `zlib` = `[DONE]`** with native deflate/inflate, CRC-32, and Adler-32 helpers;
+> byte-oriented variants are included for binary callers.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

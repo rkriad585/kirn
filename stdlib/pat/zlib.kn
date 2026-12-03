@@ -1,0 +1,29 @@
+# stdlib/pat/zlib.kn - native deflate/inflate plus standard checksums.
+import compress as native_compress;
+import bytes;
+
+priv_deflate = native_compress.deflate;
+priv_inflate = native_compress.inflate;
+priv_crc32 = native_compress.crc32;
+
+pub fn compress(data: Str, level: Int=6) -> bytes {
+    return priv_deflate(bytes.from_str(data), level);
+}
+
+pub fn compress_bytes(data: bytes, level: Int=6) -> bytes { return priv_deflate(data, level); }
+pub fn decompress(data: bytes) -> Str { return bytes.to_str(priv_inflate(data)); }
+pub fn decompress_bytes(data: bytes) -> bytes { return priv_inflate(data); }
+pub fn crc32(data: Str) -> Int { return priv_crc32(data); }
+
+pub fn adler32(data: Str) -> Int {
+    var a = 1;
+    var b = 0;
+    raw = bytes.from_str(data);
+    i = 0;
+    while i < bytes.len(raw) {
+        a = (a + bytes.get(raw, i)) % 65521;
+        b = (b + a) % 65521;
+        i = i + 1;
+    }
+    return b * 65536 + a;
+}

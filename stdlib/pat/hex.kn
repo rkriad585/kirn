@@ -1,0 +1,13 @@
+# stdlib/pat/hex.kn - canonical lowercase hexadecimal helpers.
+# Encoding and decoding are delegated to the native bytes substrate.
+import bytes;
+
+priv_hex = bytes.hex;
+priv_unhex = bytes.unhex;
+priv_from_str = bytes.from_str;
+priv_to_str = bytes.to_str;
+
+pub fn encode(b: bytes) -> Str { return priv_hex(b); }
+pub fn decode(s: Str) -> bytes { return priv_unhex(s); }
+pub fn encode_str(s: Str) -> Str { return priv_hex(priv_from_str(s)); }
+pub fn decode_str(s: Str) -> Str { return priv_to_str(priv_unhex(s)); }

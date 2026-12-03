@@ -1,0 +1,10 @@
+import pat.hex;
+
+fn main() -> none {
+    assert_eq(hex.encode_str("abc"), "616263");
+    assert_eq(hex.decode_str("616263"), "abc");
+    b = bytes("\x00\xffA");
+    assert_eq(hex.encode(b), "00ff41");
+    assert_eq(hex.decode("00ff41").hex(), "00ff41");
+    print("hex_test ok");
+}

@@ -32,5 +32,20 @@ if ! "$KIRN" build --static -### "$ROOT/examples/01_hello.kn" >"$dry" 2>&1 ||
     report FAIL "static link command"
     exit 1
 fi
-report PASS "release archive + checksum + static command"
-echo "GATE RESULT: 1 passed, 0 failed, 0 hung"
+report PASS "static link command"
+
+# A failed child compiler must never wrap std::system's POSIX wait status to
+# shell exit 0. On hosts without static OpenSSL/zlib/SQLite archives, this
+# intentionally fails at the linker; the driver must still report nonzero.
+static_out="$TMP/static-build.out"
+set +e
+"$KIRN" build --release --static "$ROOT/examples/01_hello.kn" \
+    -o "$TMP/static-kirn" >"$static_out" 2>&1
+static_rc=$?
+set -e
+if grep -Eq 'cannot find -l(crypto|z|sqlite3)' "$static_out" && [ "$static_rc" -eq 0 ]; then
+    report FAIL "static compiler failure status" "linker failed but kirn returned 0"
+    exit 1
+fi
+report PASS "static compiler failure status" "exit=$static_rc"
+echo "GATE RESULT: 2 passed, 0 failed, 0 hung"

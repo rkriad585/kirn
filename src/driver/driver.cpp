@@ -4104,7 +4104,9 @@ int buildProgram(const std::string& name, const std::string& version,
         if (fastRc != 0) {
             std::cerr << "kirn build: cached-runtime compilation failed ("
                       << fastRc << ")\n";
-            return fastRc == 0 ? 1 : fastRc;
+            // std::system returns a POSIX wait status (256 for child exit 1);
+            // returning it directly can wrap to shell exit 0.
+            return 1;
         }
         if (!cachedArtifact.empty()) {
             std::error_code cacheEc;
@@ -4166,7 +4168,7 @@ int buildProgram(const std::string& name, const std::string& version,
             if (nativeRc != 0) {
                 std::cerr << "kirn build: cross-compilation failed ("
                           << nativeRc << ")\n";
-                return nativeRc == 0 ? 1 : nativeRc;
+                return 1;
             }
             std::cout << "built " << outName << "\n";
             return 0;
@@ -4226,7 +4228,7 @@ int buildProgram(const std::string& name, const std::string& version,
                 std::cerr << "kirn build: "
                           << (opts.emitAsm ? "assembly" : "object")
                           << " emission failed (" << stageRc << ")\n";
-                return stageRc == 0 ? 1 : stageRc;
+                return 1;
             }
             std::cout << "wrote " << (opts.emitAsm ? "assembly " : "object ")
                       << stageOut << "\n";

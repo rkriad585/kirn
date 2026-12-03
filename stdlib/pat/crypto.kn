@@ -1,0 +1,17 @@
+# stdlib/pat/crypto.kn - policy facade over the Phase-0 crypto substrate.
+# AES/ChaCha/RSA are intentionally not reimplemented here; they require native
+# constant-time primitives and the bigint substrate described by the plan.
+import crypto;
+
+pub fn digest(algo: Str, data: Str) -> bytes { return crypto.digest(algo, data); }
+pub fn hexdigest(algo: Str, data: Str) -> Str { return crypto.hexdigest(algo, data); }
+pub fn hmac(algo: Str, key: Str, data: Str) -> bytes {
+    return crypto.hmac(algo, key, data);
+}
+pub fn random_bytes(n: Int) -> bytes { return crypto.random_bytes(n); }
+pub fn constant_time_eq(a: Str, b: Str) -> Bool {
+    return crypto.constant_time_eq(a, b);
+}
+
+pub fn sha256(data: Str) -> Str { return crypto.sha256(data); }
+pub fn sha512(data: Str) -> Str { return crypto.sha512(data); }

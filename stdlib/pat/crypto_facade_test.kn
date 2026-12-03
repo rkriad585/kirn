@@ -1,0 +1,12 @@
+import pat.crypto;
+import bytes;
+
+fn main() -> none {
+    assert_eq(crypto.sha256("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert_eq(crypto.hexdigest("md5", "abc"), "900150983cd24fb0d6963f7d28e17f72");
+    assert_eq(bytes.len(crypto.digest("sha512", "abc")), 64);
+    assert_eq(bytes.hex(crypto.hmac("sha256", "key", "data")).len(), 64);
+    assert_eq(bytes.len(crypto.random_bytes(8)), 8);
+    assert(crypto.constant_time_eq("x", "x"));
+    print("crypto_facade_test ok");
+}

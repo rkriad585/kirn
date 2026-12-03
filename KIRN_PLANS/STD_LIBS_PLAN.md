@@ -738,6 +738,9 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > digest, hexdigest, and copy APIs. SHA-224/SHA-384 remain substrate follow-up work.
 > **4e `hmac`/`secrets` = `[DONE]`** with native HMAC, OS entropy, token bytes/hex/URL-safe
 > helpers, and constant-time comparison.
+> **4f `crypto` = `[PARTIAL]`** with a native-backed digest/HMAC/randomness facade;
+> AES/ChaCha and RSA remain blocked on dedicated native constant-time primitives and
+> the planned bigint substrate.
 
 **Goal:** binary + integrity/security primitives (Python `base64/hashlib/hmac/
 secrets/binascii`, Go `encoding/base64/encoding/hex/hash/crypto`, Ruby

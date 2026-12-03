@@ -715,6 +715,37 @@ jobs:
           pattern: kirn-*
           merge-multiple: true
 
+      - name: Build macOS universal2 assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The two native macOS jobs produce the slices; combine them only
+          # after both archives and raw executables have passed their own
+          # architecture checks. llvm-lipo is used on Ubuntu so publishing
+          # remains a single reproducible job.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends llvm
+          lipo="$(command -v llvm-lipo || find /usr/lib/llvm-* -type f -name llvm-lipo | head -1)"
+          [ -x "$lipo" ] || { echo "::error::llvm-lipo not found"; exit 1; }
+          for tool in kirn kirnc; do
+            "$lipo" -create "dist/${tool}-darwin-amd64" \
+              "dist/${tool}-darwin-arm64" \
+              -output "dist/${tool}-darwin-universal2"
+            chmod +x "dist/${tool}-darwin-universal2"
+            "$lipo" -info "dist/${tool}-darwin-universal2"
+          done
+
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tar -xzf dist/kirn-darwin-arm64.tar.gz -C "$work"
+          mv "$work/kirn-darwin-arm64" "$work/kirn-darwin-universal2"
+          stage="$work/kirn-darwin-universal2"
+          cp dist/kirn-darwin-universal2 "$stage/bin/kirn"
+          cp dist/kirnc-darwin-universal2 "$stage/bin/kirnc"
+          tar -czf dist/kirn-darwin-universal2.tar.gz \
+            -C "$work" kirn-darwin-universal2
+          ls -lh dist/*darwin-universal2*
+
       - name: Collect installers
         run: |
           set -euo pipefail

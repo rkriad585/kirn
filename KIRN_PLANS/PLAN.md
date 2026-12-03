@@ -731,6 +731,9 @@ The user-facing driver also packages successful builds with
 are still open.
 Portable Debug/Release Ninja presets and Windows-only Debug/Release MSVC
 presets are now checked into `CMakePresets.json`.
+The release publish job now combines the independently verified macOS Intel
+and ARM64 slices with `llvm-lipo` and publishes a `darwin-universal2` archive
+and raw tools.
 
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.

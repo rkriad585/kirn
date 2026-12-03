@@ -1234,6 +1234,13 @@ sidecar; the package gate verifies the index field.
 
 ## Phase 15 — Ecosystem & Release (v1.0 path)
 
+**Status: IN PROGRESS.** The package workflow is implemented and the Linux CJE gate now
+passes `kirn new → build → test → bench → publish → install → consume`, including
+deterministic metadata, entry points, private-registry resolution, checksum verification,
+and tamper rejection. The CI definition includes the same CJE harness on Ubuntu, macOS,
+and Windows. The phase remains open until hosted runs prove all three platforms and the
+adoption milestone (25+ real external projects) is evidenced.
+
 **Goal:** the "more and more important and useful thing" — real adoption infrastructure.
 
 ### 15.1 Package ecosystem hardening

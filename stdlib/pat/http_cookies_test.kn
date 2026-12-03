@@ -1,0 +1,17 @@
+import pat.http_cookies;
+
+fn main() -> none {
+    c = http_cookies.parse_cookie("sid=abc; theme=dark; spaced = yes");
+    assert_eq(c["sid"], "abc");
+    assert_eq(c["theme"], "dark");
+    assert_eq(c["spaced"], "yes");
+    header = http_cookies.set_cookie("sid", "abc", {"path": "/", "secure": true, "http_only": true, "max_age": 60});
+    assert(header.contains("sid=abc"));
+    assert(header.contains("Path=/"));
+    assert(header.contains("Secure"));
+    assert(header.contains("HttpOnly"));
+    assert_eq(http_cookies.guess_type("index.html"), "text/html");
+    assert_eq(http_cookies.guess_type("image.png"), "image/png");
+    assert_eq(http_cookies.guess_type("unknown.bin"), "application/octet-stream");
+    print("http_cookies_test ok");
+}

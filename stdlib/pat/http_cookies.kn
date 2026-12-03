@@ -1,0 +1,46 @@
+# stdlib/pat/http_cookies.kn - HTTP cookie and MIME conveniences.
+
+fn split_once(s: Str, needle: Str) -> list {
+    var i = 0;
+    while i < s.len() {
+        if s[i..i + 1] == needle { return [s[0..i], s[i + 1..s.len()]]; }
+        i = i + 1;
+    }
+    return [s, ""];
+}
+
+pub fn parse_cookie(header: Str) -> dict {
+    out = {};
+    for part in header.split(";") {
+        pair = split_once(part.trim(), "=");
+        if pair[0] != "" { out[pair[0].trim()] = pair[1].trim(); }
+    }
+    return out;
+}
+
+pub fn set_cookie(name: Str, value: Str, opts: dict={}) -> Str {
+    var out = name + "=" + value;
+    if "path" in opts { out = out + "; Path=" + Str(opts["path"]); }
+    if "domain" in opts { out = out + "; Domain=" + Str(opts["domain"]); }
+    if "max_age" in opts { out = out + "; Max-Age=" + Str(opts["max_age"]); }
+    if "same_site" in opts { out = out + "; SameSite=" + Str(opts["same_site"]); }
+    if "secure" in opts and opts["secure"] { out = out + "; Secure"; }
+    if "http_only" in opts and opts["http_only"] { out = out + "; HttpOnly"; }
+    return out;
+}
+
+pub fn guess_type(path: Str) -> Str {
+    p = path.lower();
+    if p.ends_with(".html") or p.ends_with(".htm") { return "text/html"; }
+    if p.ends_with(".css") { return "text/css"; }
+    if p.ends_with(".js") { return "application/javascript"; }
+    if p.ends_with(".json") { return "application/json"; }
+    if p.ends_with(".txt") { return "text/plain"; }
+    if p.ends_with(".xml") { return "application/xml"; }
+    if p.ends_with(".png") { return "image/png"; }
+    if p.ends_with(".jpg") or p.ends_with(".jpeg") { return "image/jpeg"; }
+    if p.ends_with(".gif") { return "image/gif"; }
+    if p.ends_with(".svg") { return "image/svg+xml"; }
+    if p.ends_with(".wasm") { return "application/wasm"; }
+    return "application/octet-stream";
+}

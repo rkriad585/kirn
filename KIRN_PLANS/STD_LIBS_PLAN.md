@@ -895,6 +895,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > encode/decode, and form-query encoding.
 > **7a `socket` = `[PARTIAL]`** with synchronous TCP Socket/Server wrappers and DNS
 > resolution over native `net`; timeout configuration and full network journey tests remain.
+> **7d cookies/mime = `[DONE]`** as the flat-import `pat.http_cookies` module, covering
+> cookie parsing/serialization and common extension-to-MIME lookup.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

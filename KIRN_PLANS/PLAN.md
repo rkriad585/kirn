@@ -734,6 +734,8 @@ presets are now checked into `CMakePresets.json`.
 The release publish job now combines the independently verified macOS Intel
 and ARM64 slices with `llvm-lipo` and publishes a `darwin-universal2` archive
 and raw tools.
+`installer.sh` prefers that universal2 archive on macOS and falls back to the
+architecture-specific archive for older releases.
 
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.

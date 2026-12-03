@@ -43,7 +43,13 @@ case "$machine" in
   x86_64|amd64) arch=amd64;; arm64|aarch64) arch=arm64;; *) die "unsupported CPU: $machine";;
 esac
 [ "$os" = android ] && [ "$arch" != arm64 ] && die "Termux source builds currently support arm64"
-target="$os-$arch"
+if [ "$os" = darwin ]; then
+  target=darwin-universal2
+  fallback_target="darwin-$arch"
+else
+  target="$os-$arch"
+  fallback_target=""
+fi
 
 # Termux uses Android's bionic libc and cannot execute the glibc Linux asset.
 # Build the same two release executables with Termux's native toolchain instead.
@@ -70,7 +76,13 @@ else tag=latest; base="https://github.com/$REPO/releases/latest/download"; fi
 fetch() { if command -v curl >/dev/null 2>&1; then curl --proto '=https' --tlsv1.2 -sSfL "$1" -o "$2"; elif command -v wget >/dev/null 2>&1; then wget -q "$1" -O "$2"; else die "need curl or wget"; fi; }
 sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else openssl dgst -sha256 "$1" | sed 's/^.*= *//'; fi; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT INT TERM
-archive="kirn-$target.tar.gz"; fetch "$base/$archive" "$tmp/$archive" || die "download failed: $base/$archive"
+archive="kirn-$target.tar.gz"
+if ! fetch "$base/$archive" "$tmp/$archive" 2>/dev/null; then
+  [ -n "$fallback_target" ] || die "download failed: $base/$archive"
+  target="$fallback_target"
+  archive="kirn-$target.tar.gz"
+  fetch "$base/$archive" "$tmp/$archive" || die "download failed: $base/$archive"
+fi
 if fetch "$base/checksums.txt" "$tmp/checksums.txt" 2>/dev/null; then
   expected=$(awk -v f="$archive" '$2 == f {print $1; exit}' "$tmp/checksums.txt")
   [ -z "$expected" ] || [ "$expected" = "$(sha256 "$tmp/$archive")" ] || die "checksum mismatch for $archive"

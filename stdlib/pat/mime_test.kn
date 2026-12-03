@@ -1,0 +1,16 @@
+import pat.mime;
+
+fn main() -> none {
+    assert_eq(mime.type_for_extension(".JSON"), "application/json");
+    assert_eq(mime.guess("assets/icon.svg"), "image/svg+xml");
+    assert_eq(mime.guess("README"), "application/octet-stream");
+    ct = mime.parse_content_type("multipart/form-data; boundary=abc; charset=utf-8");
+    assert_eq(ct["type"], "multipart/form-data");
+    assert_eq(ct["params"]["boundary"], "abc");
+    body = "--abc\r\nContent-Disposition: form-data; name=one\r\n\r\nfirst\r\n--abc\r\nContent-Disposition: form-data; name=two\r\n\r\nsecond\r\n--abc--\r\n";
+    parts = mime.parse_multipart(body, "abc");
+    assert_eq(parts.len(), 2);
+    assert_eq(parts[0]["headers"]["content-disposition"], "form-data; name=one");
+    assert_eq(parts[1]["body"], "second");
+    print("mime_test ok");
+}

@@ -1643,7 +1643,7 @@ pub fn process_time() -> Float { ... }
 **Must Follow:** each is additive and independently shippable; reuse lower pats; no new native surface unless justified.
 **Important Note:** long-lead — split across owners; `mem` helpers wrap the Phase-0 `Arena`.
 
-**Status:** `[IN PROGRESS]` — the `mem` increment is complete and committed; `sql`, `orm`, `mime`, and crypto completeness remain.
+**Status:** `[IN PROGRESS]` — the `mem` and pure-Kirn `mime` increments are complete and committed; `sql`, `orm`, and crypto completeness remain.
 
 ```kirn
 # stdlib/pat/mem_smoke_test.kn — Arena helpers over the Phase-0 arena

@@ -1,0 +1,62 @@
+# stdlib/pat/mime.kn - small, dependency-free MIME table and multipart parser.
+
+pub fn type_for_extension(ext: Str) -> Str {
+    e = ext.lower();
+    if e.starts_with(".") { e = e[1..e.len()]; }
+    if e == "html" or e == "htm" { return "text/html"; }
+    if e == "css" { return "text/css"; }
+    if e == "csv" { return "text/csv"; }
+    if e == "txt" or e == "log" { return "text/plain"; }
+    if e == "xml" { return "application/xml"; }
+    if e == "json" or e == "map" { return "application/json"; }
+    if e == "js" or e == "mjs" { return "text/javascript"; }
+    if e == "wasm" { return "application/wasm"; }
+    if e == "pdf" { return "application/pdf"; }
+    if e == "zip" { return "application/zip"; }
+    if e == "gz" or e == "gzip" { return "application/gzip"; }
+    if e == "tar" { return "application/x-tar"; }
+    if e == "png" { return "image/png"; }
+    if e == "jpg" or e == "jpeg" { return "image/jpeg"; }
+    if e == "gif" { return "image/gif"; }
+    if e == "svg" { return "image/svg+xml"; }
+    if e == "webp" { return "image/webp"; }
+    if e == "mp3" { return "audio/mpeg"; }
+    if e == "mp4" { return "video/mp4"; }
+    return "application/octet-stream";
+}
+
+pub fn guess(path: Str) -> Str {
+    parts = path.split(".");
+    if parts.len() < 2 { return "application/octet-stream"; }
+    return type_for_extension(Str(parts[parts.len() - 1]));
+}
+
+pub fn parse_content_type(value: Str) -> dict {
+    parts = value.split(";");
+    result = {"type": parts[0].trim().lower(), "params": {}};
+    for i in 1..parts.len() {
+        pair = Str(parts[i]).split("=");
+        if pair.len() >= 2 { result["params"][pair[0].trim().lower()] = pair[1].trim(); }
+    }
+    return result;
+}
+
+pub fn parse_multipart(body: Str, boundary: Str) -> list {
+    out = [];
+    marker = "--" + boundary;
+    for section in body.split(marker) {
+        part = Str(section).trim();
+        if part == "" or part == "--" { continue; }
+        if part.ends_with("--") { part = part[0..part.len() - 2].trim(); }
+        chunks = part.split("\r\n\r\n");
+        if chunks.len() < 2 { chunks = part.split("\n\n"); }
+        if chunks.len() < 2 { continue; }
+        headers = {};
+        for line in Str(chunks[0]).split("\n") {
+            at = line.find(":");
+            if at >= 0 { headers[line[0..at].trim().lower()] = line[at + 1..line.len()].trim(); }
+        }
+        out.append({"headers": headers, "body": Str(chunks[1]).trim()});
+    }
+    return out;
+}

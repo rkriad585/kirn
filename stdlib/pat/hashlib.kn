@@ -1,0 +1,33 @@
+# stdlib/pat/hashlib.kn - Python-like digest objects over the native crypto path.
+# Updates are accumulated in the object; final hashing remains native.
+import crypto;
+
+pub struct DigestHash {
+    var algo: Str;
+    var data: Str;
+
+    fn update(self, chunk: Str) -> none {
+        self.data = self.data + chunk;
+    }
+
+    fn hexdigest(self) -> Str {
+        return crypto.hexdigest(self.algo, self.data);
+    }
+
+    fn digest(self) -> bytes {
+        return crypto.digest(self.algo, self.data);
+    }
+
+    fn copy(self) -> DigestHash {
+        return DigestHash(algo: self.algo, data: self.data);
+    }
+}
+
+pub fn make(name: Str, data: Str="") -> DigestHash {
+    return DigestHash(algo: name, data: data);
+}
+
+pub fn md5(data: Str="") -> DigestHash { return make("md5", data); }
+pub fn sha1(data: Str="") -> DigestHash { return make("sha1", data); }
+pub fn sha256(data: Str="") -> DigestHash { return make("sha256", data); }
+pub fn sha512(data: Str="") -> DigestHash { return make("sha512", data); }

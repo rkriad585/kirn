@@ -734,6 +734,8 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > encode/decode over native bytes. 4c–4f remain open and will be completed separately.
 > **4c `hex` = `[DONE]`** with native-backed lowercase encode/decode and string
 > convenience helpers.
+> **4d `hashlib` = `[DONE]`** with native-backed MD5/SHA-1/SHA-256/SHA-512 update,
+> digest, hexdigest, and copy APIs. SHA-224/SHA-384 remain substrate follow-up work.
 
 **Goal:** binary + integrity/security primitives (Python `base64/hashlib/hmac/
 secrets/binascii`, Go `encoding/base64/encoding/hex/hash/crypto`, Ruby

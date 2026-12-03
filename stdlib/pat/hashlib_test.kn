@@ -1,0 +1,13 @@
+import pat.hashlib;
+
+fn main() -> none {
+    assert_eq(hashlib.sha256("abc").hexdigest(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    h = hashlib.make("sha256");
+    h.update("a"); h.update("bc");
+    assert_eq(h.hexdigest(), hashlib.sha256("abc").hexdigest());
+    copy = h.copy();
+    h.update("!");
+    assert_eq(copy.hexdigest(), hashlib.sha256("abc").hexdigest());
+    assert_eq(hashlib.sha512("abc").digest().len(), 64);
+    print("hashlib_test ok");
+}

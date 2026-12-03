@@ -780,6 +780,11 @@ architecture-specific archive for older releases.
 Target triples and compiler discovery are now implemented in the shared
 `src/build/toolchain.*` module; the driver retains compatibility façades while
 all compiler front ends use the same data-driven policy.
+The `10_matrix.sh` contract gate now pins the six-target release matrix,
+native-runner and cross-header verification steps, CMake presets, and the
+universal2/checksum installer contract. A hosted release run is still needed
+to prove the foreign toolchains actually produce those binaries; this Linux
+workspace has no GNU/Apple foreign toolchains for that final evidence.
 
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.
@@ -819,8 +824,9 @@ and multi-archive releases.
   using the GNU fallback path (zig was verified and abandoned — see above).
 - `--static`, universal2, and `--install --result build/release` produce the documented
   artifacts + `SHA256SUMS`.
-- CTest runs the full suite; GitHub Actions matrix adds a Linux + macOS job — currently only
-  Windows itself is built in CI.
+- CTest runs the full suite; the GitHub Actions release matrix covers Linux amd64/arm64,
+  macOS Intel/ARM64, and Windows amd64/ARM64. The remaining proof is a successful hosted
+  matrix run; local Linux cannot substitute for foreign linker/toolchain execution.
 
 ---
 

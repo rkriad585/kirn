@@ -335,7 +335,7 @@ if(WIN32)
 else()
         foreach(gate IN ITEMS 1_runall.sh 2_types.sh 3_negative.sh 4_vm_diff.sh 4_vm_fuzz.sh
                              5_conventions.sh 6_test.sh 7_pets.sh 8b_HIR.sh 9_MIR.sh
-                             10_release.sh)
+                             10_release.sh 10_matrix.sh)
         string(REPLACE ".sh" "" test_name "${gate}")
         add_test(NAME "kirn_${test_name}"
             COMMAND "${CMAKE_COMMAND}" -E env

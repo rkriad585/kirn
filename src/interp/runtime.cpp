@@ -10838,6 +10838,11 @@ static std::vector<std::string> magicMethodCandidates(const std::string& name) {
         }
         out.push_back("__" + dunder);
         out.push_back("__" + canonical + "__");
+        // Python's reflected protocol spells this family without the
+        // separator (`__rmatmul__`), while Kirn's canonical helper is
+        // `r_matmul`. Keep both spellings discoverable for trait dispatch.
+        if (canonical.rfind("r_", 0) == 0)
+            out.push_back("__r" + canonical.substr(2) + "__");
     }
     return out;
 }

@@ -918,6 +918,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > conditional blocks, and list iteration blocks.
 > **10b `html` = `[DONE]`** with pure-Kirn escaping/unescaping for `& < > " '` and
 > tag stripping.
+> **11a `sqlite` = `[DONE]`** with a DB-API-style Connection facade, parameterized
+> execute/query, query-one, changes/last-insert-id, close, and explicit transactions.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

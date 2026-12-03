@@ -11178,6 +11178,81 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                     }
                     return Value::none();
                 });
+            if (name == "exec_params")
+                return bind({"sql", "params"}, [](std::vector<Value>& a) -> Value {
+                    if (!a[0].sqlite || a[0].sqlite->closed)
+                        panicHere("sqlite exec on closed connection");
+                    auto* db = static_cast<sqlite3*>(a[0].sqlite->db);
+                    std::string sql = toStr(a.size() > 1 ? a[1] : Value::str(""));
+                    sqlite3_stmt* stmt = nullptr;
+                    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK)
+                        panicHere("sqlite.exec_params: " + std::string(sqlite3_errmsg(db)));
+                    auto bindValue = [&](int index, const Value& v) {
+                        int rc = SQLITE_ERROR;
+                        if (v.k == VK::None) rc = sqlite3_bind_null(stmt, index);
+                        else if (v.k == VK::Int) rc = sqlite3_bind_int64(stmt, index, v.i);
+                        else if (v.k == VK::Float) rc = sqlite3_bind_double(stmt, index, v.d);
+                        else if (v.k == VK::Bytes) rc = sqlite3_bind_blob(stmt, index, v.s.data(),
+                                                                           (int)v.s.size(), SQLITE_TRANSIENT);
+                        else rc = sqlite3_bind_text(stmt, index, toStr(v).c_str(), -1, SQLITE_TRANSIENT);
+                        if (rc != SQLITE_OK) panicHere("sqlite.exec_params: parameter binding failed");
+                    };
+                    if (a.size() > 2 && a[2].k == VK::List && a[2].vec) {
+                        for (size_t i = 0; i < a[2].vec->size(); ++i) bindValue((int)i + 1, (*a[2].vec)[i]);
+                    }
+                    int rc = sqlite3_step(stmt);
+                    if (rc != SQLITE_DONE) {
+                        std::string msg = sqlite3_errmsg(db); sqlite3_finalize(stmt);
+                        panicHere("sqlite.exec_params: " + msg);
+                    }
+                    sqlite3_finalize(stmt);
+                    return Value::integer(sqlite3_changes(db));
+                });
+            if (name == "query_params")
+                return bind({"sql", "params"}, [](std::vector<Value>& a) -> Value {
+                    if (!a[0].sqlite || a[0].sqlite->closed)
+                        panicHere("sqlite query on closed connection");
+                    auto* db = static_cast<sqlite3*>(a[0].sqlite->db);
+                    std::string sql = toStr(a.size() > 1 ? a[1] : Value::str(""));
+                    sqlite3_stmt* stmt = nullptr;
+                    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK)
+                        panicHere("sqlite.query_params: " + std::string(sqlite3_errmsg(db)));
+                    auto bindValue = [&](int index, const Value& v) {
+                        int rc = SQLITE_ERROR;
+                        if (v.k == VK::None) rc = sqlite3_bind_null(stmt, index);
+                        else if (v.k == VK::Int) rc = sqlite3_bind_int64(stmt, index, v.i);
+                        else if (v.k == VK::Float) rc = sqlite3_bind_double(stmt, index, v.d);
+                        else if (v.k == VK::Bytes) rc = sqlite3_bind_blob(stmt, index, v.s.data(),
+                                                                           (int)v.s.size(), SQLITE_TRANSIENT);
+                        else rc = sqlite3_bind_text(stmt, index, toStr(v).c_str(), -1, SQLITE_TRANSIENT);
+                        if (rc != SQLITE_OK) panicHere("sqlite.query_params: parameter binding failed");
+                    };
+                    if (a.size() > 2 && a[2].k == VK::List && a[2].vec) {
+                        for (size_t i = 0; i < a[2].vec->size(); ++i) bindValue((int)i + 1, (*a[2].vec)[i]);
+                    }
+                    Value rows = Value::list();
+                    int cols = sqlite3_column_count(stmt), rc;
+                    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+                        Value row = Value::tuple({});
+                        for (int i = 0; i < cols; ++i) {
+                            switch (sqlite3_column_type(stmt, i)) {
+                                case SQLITE_INTEGER: row.vec->push_back(Value::integer(sqlite3_column_int64(stmt, i))); break;
+                                case SQLITE_FLOAT: row.vec->push_back(Value::floating(sqlite3_column_double(stmt, i))); break;
+                                case SQLITE_NULL: row.vec->push_back(Value::none()); break;
+                                case SQLITE_BLOB: {
+                                    const void* p = sqlite3_column_blob(stmt, i); int n = sqlite3_column_bytes(stmt, i);
+                                    Value v = Value::str(std::string((const char*)p, (size_t)n)); v.k = VK::Bytes;
+                                    row.vec->push_back(std::move(v)); break;
+                                }
+                                default: row.vec->push_back(Value::str((const char*)sqlite3_column_text(stmt, i))); break;
+                            }
+                        }
+                        rows.vec->push_back(std::move(row));
+                    }
+                    if (rc != SQLITE_DONE) { std::string msg = sqlite3_errmsg(db); sqlite3_finalize(stmt); panicHere("sqlite.query_params: " + msg); }
+                    sqlite3_finalize(stmt);
+                    return rows;
+                });
             if (name == "query")
                 return bind({"sql"}, [](std::vector<Value>& a) -> Value {
                     if (!a[0].sqlite || a[0].sqlite->closed)

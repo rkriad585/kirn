@@ -1,0 +1,42 @@
+# stdlib/pat/sqlite.kn - DB-API-style facade over the native sqlite substrate.
+import sqlite as native_sqlite;
+
+pub struct Connection {
+    var db: any;
+
+    fn close(self) -> none { self.db.close(); }
+
+    fn execute(self, sql: Str, params: list=[]) -> Int {
+        return self.db.exec_params(sql, params);
+    }
+
+    fn query(self, sql: Str, params: list=[]) -> list {
+        return self.db.query_params(sql, params);
+    }
+
+    fn query_one(self, sql: Str, params: list=[]) -> any {
+        rows = self.query(sql, params);
+        if rows.len() == 0 { return none; }
+        return rows[0];
+    }
+
+    fn last_insert_id(self) -> Int { return self.db.last_insert_rowid(); }
+
+    fn changes(self) -> Int { return self.db.changes(); }
+
+    fn transaction(self, action: fn() -> any) -> any {
+        self.db.exec("BEGIN");
+        try {
+            result = action();
+            self.db.exec("COMMIT");
+            return result;
+        } catch e {
+            self.db.exec("ROLLBACK");
+            raise e;
+        }
+    }
+}
+
+pub fn connect(path: Str) -> Connection {
+    return Connection(db: native_sqlite.connect(path));
+}

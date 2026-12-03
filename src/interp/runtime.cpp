@@ -7400,6 +7400,56 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                     cap = std::min<size_t>(cap * 2, 64 * 1024 * 1024);
                 }
             });
+        if (name == "raw_deflate")
+            return biFn({"data", "level"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
+                std::string input = a.empty() ? "" : inputOf(a[0]);
+                int level = a.size() > 1 && a[1].k == VK::Int ? (int)a[1].i : 6;
+                if (level < 0 || level > 9) panicHere("compress.raw_deflate: bad level");
+                z_stream s{};
+                if (deflateInit2(&s, level, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY) != Z_OK)
+                    panicHere("compress.raw_deflate: initialization failed");
+                size_t cap = std::max<size_t>(256, (size_t)compressBound((uLong)input.size()));
+                std::string out(cap, '\0');
+                s.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(input.data()));
+                s.avail_in = (uInt)input.size();
+                int rc;
+                do {
+                    size_t used = s.total_out;
+                    if (used == out.size()) out.resize(out.size() * 2);
+                    s.next_out = reinterpret_cast<Bytef*>(out.data() + used);
+                    s.avail_out = (uInt)(out.size() - used);
+                    rc = deflate(&s, Z_FINISH);
+                } while (rc == Z_OK);
+                if (rc != Z_STREAM_END) { deflateEnd(&s); panicHere("compress.raw_deflate failed"); }
+                out.resize((size_t)s.total_out);
+                deflateEnd(&s);
+                return asBytes(std::move(out));
+            });
+        if (name == "raw_inflate")
+            return biFn({"data", "size"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
+                std::string input = a.empty() ? "" : inputOf(a[0]);
+                size_t cap = a.size() > 1 && a[1].k == VK::Int && a[1].i > 0
+                    ? (size_t)a[1].i : std::max<size_t>(256, input.size() * 4);
+                z_stream s{};
+                if (inflateInit2(&s, -15) != Z_OK) panicHere("compress.raw_inflate: initialization failed");
+                s.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(input.data()));
+                s.avail_in = (uInt)input.size();
+                std::string out(cap, '\0');
+                for (;;) {
+                    size_t used = s.total_out;
+                    s.next_out = reinterpret_cast<Bytef*>(out.data() + used);
+                    s.avail_out = (uInt)(out.size() - used);
+                    int rc = inflate(&s, Z_FINISH);
+                    if (rc == Z_STREAM_END) {
+                        out.resize((size_t)s.total_out); inflateEnd(&s); return asBytes(std::move(out));
+                    }
+                    if (rc != Z_BUF_ERROR && rc != Z_OK) break;
+                    if (cap >= 64 * 1024 * 1024) break;
+                    cap = std::min<size_t>(cap * 2, 64 * 1024 * 1024);
+                    out.resize(cap);
+                }
+                inflateEnd(&s); panicHere("compress.raw_inflate failed: invalid or truncated data");
+            });
         if (name == "crc32")
             return biFn({"data"}, [inputOf](std::vector<Value>& a) -> Value {
                 std::string input = a.empty() ? "" : inputOf(a[0]);

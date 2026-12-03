@@ -1,0 +1,57 @@
+# stdlib/pat/gzip.kn - RFC 1952 gzip framing over raw deflate.
+import compress as native_compress;
+import pat.bytes as byte_ops;
+import pat.io as fileio;
+
+priv_raw_deflate = native_compress.raw_deflate;
+priv_raw_inflate = native_compress.raw_inflate;
+priv_crc32 = native_compress.crc32;
+
+fn le32(n: Int) -> bytes {
+    return byte_ops.from_list([
+        n % 256,
+        (n // 256) % 256,
+        (n // 65536) % 256,
+        (n // 16777216) % 256
+    ]);
+}
+
+fn read_le32(data: bytes, i: Int) -> Int {
+    return byte_ops.get(data, i) +
+           256 * byte_ops.get(data, i + 1) +
+           65536 * byte_ops.get(data, i + 2) +
+           16777216 * byte_ops.get(data, i + 3);
+}
+
+pub fn compress(data: Str, level: Int=6) -> bytes {
+    raw = priv_raw_deflate(byte_ops.from_str(data), level);
+    header = byte_ops.from_list([31, 139, 8, 0, 0, 0, 0, 0, 0, 255]);
+    trailer = byte_ops.concat(le32(priv_crc32(data) % 4294967296),
+                              le32(data.len() % 4294967296));
+    return byte_ops.concat(byte_ops.concat(header, raw), trailer);
+}
+
+pub fn decompress(data: bytes) -> Str {
+    n = byte_ops.len(data);
+    if n < 18 { panic("gzip.decompress: truncated header"); }
+    if byte_ops.get(data, 0) != 31 or byte_ops.get(data, 1) != 139 or
+       byte_ops.get(data, 2) != 8 { panic("gzip.decompress: invalid header"); }
+    if byte_ops.get(data, 3) != 0 { panic("gzip.decompress: optional headers are unsupported"); }
+    raw = byte_ops.slice(data, 10, n - 8);
+    output = byte_ops.to_str(priv_raw_inflate(raw));
+    if (priv_crc32(output) % 4294967296) != read_le32(data, n - 8) or
+       (output.len() % 4294967296) != read_le32(data, n - 4) {
+        panic("gzip.decompress: checksum mismatch");
+    }
+    return output;
+}
+
+pub fn read_file(path: Str) -> Str {
+    return decompress(byte_ops.from_str(fileio.read_file(path)));
+}
+
+pub fn write_file(path: Str, data: Str, level: Int=6) -> none {
+    file = fileio.open_mode(path, "w");
+    file.write(byte_ops.to_str(compress(data, level)));
+    file.close();
+}

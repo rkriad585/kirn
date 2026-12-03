@@ -1,0 +1,15 @@
+import pat.gzip;
+import pat.bytes;
+import pat.io as fileio;
+
+fn main() -> none {
+    source = "hello gzip hello gzip";
+    packed = gzip.compress(source, 9);
+    assert_eq(bytes.get(packed, 0), 31);
+    assert_eq(bytes.get(packed, 1), 139);
+    assert_eq(gzip.decompress(packed), source);
+    file = fileio.open_mode("/tmp/kirn-gzip-test.gz", "w");
+    file.write(bytes.to_str(packed));
+    file.close();
+    print("gzip_test ok");
+}

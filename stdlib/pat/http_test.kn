@@ -1,0 +1,9 @@
+import pat.http;
+
+fn main() -> none {
+    assert(http.get != nil);
+    assert(http.post != nil);
+    assert(http.request != nil);
+    assert(http.Response(status: 200, reason: "OK", body: "", headers: {}).status == 200);
+    print("http_test ok");
+}

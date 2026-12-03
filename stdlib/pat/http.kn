@@ -1,0 +1,82 @@
+# stdlib/pat/http.kn - minimal HTTP/1.1 client over native net sockets.
+import net;
+import bytes as byte_ops;
+import pat.url as uri;
+
+pub struct Request {
+    var method: Str;
+    var url: Str;
+    var path: Str;
+    var body: Str;
+    var headers: dict;
+}
+
+pub struct Response {
+    var status: Int;
+    var reason: Str;
+    var body: Str;
+    var headers: dict;
+}
+
+fn header_block(raw: Str) -> list {
+    parts = raw.split("\r\n\r\n");
+    if parts.len() < 2 { parts = raw.split("\n\n"); }
+    return parts;
+}
+
+fn colon_at(s: Str) -> Int {
+    var i = 0;
+    while i < s.len() { if s[i..i + 1] == ":" { return i; } i = i + 1; }
+    return -1;
+}
+
+fn parse_response(raw: Str) -> Response {
+    parts = header_block(raw);
+    head = parts[0];
+    body = "";
+    var i = 1;
+    while i < parts.len() { if i > 1 { body = body + "\r\n\r\n"; } body = body + parts[i]; i = i + 1; }
+    lines = head.split("\r\n");
+    if lines.len() == 1 { lines = head.split("\n"); }
+    status_line = lines[0].split(" ");
+    status = 0;
+    reason = "";
+    if status_line.len() > 1 { status = Int(status_line[1]); }
+    if status_line.len() > 2 { reason = status_line[2..status_line.len()].join(" "); }
+    headers = {};
+    i = 1;
+    while i < lines.len() {
+        pair = lines[i].split(":");
+        at = colon_at(lines[i]);
+        if pair.len() >= 2 and at >= 0 { key = pair[0].trim().lower(); headers[key] = lines[i][at + 1..lines[i].len()].trim(); }
+        i = i + 1;
+    }
+    return Response(status: status, reason: reason, body: body, headers: headers);
+}
+
+pub fn request(method: Str, target: Str, body: Str="", headers: dict={}) -> Response {
+    u = uri.parse(target);
+    port = u.port;
+    if port == 0 { port = 80; }
+    address = u.host + ":" + Str(port);
+    d = net.tcp_connect(address);
+    path = u.path;
+    if path == "" { path = "/"; }
+    if u.query != "" { path = path + "?" + u.query; }
+    var wire = method + " " + path + " HTTP/1.1\r\nHost: " + u.host + "\r\nConnection: close\r\n";
+    if body != "" { wire = wire + "Content-Length: " + Str(body.len()) + "\r\n"; }
+    for key in headers { wire = wire + Str(key) + ": " + Str(headers[key]) + "\r\n"; }
+    wire = wire + "\r\n" + body;
+    net.tcp_write(d["fd"], wire);
+    var raw = "";
+    while true {
+        chunk = net.tcp_read(d["fd"], 65536);
+        if byte_ops.len(chunk) == 0 { break; }
+        raw = raw + byte_ops.to_str(chunk);
+    }
+    net.close(d["fd"]);
+    return parse_response(raw);
+}
+
+pub fn get(target: Str) -> Response { return request("GET", target, "", {}); }
+pub fn post(target: Str, body: Str) -> Response { return request("POST", target, body, {}); }

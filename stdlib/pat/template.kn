@@ -1,0 +1,81 @@
+# stdlib/pat/template.kn - deliberately small {{var}}/{{if}}/{{each}} renderer.
+# Compilation stores the source once; execution is pure over a caller context.
+
+pub struct Template {
+    var source: Str;
+    fn render(self, ctx: dict) -> Str { return render_compiled(self.source, ctx); }
+}
+
+fn lookup(ctx: dict, path: Str) -> any {
+    if path == "." {
+        if "item" in ctx { return ctx["item"]; }
+        return none;
+    }
+    parts = path.split(".");
+    var value = ctx;
+    i = 0;
+    while i < parts.len() {
+        key = parts[i];
+        if reflect.kind_of(value) != "dict" or not (key in value) { return none; }
+        value = value[key];
+        i = i + 1;
+    }
+    return value;
+}
+
+fn truthy(value) -> Bool {
+    kind = reflect.kind_of(value);
+    if kind == "none" { return false; }
+    if kind == "bool" { return value; }
+    if kind == "int" { return value != 0; }
+    if kind == "float" { return value != 0.0; }
+    if kind == "string" { return value != ""; }
+    if kind == "list" or kind == "dict" { return value.len() != 0; }
+    return true;
+}
+
+fn scope_with_item(ctx: dict, item) -> dict {
+    scope = {};
+    for key in ctx { scope[key] = ctx[key]; }
+    scope["item"] = item;
+    return scope;
+}
+
+fn render_compiled(tpl: Str, ctx: dict) -> Str {
+    var out = "";
+    var pos = 0;
+    while pos < tpl.len() {
+        var open = tpl[pos..tpl.len()].find("{{");
+        if open < 0 { out = out + tpl[pos..tpl.len()]; break; }
+        open = pos + open;
+        out = out + tpl[pos..open];
+        close_rel = tpl[open + 2..tpl.len()].find("}}");
+        if close_rel < 0 { panic("template: unterminated action"); }
+        close = open + 2 + close_rel;
+        tag = tpl[open + 2..close].trim();
+        if tag == "end" { panic("template: unexpected end"); }
+        if tag.starts_with("each ") or tag.starts_with("if ") {
+            end_rel = tpl[close + 2..tpl.len()].find("{{end}}");
+            if end_rel < 0 { panic("template: missing end"); }
+            body_start = close + 2;
+            body_end = close + 2 + end_rel;
+            body = tpl[body_start..body_end];
+            key = tag[3..tag.len()].trim();
+            if tag.starts_with("each ") { key = tag[5..tag.len()].trim(); }
+            value = lookup(ctx, key);
+            if tag.starts_with("each ") {
+                if reflect.kind_of(value) != "list" { panic("template: each expects a list"); }
+                for item in value { out = out + render_compiled(body, scope_with_item(ctx, item)); }
+            } else if truthy(value) { out = out + render_compiled(body, ctx); }
+            pos = body_end + 7;
+        } else {
+            value = lookup(ctx, tag);
+            if reflect.kind_of(value) != "none" { out = out + Str(value); }
+            pos = close + 2;
+        }
+    }
+    return out;
+}
+
+pub fn compile(tpl: Str) -> Template { return Template(source: tpl); }
+pub fn render(tpl: Str, ctx: dict) -> Str { return compile(tpl).render(ctx); }

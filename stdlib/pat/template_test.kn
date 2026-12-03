@@ -1,0 +1,11 @@
+import pat.template;
+
+fn main() -> none {
+    ctx = {"name": "Kirn", "show": true, "items": ["a", "b"], "user": {"id": 7}};
+    assert_eq(template.render("Hello {{name}}", ctx), "Hello Kirn");
+    assert_eq(template.render("{{if show}}yes{{end}}", ctx), "yes");
+    assert_eq(template.render("{{each items}}[{{.}}]{{end}}", ctx), "[a][b]");
+    compiled = template.compile("id={{user.id}}");
+    assert_eq(compiled.render(ctx), "id=7");
+    print("template_test ok");
+}

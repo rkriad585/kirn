@@ -914,6 +914,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > **9d `tar` = `[DONE]`** with POSIX ustar regular-file/directory parsing and writing,
 > octal checksum/size validation, 512-byte padding, safe relative paths, and compatibility
 > verified with Python `tarfile` and system `tar`.
+> **10a `template` = `[DONE]`** with compile-once Template values, variable/dotted lookup,
+> conditional blocks, and list iteration blocks.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

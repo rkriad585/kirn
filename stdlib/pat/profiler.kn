@@ -1,0 +1,26 @@
+# stdlib/pat/profiler.kn - lightweight CPU-time profiling for callable blocks.
+import pat.time as clock;
+
+pub struct Profile {
+    var result: any;
+    var calls: Int;
+    var cpu_seconds: Float;
+
+    fn value(self) -> any { return self.result; }
+    fn count(self) -> Int { return self.calls; }
+    fn seconds(self) -> Float { return self.cpu_seconds; }
+}
+
+pub fn run(f: fn() -> any, iterations: Int=1) -> Profile {
+    if iterations < 1 { raise("profiler: iterations must be positive"); }
+    start = clock.process_time();
+    result = none;
+    for _ in 0..iterations { result = f(); }
+    elapsed = clock.process_time() - start;
+    return Profile(result: result, calls: iterations, cpu_seconds: elapsed);
+}
+
+pub fn sample(f: fn() -> any) -> dict {
+    p = run(f, 1);
+    return {"result": p.value(), "calls": p.count(), "cpu_seconds": p.seconds()};
+}

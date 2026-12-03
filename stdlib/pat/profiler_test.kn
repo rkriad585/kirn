@@ -1,0 +1,18 @@
+import pat.profiler;
+
+fn work() -> Int {
+    total = 0;
+    for i in 0..1000 { total = total + i; }
+    return total;
+}
+
+fn main() -> none {
+    p = profiler.run(work, 3);
+    assert_eq(p.value(), 499500);
+    assert_eq(p.count(), 3);
+    assert(p.seconds() >= 0.0);
+    s = profiler.sample(work);
+    assert_eq(s["result"], 499500);
+    assert_eq(s["calls"], 1);
+    print("profiler_test ok");
+}

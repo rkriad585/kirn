@@ -1,0 +1,24 @@
+# stdlib/pat/benchmark.kn - quiet monotonic timing helpers.
+import pat.time as clock;
+
+pub fn realtime(f: fn() -> any) -> Float {
+    start = clock.monotonic();
+    f();
+    return Float(clock.monotonic() - start) / 1000.0;
+}
+
+pub fn measure(f: fn() -> any) -> Str {
+    return Str(realtime(f)) + "s";
+}
+
+# Entries are {name: Str, fn: fn()}; the result is [{name, seconds}].
+pub fn bm(fns: list) -> list {
+    out = [];
+    for entry in fns {
+        start = clock.monotonic();
+        entry["fn"]();
+        elapsed = Float(clock.monotonic() - start) / 1000.0;
+        out.append({"name": entry["name"], "seconds": elapsed});
+    }
+    return out;
+}

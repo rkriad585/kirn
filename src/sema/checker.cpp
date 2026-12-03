@@ -3954,6 +3954,11 @@ void Checker::checkStmt(const ast::Stmt& s) {
             checkBlock(s.body);
             pop();
             --loopDepth_;
+            if (!s.elseBody.empty()) {
+                push();
+                checkBlock(s.elseBody);
+                pop();
+            }
             break;
         }
 
@@ -3973,6 +3978,11 @@ void Checker::checkStmt(const ast::Stmt& s) {
             checkBlock(s.body);
             --loopDepth_;
             pop();
+            if (!s.elseBody.empty()) {
+                push();
+                checkBlock(s.elseBody);
+                pop();
+            }
             break;
         }
 

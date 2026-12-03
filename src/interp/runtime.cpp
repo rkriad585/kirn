@@ -9107,18 +9107,24 @@ void Interpreter::exec(const Stmt& s, Env env) {
         }
 
         case ast::StKind::While:
+            {
+            bool broke = false;
             while (truthyValue(eval(*s.exprs[0], env))) {
                 try {
                     execBlock(s.body, makeChild(env));
                 } catch (const SignalBreak& b) {
                     if (!b.label.empty() && b.label != s.label) throw;
+                    broke = true;
                     break;
                 } catch (const SignalContinue& c) {
                     if (!c.label.empty() && c.label != s.label) throw;
                     continue;
                 }
             }
+            if (!broke && !s.elseBody.empty())
+                execBlock(s.elseBody, makeChild(env));
             return;
+            }
 
         case ast::StKind::DoWhile:
             // `do { body } while cond ;` — body runs once, then cond decides.
@@ -9241,9 +9247,11 @@ void Interpreter::exec(const Stmt& s, Env env) {
                 const char* method = seq.k == VK::List ? "for_each_mut" : "for_each";
                 invokeMethod(parIterRes, method, {bodyFn}, {}, env,
                              s.span.line, s.span.col, nullptr);
+                if (!s.elseBody.empty()) execBlock(s.elseBody, makeChild(env));
                 return;
             }
             Value seq = eval(*s.exprs[0], env);
+            bool broke = false;
             iterateSeq(seq,
                        [&](Value& item, Env&) {
                            Env child = makeChild(env);
@@ -9254,6 +9262,7 @@ void Interpreter::exec(const Stmt& s, Env env) {
                            } catch (const SignalBreak& b) {
                                if (!b.label.empty() && b.label != s.label)
                                    throw;
+                               broke = true;
                                return false;
                            } catch (const SignalContinue& c) {
                                if (!c.label.empty() && c.label != s.label)
@@ -9262,6 +9271,8 @@ void Interpreter::exec(const Stmt& s, Env env) {
                            }
                        },
                        env);
+            if (!broke && !s.elseBody.empty())
+                execBlock(s.elseBody, makeChild(env));
             return;
         }
 

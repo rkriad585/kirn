@@ -897,6 +897,10 @@ struct Lowerer {
                 if (!s.exprs.empty()) w.cond = lower(*s.exprs[0]);
                 w.label = s.label;
                 w.body = lowerBlock(s.body);
+                if (!s.elseBody.empty()) {
+                    w.hasElse = true;
+                    w.otherwise = lowerBlock(s.elseBody);
+                }
                 return mk(StmtKind::While, sp, std::move(w));
             }
             case ast::StKind::DoWhile: {
@@ -920,6 +924,10 @@ struct Lowerer {
                 }
                 if (!s.exprs.empty()) f.iterable = lower(*s.exprs[0]);
                 f.body = lowerBlock(s.body);
+                if (!s.elseBody.empty()) {
+                    f.hasElse = true;
+                    f.otherwise = lowerBlock(s.elseBody);
+                }
                 popScope();
                 return mk(StmtKind::For, sp, std::move(f));
             }

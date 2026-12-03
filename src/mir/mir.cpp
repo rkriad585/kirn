@@ -1438,8 +1438,9 @@ struct Builder {
         setBlock(head);
         Value cond = p.cond ? lower(*p.cond) : NO_VALUE;
         BlockId body = fn->newBlock();
-        BlockId exit = fn->newBlock();
-        Inst c; c.op = Op::CondBr; c.condBlock = head; c.succ = body; c.elseSucc = exit;
+        BlockId normalExit = fn->newBlock();
+        BlockId breakExit = p.hasElse ? fn->newBlock() : normalExit;
+        Inst c; c.op = Op::CondBr; c.condBlock = head; c.succ = body; c.elseSucc = normalExit;
         c.span = sp(s.span);
         if (cond != NO_VALUE) {
             c.args = {cond};
@@ -1449,7 +1450,7 @@ struct Builder {
 
         LoopCtx lc;
         lc.continueTarget = head;
-        lc.breakTarget = exit;
+        lc.breakTarget = breakExit;
         lc.label = p.label;
         loops.push_back(lc);
         setBlock(body);
@@ -1457,7 +1458,13 @@ struct Builder {
         loops.pop_back();
         Inst back; back.op = Op::Br; back.succ = head; back.span = sp(s.span);
         emit(std::move(back));
-        setBlock(exit);
+        if (p.hasElse) {
+            setBlock(normalExit);
+            lowerStmts(p.otherwise.stmts);
+            Inst join; join.op = Op::Br; join.succ = breakExit; join.span = sp(s.span);
+            emit(std::move(join));
+        }
+        setBlock(breakExit);
     }
 
     void lowerFor(const hir::Stmt& s, const hir::payload::For& p) {
@@ -1474,13 +1481,14 @@ struct Builder {
             binds[p.binding] = b;
         }
         BlockId body = fn->newBlock();
-        BlockId exit = fn->newBlock();
-        Inst c; c.op = Op::CondBr; c.condBlock = head; c.succ = body; c.elseSucc = exit;
+        BlockId normalExit = fn->newBlock();
+        BlockId breakExit = p.hasElse ? fn->newBlock() : normalExit;
+        Inst c; c.op = Op::CondBr; c.condBlock = head; c.succ = body; c.elseSucc = normalExit;
         c.span = sp(s.span);
         emit(std::move(c));
         LoopCtx lc;
         lc.continueTarget = head;
-        lc.breakTarget = exit;
+        lc.breakTarget = breakExit;
         lc.label = p.label;
         loops.push_back(lc);
         setBlock(body);
@@ -1488,7 +1496,13 @@ struct Builder {
         loops.pop_back();
         Inst back; back.op = Op::Br; back.succ = head; back.span = sp(s.span);
         emit(std::move(back));
-        setBlock(exit);
+        if (p.hasElse) {
+            setBlock(normalExit);
+            lowerStmts(p.otherwise.stmts);
+            Inst join; join.op = Op::Br; join.succ = breakExit; join.span = sp(s.span);
+            emit(std::move(join));
+        }
+        setBlock(breakExit);
     }
 
     // -- functions --------------------------------------------------------

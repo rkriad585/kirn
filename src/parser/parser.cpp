@@ -1270,6 +1270,11 @@ ast::StmtP Parser::parseCompound() {
         s->exprs.push_back(parseExpr());
         s->body = parseBlock();
         endBlock();
+        if (atIdent("else")) {
+            advance();
+            s->elseBody = parseBlock();
+            endBlock();
+        }
         return s;
     }
 
@@ -1329,6 +1334,11 @@ ast::StmtP Parser::parseCompound() {
         s->exprs.push_back(parseExpr());
         s->body = parseBlock();
         endBlock();
+        if (atIdent("else")) {
+            advance();
+            s->elseBody = parseBlock();
+            endBlock();
+        }
         return s;
     }
 
@@ -1344,6 +1354,11 @@ ast::StmtP Parser::parseCompound() {
         s->exprs.push_back(parseExpr());
         s->body = parseBlock();
         endBlock();
+        if (atIdent("else")) {
+            advance();
+            s->elseBody = parseBlock();
+            endBlock();
+        }
         return s;
     }
 

@@ -399,13 +399,13 @@ covered; negative test for `yield` outside a match; examples `34_match_expr.kn`.
 
 ---
 
-## Phase SP-4 — English-Friendly Control Conventions & Alternatives — **[IN PROGRESS]**
+## Phase SP-4 — English-Friendly Control Conventions & Alternatives — **[DONE]**
 
-> **Status (2026-12-03):** `unless`, `until`, `each`, `when`, `otherwise`, and the `?.`
+> **Status (2026-12-03): DONE.** `unless`, `until`, `each`, `when`, `otherwise`, and the `?.`
 > optional-member spelling are implemented as contextual aliases and covered by
 > `tests/syntax/english_flow_ok.kn`. Existing `??`, `.?.`, `with`, and resource-scope behavior
-> remain intact. Python-style `for`/`while`-`else` completion semantics are still open and
-> keep this phase in progress.
+> remain intact. Python-style `for`/`while`-`else` completion semantics now flow through the
+> parser, checker, tree runtime, HIR, and MIR; loop `break` correctly skips the else arm.
 
 **Goal:** widen the approachable, word-based surface — the "more user- & English-friendly" ask —
 _without_ breaking or renaming the frozen keywords.

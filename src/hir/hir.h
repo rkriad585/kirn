@@ -327,12 +327,14 @@ struct Assign { ExprP target; ExprP value; };
 struct AugAssign { ExprP target; std::string op; ExprP value; };
 struct ExprStmt { ExprP value; };
 struct If { ExprP cond; Block then_; std::vector<Block> elifs; std::vector<ExprP> elifConds; Block otherwise; bool hasElse = false; };
-struct While { ExprP cond; Block body; std::string label; };
+struct While { ExprP cond; Block body; Block otherwise; bool hasElse = false; std::string label; };
 struct DoWhile { Block body; ExprP cond; std::string label; };
 struct For {
     Pattern pat;
     ExprP iterable;
     Block body;
+    Block otherwise;
+    bool hasElse = false;
     std::string label;
     DeclId binding = NO_DECL;     // the simple-binding fast case
 };

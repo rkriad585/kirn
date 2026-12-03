@@ -8,8 +8,13 @@ fn main() -> none {
     until ticks == 2 {
         ticks = ticks + 1;
     }
+    while ticks < 3 { ticks = ticks + 1; }
+    else { assert_eq(total, 1); total = total + 10; }
+    while true { break; }
+    else { assert(false); }
 
     each item in [1, 2, 3] { total = total + item; }
+    else { assert_eq(total, 17); total = total + 1; }
     when total {
         case 8 { total = total + 1; }
         otherwise { total = 0; }

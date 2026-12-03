@@ -6525,6 +6525,20 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                             out.push_back(Value::str(kv.first));
                 return Value::list(std::move(out));
             });
+        if (name == "apply")
+            return biFn({"decorator", "value", "args"},
+                        [this](std::vector<Value>& a) -> Value {
+                if (a.size() < 2)
+                    panicHere("reflect.apply expects (decorator, value, args...)");
+                std::vector<Value> argv;
+                argv.push_back(a[1]);
+                if (a.size() == 3 && a[2].k == VK::List && a[2].vec) {
+                    for (const auto& v : *a[2].vec) argv.push_back(v);
+                } else {
+                    for (size_t i = 2; i < a.size(); ++i) argv.push_back(a[i]);
+                }
+                return callValue(a[0], std::move(argv), 0, 0);
+            });
         if (name == "is_of_type")
             return biFn({"v", "t"}, [](std::vector<Value>& a) -> Value {
                 if (a.size() < 2) return Value::boolean(false);

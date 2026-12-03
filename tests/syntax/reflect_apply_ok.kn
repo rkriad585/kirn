@@ -1,0 +1,8 @@
+fn identity(value: any) -> any { return value; }
+fn add(left: Int, right: Int) -> Int { return left + right; }
+
+fn main() -> none {
+    assert_eq(reflect.apply(identity, 7), 7);
+    assert_eq(reflect.apply(add, 8, [9]), 17);
+    print("reflect_apply_ok");
+}

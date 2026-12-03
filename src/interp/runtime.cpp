@@ -7294,8 +7294,16 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
         auto digestName = [](const std::string& algorithm) -> const EVP_MD* {
             if (algorithm == "md5") return EVP_md5();
             if (algorithm == "sha1") return EVP_sha1();
+            if (algorithm == "sha224") return EVP_sha224();
             if (algorithm == "sha256") return EVP_sha256();
+            if (algorithm == "sha384") return EVP_sha384();
             if (algorithm == "sha512") return EVP_sha512();
+            if (algorithm == "sha3-224" || algorithm == "sha3_224") return EVP_sha3_224();
+            if (algorithm == "sha3-256" || algorithm == "sha3_256") return EVP_sha3_256();
+            if (algorithm == "sha3-384" || algorithm == "sha3_384") return EVP_sha3_384();
+            if (algorithm == "sha3-512" || algorithm == "sha3_512") return EVP_sha3_512();
+            if (algorithm == "blake2b" || algorithm == "blake2b512") return EVP_blake2b512();
+            if (algorithm == "blake2s" || algorithm == "blake2s256") return EVP_blake2s256();
             return nullptr;
         };
         if (name == "digest" || name == "hexdigest")
@@ -7317,7 +7325,7 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                 }
                 return Value::str(std::move(text));
             });
-        if (name == "md5" || name == "sha1" || name == "sha256" || name == "sha512")
+        if (digestName(name) != nullptr)
             return biFn({"data"}, [name, asBytes, inputOf, digestName](std::vector<Value>& a) -> Value {
                 const EVP_MD* md = digestName(name);
                 std::string input = a.empty() ? "" : inputOf(a[0]);
@@ -7332,6 +7340,119 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                     text.push_back(hex[out[i] >> 4]); text.push_back(hex[out[i] & 15]);
                 }
                 return Value::str(std::move(text));
+            });
+        if (name == "chacha20_poly1305_encrypt")
+            return biFn({"key", "nonce", "data", "aad"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
+                std::string key = a.size() > 0 ? inputOf(a[0]) : "";
+                std::string nonce = a.size() > 1 ? inputOf(a[1]) : "";
+                std::string data = a.size() > 2 ? inputOf(a[2]) : "";
+                std::string aad = a.size() > 3 ? inputOf(a[3]) : "";
+                if (key.size() != 32 || nonce.size() != 12)
+                    panicHere("crypto.chacha20_poly1305_encrypt: key must be 32 bytes and nonce 12 bytes");
+                EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+                if (!ctx) panicHere("crypto: cipher context allocation failed");
+                int len = 0, total = 0;
+                std::string out(data.size() + 16, '\0');
+                unsigned char tag[16];
+                bool ok = EVP_EncryptInit_ex(ctx, EVP_chacha20_poly1305(), nullptr, nullptr, nullptr) == 1 &&
+                    EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_SET_IVLEN, (int)nonce.size(), nullptr) == 1 &&
+                    EVP_EncryptInit_ex(ctx, nullptr, nullptr,
+                        reinterpret_cast<const unsigned char*>(key.data()),
+                        reinterpret_cast<const unsigned char*>(nonce.data())) == 1;
+                if (ok && !aad.empty())
+                    ok = EVP_EncryptUpdate(ctx, nullptr, &len,
+                        reinterpret_cast<const unsigned char*>(aad.data()), (int)aad.size()) == 1;
+                if (ok)
+                    ok = EVP_EncryptUpdate(ctx, reinterpret_cast<unsigned char*>(out.data()), &len,
+                        reinterpret_cast<const unsigned char*>(data.data()), (int)data.size()) == 1;
+                total = len;
+                if (ok) ok = EVP_EncryptFinal_ex(ctx,
+                    reinterpret_cast<unsigned char*>(out.data()) + total, &len) == 1;
+                total += len;
+                if (ok) ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, 16, tag) == 1;
+                EVP_CIPHER_CTX_free(ctx);
+                if (!ok) panicHere("crypto.chacha20_poly1305_encrypt: encryption failed");
+                out.resize((size_t)total);
+                out.append(reinterpret_cast<const char*>(tag), sizeof(tag));
+                return asBytes(out);
+            });
+        if (name == "chacha20_poly1305_decrypt")
+            return biFn({"key", "nonce", "data", "aad"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
+                std::string key = a.size() > 0 ? inputOf(a[0]) : "";
+                std::string nonce = a.size() > 1 ? inputOf(a[1]) : "";
+                std::string sealed = a.size() > 2 ? inputOf(a[2]) : "";
+                std::string aad = a.size() > 3 ? inputOf(a[3]) : "";
+                if (key.size() != 32 || nonce.size() != 12 || sealed.size() < 16)
+                    panicHere("crypto.chacha20_poly1305_decrypt: invalid key, nonce, or ciphertext");
+                size_t cipherSize = sealed.size() - 16;
+                EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+                if (!ctx) panicHere("crypto: cipher context allocation failed");
+                int len = 0, total = 0;
+                std::string out(cipherSize, '\0');
+                bool ok = EVP_DecryptInit_ex(ctx, EVP_chacha20_poly1305(), nullptr, nullptr, nullptr) == 1 &&
+                    EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_SET_IVLEN, (int)nonce.size(), nullptr) == 1 &&
+                    EVP_DecryptInit_ex(ctx, nullptr, nullptr,
+                        reinterpret_cast<const unsigned char*>(key.data()),
+                        reinterpret_cast<const unsigned char*>(nonce.data())) == 1;
+                if (ok && !aad.empty())
+                    ok = EVP_DecryptUpdate(ctx, nullptr, &len,
+                        reinterpret_cast<const unsigned char*>(aad.data()), (int)aad.size()) == 1;
+                if (ok)
+                    ok = EVP_DecryptUpdate(ctx, reinterpret_cast<unsigned char*>(out.data()), &len,
+                        reinterpret_cast<const unsigned char*>(sealed.data()), (int)cipherSize) == 1;
+                total = len;
+                if (ok) ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_SET_TAG, 16,
+                    const_cast<char*>(sealed.data() + cipherSize)) == 1;
+                if (ok) ok = EVP_DecryptFinal_ex(ctx,
+                    reinterpret_cast<unsigned char*>(out.data()) + total, &len) == 1;
+                total += len;
+                EVP_CIPHER_CTX_free(ctx);
+                if (!ok) panicHere("crypto.chacha20_poly1305_decrypt: authentication failed");
+                out.resize((size_t)total);
+                return asBytes(out);
+            });
+        if (name == "ed25519_public_key")
+            return biFn({"private_key"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
+                std::string privateKey = a.empty() ? "" : inputOf(a[0]);
+                if (privateKey.size() != 32) panicHere("crypto.ed25519_public_key: private key must be 32 bytes");
+                EVP_PKEY* key = EVP_PKEY_new_raw_private_key(EVP_PKEY_ED25519, nullptr,
+                    reinterpret_cast<const unsigned char*>(privateKey.data()), privateKey.size());
+                if (!key) panicHere("crypto.ed25519_public_key: invalid private key");
+                unsigned char publicKey[32]; size_t n = sizeof(publicKey);
+                int ok = EVP_PKEY_get_raw_public_key(key, publicKey, &n);
+                EVP_PKEY_free(key);
+                if (ok != 1 || n != sizeof(publicKey)) panicHere("crypto.ed25519_public_key: derivation failed");
+                return asBytes(std::string(reinterpret_cast<char*>(publicKey), n));
+            });
+        if (name == "ed25519_sign")
+            return biFn({"private_key", "data"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
+                std::string privateKey = a.empty() ? "" : inputOf(a[0]);
+                std::string data = a.size() > 1 ? inputOf(a[1]) : "";
+                if (privateKey.size() != 32) panicHere("crypto.ed25519_sign: private key must be 32 bytes");
+                EVP_PKEY* key = EVP_PKEY_new_raw_private_key(EVP_PKEY_ED25519, nullptr,
+                    reinterpret_cast<const unsigned char*>(privateKey.data()), privateKey.size());
+                EVP_MD_CTX* ctx = EVP_MD_CTX_new(); size_t n = 64; unsigned char signature[64];
+                int ok = key && ctx && EVP_DigestSignInit(ctx, nullptr, nullptr, nullptr, key) == 1 &&
+                    EVP_DigestSign(ctx, signature, &n,
+                        reinterpret_cast<const unsigned char*>(data.data()), data.size()) == 1;
+                if (ctx) EVP_MD_CTX_free(ctx); if (key) EVP_PKEY_free(key);
+                if (!ok || n != 64) panicHere("crypto.ed25519_sign: signing failed");
+                return asBytes(std::string(reinterpret_cast<char*>(signature), n));
+            });
+        if (name == "ed25519_verify")
+            return biFn({"public_key", "data", "signature"}, [inputOf](std::vector<Value>& a) -> Value {
+                std::string publicKey = a.empty() ? "" : inputOf(a[0]);
+                std::string data = a.size() > 1 ? inputOf(a[1]) : "";
+                std::string signature = a.size() > 2 ? inputOf(a[2]) : "";
+                if (publicKey.size() != 32 || signature.size() != 64) return Value::boolean(false);
+                EVP_PKEY* key = EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, nullptr,
+                    reinterpret_cast<const unsigned char*>(publicKey.data()), publicKey.size());
+                EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+                int ok = key && ctx && EVP_DigestVerifyInit(ctx, nullptr, nullptr, nullptr, key) == 1 &&
+                    EVP_DigestVerify(ctx, reinterpret_cast<const unsigned char*>(signature.data()), signature.size(),
+                        reinterpret_cast<const unsigned char*>(data.data()), data.size()) == 1;
+                if (ctx) EVP_MD_CTX_free(ctx); if (key) EVP_PKEY_free(key);
+                return Value::boolean(ok);
             });
         if (name == "hmac")
             return biFn({"algorithm", "key", "data"}, [asBytes, inputOf, digestName](std::vector<Value>& a) -> Value {

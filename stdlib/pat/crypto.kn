@@ -1,6 +1,6 @@
 # stdlib/pat/crypto.kn - policy facade over the Phase-0 crypto substrate.
-# AES/ChaCha/RSA are intentionally not reimplemented here; they require native
-# constant-time primitives and the bigint substrate described by the plan.
+# Constant-time authenticated encryption and Ed25519 are delegated to the
+# OpenSSL-backed native substrate; this module keeps the public API compact.
 import crypto;
 
 pub fn digest(algo: Str, data: Str) -> bytes { return crypto.digest(algo, data); }
@@ -14,4 +14,26 @@ pub fn constant_time_eq(a: Str, b: Str) -> Bool {
 }
 
 pub fn sha256(data: Str) -> Str { return crypto.sha256(data); }
+pub fn sha224(data: Str) -> Str { return crypto.sha224(data); }
+pub fn sha384(data: Str) -> Str { return crypto.sha384(data); }
 pub fn sha512(data: Str) -> Str { return crypto.sha512(data); }
+pub fn sha3_256(data: Str) -> Str { return crypto.hexdigest("sha3-256", data); }
+pub fn sha3_512(data: Str) -> Str { return crypto.hexdigest("sha3-512", data); }
+pub fn blake2b(data: Str) -> Str { return crypto.hexdigest("blake2b", data); }
+pub fn blake2s(data: Str) -> Str { return crypto.hexdigest("blake2s", data); }
+
+pub fn chacha20_poly1305_encrypt(key: bytes, nonce: bytes, data: bytes, aad: bytes="") -> bytes {
+    return crypto.chacha20_poly1305_encrypt(key, nonce, data, aad);
+}
+pub fn chacha20_poly1305_decrypt(key: bytes, nonce: bytes, data: bytes, aad: bytes="") -> bytes {
+    return crypto.chacha20_poly1305_decrypt(key, nonce, data, aad);
+}
+pub fn ed25519_public_key(private_key: bytes) -> bytes {
+    return crypto.ed25519_public_key(private_key);
+}
+pub fn ed25519_sign(private_key: bytes, data: bytes) -> bytes {
+    return crypto.ed25519_sign(private_key, data);
+}
+pub fn ed25519_verify(public_key: bytes, data: bytes, signature: bytes) -> Bool {
+    return crypto.ed25519_verify(public_key, data, signature);
+}

@@ -806,8 +806,12 @@ and multi-archive releases.
   the GNU/PATH-probe fallback (current default) and invest in the Phase-8.2 native codegen
   (`src/backend/native.cpp`) as the primary acceleration path instead.
 - **Static linking** option (`--static`) bundling libc/libkirn → portable single binaries.
-- **`.bkn` portable bytecode** already exists as the no-toolchain fallback; keep it as a
-  target equal to native.
+- **Portable bytecode note:** the historical `.bkn`/`.cob` fallback is not shipped in the
+  current implementation; it was removed when the standalone `KIRNBUNDLE` host executable
+  path became the supported bundle format. Host builds can therefore package a real bundled
+  executable without a source compiler, while foreign targets correctly require a matching
+  cross C++ toolchain and fail clearly when one is unavailable. Reintroducing a portable
+  bytecode artifact is a future design decision, not a completed Phase-10 deliverable.
 - **Installers**: `--install` producing per-OS artifacts — Windows `.zip`/`.exe`, macOS
   `universal2` (build both arch slices), Linux `tar.gz` — with `SHA256SUMS` (cargo-forge model).
 

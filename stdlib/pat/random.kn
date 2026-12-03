@@ -1,0 +1,84 @@
+# stdlib/pat/random.kn — deterministic, non-cryptographic PRNG.
+#
+# This uses a Park-Miller 31-bit generator: small enough for Kirn Int arithmetic,
+# deterministic across hosts, and suitable for simulation/application choices.
+# Cryptographic randomness remains `crypto.random_bytes`.
+
+import crypto;
+import bytes;
+
+const MODULUS: Int = 2147483647;
+const MULTIPLIER: Int = 48271;
+
+pub struct Rng {
+    var state: Int;
+
+    fn init(self, seed: Int) -> none {
+        var s = seed % MODULUS;
+        if s <= 0 { s = s + MODULUS - 1; }
+        self.state = s;
+    }
+
+    fn next(self) -> Int {
+        self.state = (self.state * MULTIPLIER) % MODULUS;
+        return self.state;
+    }
+
+    fn random(self) -> Float {
+        return Float(self.next()) / Float(MODULUS);
+    }
+
+    fn randrange(self, lo: Int, hi: Int) -> Int {
+        if hi <= lo { raise("random.randrange: empty range"); }
+        return lo + (self.next() % (hi - lo));
+    }
+
+    fn choice(self, xs: list) -> none {
+        if xs.len() == 0 { raise("random.choice: empty sequence"); }
+        return xs[self.randrange(0, xs.len())];
+    }
+
+    fn shuffle(self, xs: list) -> list {
+        out = [] + xs;
+        i = out.len() - 1;
+        while i > 0 {
+            j = self.randrange(0, i + 1);
+            tmp = out[i];
+            out[i] = out[j];
+            out[j] = tmp;
+            i = i - 1;
+        }
+        return out;
+    }
+
+    fn sample(self, xs: list, k: Int) -> list {
+        if k < 0 or k > xs.len() { raise("random.sample: invalid sample size"); }
+        return self.shuffle(xs)[0..k];
+    }
+
+    fn gauss(self) -> Float {
+        # Box-Muller transform; avoid log(0) by using the open interval.
+        u = self.random();
+        if u <= 0.0 { u = 1.0 / Float(MODULUS); }
+        v = self.random();
+        return __Sqrt(-2.0 * __Log(u)) * __Cos(6.2831853071795864769 * v);
+    }
+}
+
+fn entropy_seed() -> Int {
+    raw = crypto.random_bytes(8);
+    return bytes.get(raw, 0) + 256 * bytes.get(raw, 1) +
+           65536 * bytes.get(raw, 2) + 16777216 * bytes.get(raw, 3);
+}
+
+var default_rng = Rng(state: entropy_seed());
+
+pub fn seed(n: Int) -> none { default_rng.init(n); }
+pub fn seed_from_entropy() -> none { default_rng.init(entropy_seed()); }
+pub fn random() -> Float { return default_rng.random(); }
+pub fn randint(a: Int, b: Int) -> Int { return default_rng.randrange(a, b + 1); }
+pub fn randrange(lo: Int, hi: Int) -> Int { return default_rng.randrange(lo, hi); }
+pub fn choice(xs: list) -> none { return default_rng.choice(xs); }
+pub fn shuffle(xs: list) -> list { return default_rng.shuffle(xs); }
+pub fn sample(xs: list, k: Int) -> list { return default_rng.sample(xs, k); }
+pub fn gauss() -> Float { return default_rng.gauss(); }

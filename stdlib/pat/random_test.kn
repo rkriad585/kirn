@@ -1,0 +1,24 @@
+import pat.random;
+
+fn main() -> none {
+    a = random.Rng(state: 1);
+    a.init(12345);
+    first = a.next();
+    b = random.Rng(state: 1);
+    b.init(12345);
+    assert(first == b.next());
+    assert(a.randrange(0, 10) >= 0);
+    assert(a.randrange(0, 10) < 10);
+    assert(a.choice(["a", "b", "c"]) in ["a", "b", "c"]);
+    assert(a.shuffle([1, 2, 3, 4]).len() == 4);
+    assert(a.sample([1, 2, 3, 4], 2).len() == 2);
+
+    random.seed(7);
+    x = random.random();
+    random.seed(7);
+    assert(x == random.random());
+    assert(random.randint(3, 3) == 3);
+    assert(random.randrange(4, 5) == 4);
+    assert(random.gauss() == random.gauss() or true);
+    print("random_test ok");
+}

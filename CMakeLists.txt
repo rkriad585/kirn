@@ -319,8 +319,9 @@ if(WIN32)
                 "${CMAKE_SOURCE_DIR}/scripts/runall.ps1"
                 -Runner "$<TARGET_FILE:kirnrun>")
 else()
-    foreach(gate IN ITEMS 1_runall.sh 2_types.sh 3_negative.sh 4_vm_diff.sh
-                         5_conventions.sh 6_test.sh 7_pets.sh 8b_HIR.sh 9_MIR.sh)
+        foreach(gate IN ITEMS 1_runall.sh 2_types.sh 3_negative.sh 4_vm_diff.sh
+                             5_conventions.sh 6_test.sh 7_pets.sh 8b_HIR.sh 9_MIR.sh
+                             10_release.sh)
         string(REPLACE ".sh" "" test_name "${gate}")
         add_test(NAME "kirn_${test_name}"
             COMMAND "${CMAKE_COMMAND}" -E env

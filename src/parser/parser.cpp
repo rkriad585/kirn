@@ -470,8 +470,9 @@ ast::StmtP Parser::parseTopOrStmt() {
         if (atIdent("const")) { advance(); return finishConstDecl(); }
     if (atIdent("try") && atPunct("{", 1)) return parseCompound();
     if (atIdent("with") && looksLikeWithStmt()) return parseWithStmt();
-    if (atIdent("if") || atIdent("while") || atIdent("for") ||
-        atIdent("match") || atIdent("select") || atIdent("unsafe") ||
+    if (atIdent("if") || atIdent("unless") || atIdent("while") ||
+        atIdent("until") || atIdent("for") || atIdent("each") ||
+        atIdent("match") || atIdent("when") || atIdent("select") || atIdent("unsafe") ||
         (atIdent("do") && atPunct("{", 1)) ||
         (atIdent("gather") && atPunct("{", 1)))
         return parseCompound();
@@ -1234,7 +1235,35 @@ ast::StmtP Parser::parseCompound() {
     auto s = std::make_unique<ast::Stmt>();
     s->span = spanHere();
 
+    auto negate = [](ast::ExprP cond, ast::Span sp) {
+        auto n = std::make_unique<ast::Expr>();
+        n->kind = ast::ExKind::Unary;
+        n->span = sp;
+        n->op = "not";
+        n->rhs = std::move(cond);
+        return n;
+    };
+
     if (atIdent("if")) return parseIfChain();
+    // English-friendly soft aliases. They are recognized only at compound
+    // statement start, so ordinary bindings named `unless`, `until`, or `each`
+    // remain valid identifiers everywhere else.
+    if (atIdent("unless")) {
+        advance();
+        s->kind = ast::StKind::If;
+        s->exprs.push_back(negate(parseExpr(), s->span));
+        s->body = parseBlock();
+        endBlock();
+        return s;
+    }
+    if (atIdent("until")) {
+        advance();
+        s->kind = ast::StKind::While;
+        s->exprs.push_back(negate(parseExpr(), s->span));
+        s->body = parseBlock();
+        endBlock();
+        return s;
+    }
     if (atIdent("while")) {
         advance();
         s->kind = ast::StKind::While;
@@ -1303,16 +1332,38 @@ ast::StmtP Parser::parseCompound() {
         return s;
     }
 
-    if (atIdent("match")) {
+    if (atIdent("each")) {
+        advance();
+        s->kind = ast::StKind::For;
+        s->pat = parsePattern();
+        if (!atIdent("in")) {
+            diags_.report(cur().line, cur().col, "expected 'in' in each loop");
+            throw Abort("eachin");
+        }
+        advance();
+        s->exprs.push_back(parseExpr());
+        s->body = parseBlock();
+        endBlock();
+        return s;
+    }
+
+    if (atIdent("match") || atIdent("when")) {
         advance();
         s->kind = ast::StKind::Match;
         s->exprs.push_back(parseExpr());
         expectPunct("{");
         for (;;) {
             if (atPunct("}") || at(Tok::Eof)) break;    // '}' via endBlock below
-            expect(Tok::Ident, "'case'");               // consumes 'case'
             ast::MatchArm arm;
-            arm.pat = parsePattern();
+            if (atIdent("otherwise")) {
+                advance();
+                arm.pat = std::make_unique<ast::Pat>();
+                arm.pat->kind = ast::PatKind::Wild;
+                arm.pat->span = s->span;
+            } else {
+                expect(Tok::Ident, "'case'");               // consumes 'case'
+                arm.pat = parsePattern();
+            }
             if (atIdent("if")) { advance(); arm.guard = parseExpr(); }
             arm.body = parseBlock();
             endBlock();
@@ -2656,8 +2707,9 @@ ast::ExprP Parser::parsePostfix() {
             e = parseIndexBody(std::move(e));
             continue;
         }
-        if (atPunct(".") || atOp(".?.")) {
-            bool nilSafe = cur().kind == Tok::Op && cur().text == ".?.";
+        if (atPunct(".") || atOp(".?.") || atOp("?.")) {
+            bool nilSafe = cur().kind == Tok::Op &&
+                           (cur().text == ".?." || cur().text == "?.");
             advance();
             auto m = std::make_unique<ast::Expr>();
             m->kind = ast::ExKind::Member;

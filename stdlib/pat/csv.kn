@@ -1,0 +1,110 @@
+# stdlib/pat/csv.kn - RFC 4180-style CSV reader and writer.
+
+pub struct Reader {
+    var rows: list;
+    var i: Int;
+
+    fn init(self, text: Str, sep: Str=",", quote: Str="\"") -> none {
+        self.rows = parse_rows(text, sep, quote);
+        self.i = 0;
+    }
+    fn read_row(self) -> none {
+        if self.i >= self.rows.len() { return none; }
+        row = self.rows[self.i];
+        self.i = self.i + 1;
+        return row;
+    }
+    fn read_all(self) -> list { return self.rows; }
+}
+
+pub struct Writer {
+    var buf: Str;
+    var sep: Str;
+    var quote: Str;
+
+    fn init(self, sep: Str=",", quote: Str="\"") -> none {
+        self.buf = "";
+        self.sep = sep;
+        self.quote = quote;
+    }
+    fn write_row(self, row: list) -> none {
+        var out = "";
+        i = 0;
+        for value in row {
+            if i > 0 { out = out + self.sep; }
+            out = out + encode_field(Str(value), self.sep, self.quote);
+            i = i + 1;
+        }
+        self.buf = self.buf + out + "\n";
+    }
+    fn to_string(self) -> Str { return self.buf; }
+}
+
+fn parse_rows(text: Str, sep: Str, quote: Str) -> list {
+    if sep.len() != 1 or quote.len() != 1 { raise("csv: separator and quote must be one character"); }
+    rows = [];
+    row = [];
+    var field = "";
+    var quoted = false;
+    var i = 0;
+    while i < text.len() {
+        c = text[i..i + 1];
+        if quoted {
+            if c == quote {
+                if i + 1 < text.len() and text[i + 1..i + 2] == quote {
+                    field = field + quote;
+                    i = i + 2;
+                } else {
+                    quoted = false;
+                    i = i + 1;
+                }
+            } else {
+                field = field + c;
+                i = i + 1;
+            }
+        } else if c == quote and field == "" {
+            quoted = true;
+            i = i + 1;
+        } else if c == sep {
+            row.append(field);
+            field = "";
+            i = i + 1;
+        } else if c == "\n" or c == "\r" {
+            row.append(field);
+            rows.append(row);
+            row = [];
+            field = "";
+            if c == "\r" and i + 1 < text.len() and text[i + 1..i + 2] == "\n" { i = i + 2; }
+            else { i = i + 1; }
+        } else {
+            field = field + c;
+            i = i + 1;
+        }
+    }
+    if quoted { raise("csv: unterminated quoted field"); }
+    if field != "" or row.len() > 0 or (text.len() > 0 and text[text.len() - 1..text.len()] != "\n" and text[text.len() - 1..text.len()] != "\r") {
+        row.append(field);
+        rows.append(row);
+    }
+    return rows;
+}
+
+fn encode_field(value: Str, sep: Str, quote: Str) -> Str {
+    if not (value.contains(sep) or value.contains(quote) or value.contains("\n") or value.contains("\r")) {
+        return value;
+    }
+    return quote + value.replace(quote, quote + quote) + quote;
+}
+
+pub fn reader(text: Str, sep: Str=",") -> Reader {
+    return Reader(rows: parse_rows(text, sep, "\""), i: 0);
+}
+
+pub fn writer(sep: Str=",") -> Writer { return Writer(buf: "", sep: sep, quote: "\""); }
+pub fn parse(text: Str, sep: Str=",") -> list { return reader(text, sep).read_all(); }
+
+pub fn generate(rows: list, sep: Str=",") -> Str {
+    w = writer(sep);
+    for row in rows { w.write_row(row); }
+    return w.to_string();
+}

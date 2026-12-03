@@ -1,0 +1,17 @@
+import pat.csv;
+
+fn main() -> none {
+    text = "name,quote\nAda,\"hello, world\"\nBob,\"line1\nline2\"\n";
+    rows = csv.parse(text);
+    assert_eq(rows.len(), 3);
+    assert_eq(rows[0], ["name", "quote"]);
+    assert_eq(rows[1][1], "hello, world");
+    assert_eq(rows[2][1], "line1\nline2");
+    r = csv.reader("a,b\nc,d");
+    assert_eq(r.read_row(), ["a", "b"]);
+    assert_eq(r.read_row(), ["c", "d"]);
+    assert_eq(r.read_row(), none);
+    generated = csv.generate([["a", "b,c"], ["x\"y", "z"]]);
+    assert_eq(generated, "a,\"b,c\"\n\"x\"\"y\",z\n");
+    print("csv_test ok");
+}

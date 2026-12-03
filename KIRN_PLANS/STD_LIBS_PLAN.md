@@ -741,6 +741,8 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > **4f `crypto` = `[PARTIAL]`** with a native-backed digest/HMAC/randomness facade;
 > AES/ChaCha and RSA remain blocked on dedicated native constant-time primitives and
 > the planned bigint substrate.
+> **5b `csv` = `[DONE]`** with quoted fields, escaped quotes, embedded newlines,
+> configurable separators, reader iteration, and writer generation.
 
 **Goal:** binary + integrity/security primitives (Python `base64/hashlib/hmac/
 secrets/binascii`, Go `encoding/base64/encoding/hex/hash/crypto`, Ruby

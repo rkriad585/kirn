@@ -82,3 +82,13 @@ pub fn choice(xs: list) -> none { return default_rng.choice(xs); }
 pub fn shuffle(xs: list) -> list { return default_rng.shuffle(xs); }
 pub fn sample(xs: list, k: Int) -> list { return default_rng.sample(xs, k); }
 pub fn gauss() -> Float { return default_rng.gauss(); }
+pub fn randbytes(n: Int=16) -> bytes { return crypto.random_bytes(n); }
+pub fn normal(mu: Float=0.0, sigma: Float=1.0) -> Float {
+    return mu + sigma * default_rng.gauss();
+}
+pub fn expovariate(lambda: Float=1.0) -> Float {
+    if lambda <= 0.0 { raise("random.expovariate: lambda must be positive"); }
+    u = default_rng.random();
+    if u <= 0.0 { u = 1.0 / Float(MODULUS); }
+    return -__Log(1.0 - u) / lambda;
+}

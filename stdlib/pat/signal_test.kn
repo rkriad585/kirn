@@ -1,0 +1,9 @@
+import pat.signal;
+
+fn main() -> none {
+    signals = signal.list_signals();
+    assert_eq(signals["SIGINT"], 2);
+    signal.install();
+    assert(not signal.pending());
+    print("signal_test ok");
+}

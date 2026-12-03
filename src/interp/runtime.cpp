@@ -6996,6 +6996,16 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                 return Value::integer(std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::steady_clock::now() - start).count());
             });
+        if (name == "perf_counter")
+            return biFn({}, [](std::vector<Value>&) -> Value {
+                static const auto start = std::chrono::steady_clock::now();
+                return Value::floating(std::chrono::duration<double>(
+                    std::chrono::steady_clock::now() - start).count());
+            });
+        if (name == "process_time")
+            return biFn({}, [](std::vector<Value>&) -> Value {
+                return Value::floating((double)std::clock() / (double)CLOCKS_PER_SEC);
+            });
         if (name == "local_breakdown" || name == "utc_breakdown")
             return biFn({"ms"}, [name](std::vector<Value>& a) -> Value {
                 int64_t ms = a.empty() || a[0].k != VK::Int ? nowMs() : a[0].i;

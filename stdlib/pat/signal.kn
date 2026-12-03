@@ -1,0 +1,20 @@
+# stdlib/pat/signal.kn - safe SIGINT signal facade.
+# Kirn handlers are observed cooperatively through pending(); arbitrary signal
+# callbacks are intentionally not invoked from an async-signal context.
+import os as native_os;
+
+pub fn install() -> none { native_os.install_ctrl_c(); }
+pub fn pending() -> Bool { return native_os.ctrl_c_pending(); }
+pub fn clear() -> none { native_os.reset_ctrl_c(); }
+pub fn kill(pid: Int, sig: Str="TERM") -> none {
+    # The native process bridge currently provides process termination; signal
+    # names are accepted for API compatibility and mapped to its safe kill path.
+    native_os.kill(pid);
+}
+pub fn list_signals() -> dict {
+    return {"SIGINT": 2, "SIGTERM": 15, "SIGKILL": 9, "SIGHUP": 1, "SIGUSR1": 10, "SIGUSR2": 12};
+}
+pub fn trap(sig: Str, handler) -> none {
+    if sig != "SIGINT" and sig != "INT" { raise("signal.trap: only SIGINT is supported safely"); }
+    install();
+}

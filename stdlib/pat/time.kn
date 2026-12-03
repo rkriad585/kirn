@@ -8,6 +8,8 @@ priv_now = time.now;
 priv_ms = time.now;
 priv_sleep = time.sleep;
 priv_monotonic = time.monotonic;
+priv_perf_counter = time.perf_counter;
+priv_process_time = time.process_time;
 priv_local = time.local_breakdown;
 priv_utc = time.utc_breakdown;
 
@@ -24,6 +26,8 @@ pub fn now_ms() -> Int {
 # Monotonic milliseconds since this process initialized the clock facade.
 # Use this for elapsed measurements, never for wall-clock timestamps.
 pub fn monotonic() -> Int { return priv_monotonic(); }
+pub fn perf_counter() -> Float { return priv_perf_counter(); }
+pub fn process_time() -> Float { return priv_process_time(); }
 
 pub fn localtime(ms=none) -> dict {
     if ms is none { return priv_local(); }

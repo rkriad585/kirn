@@ -6281,7 +6281,13 @@ static SocketFd bindSocket(const std::string& addr, int socktype, std::string& b
     for (addrinfo* ai = res; ai; ai = ai->ai_next) {
         fd = static_cast<SocketFd>(::socket(ai->ai_family, ai->ai_socktype,
                                             ai->ai_protocol));
-        if (fd == kInvalidSocket) continue;
+        if (fd == kInvalidSocket) {
+            // Preserve the actual kernel failure. Returning the generic
+            // "bind failed" here made resource-policy and descriptor-limit
+            // failures indistinguishable from an address collision.
+            err = "socket: " + socketErrorText();
+            continue;
+        }
         int one = 1;
         setSocketOption(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
         if (::bind(static_cast<NativeSocket>(fd), ai->ai_addr,

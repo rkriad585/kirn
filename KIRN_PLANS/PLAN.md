@@ -722,6 +722,9 @@ supports out-of-tree tool resolution through `KIRN_BUILD_DIR`; the remaining
 release-artifact and full-CTest exit criteria are still open. The CTest run
 exposes a localhost bind failure after the corpus gate that does not reproduce
 in direct gate execution, so this phase is intentionally not marked complete.
+The compiler driver now accepts `--static` and propagates it through the GNU
+and MSVC link paths; a real static artifact still depends on static OpenSSL,
+zlib, and SQLite development libraries being present on the build host.
 
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.

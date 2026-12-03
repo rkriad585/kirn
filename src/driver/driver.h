@@ -99,6 +99,7 @@ struct BuildOpts {
     bool singleFile = false;
     bool native_ = false;
     bool asan = false;
+    bool staticLink = false;
     std::string target;
     std::string outPath;
     std::string defaultOut;

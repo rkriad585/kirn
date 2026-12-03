@@ -133,6 +133,7 @@ std::string nativeArtifactKey(const std::string& launcher,
     const std::string material = launcher + "\ncompiler=" + compiler +
                                  "\ntarget=" + opts.target +
                                  "\nrelease=" + (opts.release ? "1" : "0") +
+                                 "\nstatic=" + (opts.staticLink ? "1" : "0") +
                                  "\nforeign-libs=" + [&] { std::string s; for (const auto& v : opts.foreignLibs) s += v + ";"; return s; }() +
                                  "\nforeign-flags=" + [&] { std::string s; for (const auto& v : opts.foreignLinkFlags) s += v + ";"; return s; }() +
                                  "\nforeign-includes=" + [&] { std::string s; for (const auto& v : opts.foreignIncludeDirs) s += v + ";"; return s; }() +
@@ -3643,7 +3644,7 @@ int buildProgram(const std::string& name, const std::string& version,
     // append the app's sources as a KIRNBUNDLE/1 payload (see tools/runner.cpp),
     // mirroring `go build`. The launcher/native pipelines below stay for
     // --sasm / -O / --native / --asan / cross (foreign) targets.
-    if (opts.runtimeBackend && isHost && !opts.obj && !opts.native_ && !opts.asan &&
+    if (opts.runtimeBackend && !opts.staticLink && isHost && !opts.obj && !opts.native_ && !opts.asan &&
         !opts.compileOnly && !opts.emitAsm && !opts.dryRun) {
         // Type-check before bundling (plan section 5.6). This branch used to
         // bundle unconditionally, so `kirn build` returned 0 and shipped an
@@ -4126,8 +4127,10 @@ int buildProgram(const std::string& name, const std::string& version,
                  << "\"";
             appendNativeForeignSources(fast);
             if (directNativeMain) {
+                if (opts.staticLink) fast << " -static";
                 fast << " -static-libgcc -static-libstdc++";
             } else {
+                if (opts.staticLink) fast << " -static";
                 fast << " -L\"" << fs::absolute(binRoot).generic_string() << "\""
                      << " -lkirn_interp -lkirn_vm -lkirn_sema -lkirn_parser"
                      << " -lkirn_ast -lkirn_lex -lkirn_prepro -lkirn_ffi"
@@ -4195,6 +4198,7 @@ int buildProgram(const std::string& name, const std::string& version,
                     << "-static-libgcc -static-libstdc++ -o \""
                     << fs::absolute(outPath).generic_string() << "\" \""
                     << fs::absolute(launcherCpp).generic_string() << "\"";
+            if (opts.staticLink) command << " -static";
             appendNativeForeignSources(command);
             appendForeignGnu(command);
             if (opts.dryRun) {
@@ -4287,6 +4291,7 @@ int buildProgram(const std::string& name, const std::string& version,
             if (opts.asan) r << "-fsanitize=address -g ";
             if (ti && ti->isWindows)
                 r << "-static-libgcc -static-libstdc++ ";
+            if (opts.staticLink && !(ti && ti->isWindows)) r << "-static ";
             r << "-I\"" << srcRoot << "\" ";
             r << "-o \"" << fs::absolute(outName).generic_string() << "\" ";
             r << "\"" << fs::absolute(launcherCpp).generic_string() << "\"";
@@ -4378,6 +4383,7 @@ int buildProgram(const std::string& name, const std::string& version,
     }
 
     std::string flags = detectRuntimeFlags(binRoot);
+    if (opts.staticLink) flags += " /MT";
     if (opts.release) {
         // --release: force the optimized MSVC mode on the emitted C++ even if
         // the prebuilt runtime
@@ -4526,6 +4532,7 @@ int cmdBuild(const std::vector<std::string>& args, size_t from) {
         else if (a == "--include-dir" && i + 1 < args.size()) opts.foreignIncludeDirs.push_back(args[++i]);
         else if (a.rfind("--include-dir=", 0) == 0) opts.foreignIncludeDirs.push_back(a.substr(14));
         else if (a == "--asan") opts.asan = true;
+        else if (a == "--static") opts.staticLink = true;
         else if (a.rfind("--target=", 0) == 0)
             opts.target = a.substr(9);
         else if (a == "--target" && i + 1 < args.size())
@@ -4691,7 +4698,7 @@ void usage() {
         << "  kirn sync|update|remove <name>   manage project dependencies\n"
         << "  kirn clone <repo>                clone a repository\n"
         << "  kirn build [file.kn|pat]         compile or package a project\n"
-        << "      flags: --debug --release --target <triple> --native --asan -S -O -o <path>\n"
+        << "      flags: --debug --release --target <triple> --native --asan --static -S -O -o <path>\n"
         << "  kirn publish                     package, cache, and checksum a pat\n"
         << "  kirn targets                     list supported target triples\n"
         << "  kirn doc <pat|dir>               serve generated API docs\n"

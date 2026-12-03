@@ -1,0 +1,16 @@
+import pat.wsgi;
+
+fn main() -> none {
+    env = wsgi.make_environ("https://example.test:8443/api?q=1", "POST", {"content-type": "text/plain"}, "hello");
+    assert_eq(env["REQUEST_METHOD"], "POST");
+    assert_eq(env["PATH_INFO"], "/api");
+    assert_eq(env["QUERY_STRING"], "q=1");
+    assert_eq(env["SERVER_NAME"], "example.test");
+    assert_eq(env["SERVER_PORT"], 8443);
+    assert_eq(env["wsgi.input"], "hello");
+    app = fn (e) -> list { return [200, {"Content-Type": "text/plain"}, e["PATH_INFO"]]; };
+    result = app(env);
+    assert_eq(result[0], 200);
+    assert_eq(result[2], "/api");
+    print("wsgi_test ok");
+}

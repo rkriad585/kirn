@@ -1,0 +1,53 @@
+# stdlib/pat/wsgi.kn - minimal WSGI-shaped application contract.
+import pat.url as uri;
+import pat.socket as sock;
+import bytes;
+
+pub fn make_environ(target: Str, method: Str="GET", headers: dict={}, body: Str="") -> dict {
+    u = uri.parse(target);
+    env = {
+        "REQUEST_METHOD": method,
+        "PATH_INFO": u.path,
+        "QUERY_STRING": u.query,
+        "SERVER_NAME": u.host,
+        "SERVER_PORT": u.port,
+        "wsgi.url_scheme": u.scheme,
+        "wsgi.input": body,
+        "headers": headers
+    };
+    if env["PATH_INFO"] == "" { env["PATH_INFO"] = "/"; }
+    return env;
+}
+
+fn parse_request(raw: Str) -> dict {
+    sections = raw.split("\r\n\r\n");
+    head = sections[0];
+    body = "";
+    if sections.len() > 1 { body = sections[1]; }
+    lines = head.split("\r\n");
+    request_line = lines[0].split(" ");
+    headers = {};
+    var i = 1;
+    while i < lines.len() {
+        pair = lines[i].split(":");
+        if pair.len() >= 2 { headers[pair[0].trim().lower()] = lines[i].split(":")[1].trim(); }
+        i = i + 1;
+    }
+    return {"method": request_line[0], "target": request_line[1], "headers": headers, "body": body};
+}
+
+pub fn run(app: fn(dict) -> list, port: Int) -> none {
+    server = sock.tcp_server("0.0.0.0:" + Str(port));
+    while true {
+        client = server.accept();
+        raw = sock.recv(client, 65536);
+        request = parse_request(bytes.to_str(raw));
+        env = make_environ(request["target"], request["method"], request["headers"], request["body"]);
+        result = app(env);
+        status = result[0]; headers = result[1]; response_body = result[2];
+        var wire = "HTTP/1.1 " + Str(status) + " OK\r\nConnection: close\r\nContent-Length: " + Str(response_body.len()) + "\r\n";
+        for key in headers { wire = wire + Str(key) + ": " + Str(headers[key]) + "\r\n"; }
+        client.send(wire + "\r\n" + response_body);
+        client.close();
+    }
+}

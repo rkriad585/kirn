@@ -719,9 +719,10 @@ kirn test` all green. LSP passes a JSON-RPC smoke suite (completion + diagnostic
 
 **Status: IN PROGRESS.** CMake now registers the corpus gates under CTest and
 supports out-of-tree tool resolution through `KIRN_BUILD_DIR`; the remaining
-release-artifact and full-CTest exit criteria are still open. The CTest run
-exposes a localhost bind failure after the corpus gate that does not reproduce
-in direct gate execution, so this phase is intentionally not marked complete.
+release-artifact and cross-host exit criteria are still open. CTest now runs
+the complete ten-gate suite successfully; its stdlib adapter isolates each
+test file because a single long-lived test process can retain localhost socket
+state after the corpus gate.
 The compiler driver now accepts `--static` and propagates it through the GNU
 and MSVC link paths; a real static artifact still depends on static OpenSSL,
 zlib, and SQLite development libraries being present on the build host.

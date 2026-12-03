@@ -415,6 +415,12 @@ OP_MAKE_LIST/DICT/SET/TUPLE, OP_BINOP, OP_RETURN, OP_NEW, OP_MATCH`, … Reuse `
 
 ## Phase 5 — Dynamic & Gradual-Typing Surface (Python/TypeScript friendliness)
 
+**Status: COMPLETE (2026-12-03).** Opt-in `any`/`dynamic`, runtime reflection,
+method-set interfaces, dynamic serialization, and the guarded dynamic standard
+library surface are implemented and exercised by the dynamic, OOP/interface,
+reflection, and serde examples plus the stdlib suite. `eval` remains correctly
+outside the default surface.
+
 **Goal:** Python-grade ergonomics where the static type system is not required, delivered as
 **gradual typing** (TS-style), never weakening existing checks.
 

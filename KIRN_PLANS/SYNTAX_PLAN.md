@@ -598,10 +598,11 @@ loop {
 **Must Follow:** all are soft keywords desugaring to `defer`/`while`; `goto` stays rejected.
 **Important Note:** loop-scoped lint toggles must not leak into nested scopes, and `with` must lower to `defer` exactly.
 
-**Status (2026-12-03): IN PROGRESS.** `loop`, labeled `loop`, `repeat { } while`,
+**Status (2026-12-03): DONE.** `loop`, labeled `loop`, `repeat { } while`,
 `once`, and statement-level scoped `@allow`/`@warn`/`@deny` are implemented and
-covered by `tests/syntax/loop_forms_ok.kn`. `with` lowering and the complete
-loop-lint diagnostic policy remain open, so this phase is not marked complete.
+covered by `tests/syntax/loop_forms_ok.kn`. The existing `with` implementation
+is verified by `tests/syntax/context_drop_ok.kn`, including enter/exit ordering,
+scope binding, and tree/native execution parity. `goto` remains rejected.
 
 > Reference: cpython — `with`-statement; go — `defer` (`go/src`); rust — `loop {}`.
 

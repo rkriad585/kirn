@@ -300,6 +300,7 @@ create a Pat, validate it, publish a release, fork the registry, and open a PR.
 - [Kirn documentation](https://rkriad585.github.io/kirn/)
 - [Kirn language source](https://github.com/rkriad585/kirn)
 - [Pats registry website](https://pats-regestry.github.io/)
+- [Release process](docs/RELEASES.md) · [Changelog](CHANGELOG.md)
 - [Pats contribution docs](https://pats-regestry.github.io/pats)
 - [Kirnly editor](https://kirnly.github.io/)
 - [KirnOS](https://kirnos-kernel.github.io/)

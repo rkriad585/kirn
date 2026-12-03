@@ -27,6 +27,7 @@ jobs:
           test "$version" = "0.0.1-b3"
           node -e 'const p=require("./package.json"); if(p.version!=="0.0.1-b3" || p.private) process.exit(1)'
           grep -n '0\.0\.1-b3' .version package.json installer.sh installer.ps1 CITATION.cff packaging/chocolatey/kirn.nuspec
+          grep -n '^## \[0\.0\.1-b3\]' CHANGELOG.md
           if grep -RInE '0\.0\.1-beta|0\.0\.1--beta' --exclude-dir=.git --exclude-dir=KIRN_PLANS --exclude-dir=docs-site .; then
             echo 'stale release version found'; exit 1
           fi

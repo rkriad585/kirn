@@ -1643,7 +1643,7 @@ pub fn process_time() -> Float { ... }
 **Must Follow:** each is additive and independently shippable; reuse lower pats; no new native surface unless justified.
 **Important Note:** long-lead — split across owners; `mem` helpers wrap the Phase-0 `Arena`.
 
-**Status:** `[IN PROGRESS]` — the `mem`, pure-Kirn `mime`, SQLite-backed `sql`/`orm`, Phase-15 crypto stretch (SHA-3, BLAKE2, Ed25519, ChaCha20-Poly1305), and CPU profiler increments are complete and committed; CGI/websocket stretch remains. Earlier Phase-4 AES/RSA work is still separately tracked as partial.
+**Status:** `[DONE]` — `mem`, pure-Kirn `mime`, SQLite-backed `sql`/`orm`, Phase-15 crypto stretch (SHA-3, BLAKE2, Ed25519, ChaCha20-Poly1305), CPU profiler, CGI helpers, and socket-backed WebSocket frame helpers are implemented and tested. Earlier Phase-4 AES/RSA work remains separately tracked as partial.
 
 ```kirn
 # stdlib/pat/mem_smoke_test.kn — Arena helpers over the Phase-0 arena

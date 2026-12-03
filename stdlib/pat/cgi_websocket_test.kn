@@ -1,0 +1,30 @@
+import pat.cgi;
+import pat.websocket;
+import pat.bytes as byte_ops;
+
+fn main() -> none {
+    env = {"REQUEST_METHOD": "POST", "PATH_INFO": "/upload", "QUERY_STRING": "a=1&name=kirn", "headers": {"Content-Type": "text/plain"}};
+    req = cgi.request(env, "hello");
+    assert_eq(req.method, "POST");
+    assert_eq(req.path, "/upload");
+    assert_eq(req.query["name"], "kirn");
+    assert_eq(req.body, "hello");
+    wire = cgi.response(201, {"Content-Type": "text/plain"}, "created");
+    assert(wire.starts_with("Status: 201 Created\r\n"));
+    assert(wire.contains("Content-Length: 7"));
+
+    frame = websocket.text("hello");
+    decoded = websocket.decode(frame);
+    assert_eq(decoded["opcode"], 1);
+    assert_eq(byte_ops.to_str(decoded["payload"]), "hello");
+    assert(decoded["fin"]);
+    control = websocket.decode(websocket.ping(byte_ops.from_str("x")));
+    assert_eq(control["opcode"], 9);
+    assert_eq(byte_ops.to_str(control["payload"]), "x");
+    masked = byte_ops.from_list([129, 133, 1, 2, 3, 4, 105, 103, 111, 104, 110]);
+    decoded_masked = websocket.decode(masked);
+    assert(decoded_masked["masked"]);
+    assert_eq(byte_ops.to_str(decoded_masked["payload"]), "hello");
+    assert(websocket.from_socket != nil);
+    print("cgi_websocket_test ok");
+}

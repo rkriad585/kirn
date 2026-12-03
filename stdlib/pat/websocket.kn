@@ -1,0 +1,60 @@
+# stdlib/pat/websocket.kn - RFC 6455 frame codec over pat.bytes.
+import pat.bytes as byte_ops;
+
+pub struct Connection {
+    var sock: any;
+
+    fn send_frame(self, frame: bytes) -> Int { return self.sock.send(frame); }
+    fn send_text(self, value: Str) -> Int { return self.send_frame(text(value)); }
+    fn send_binary(self, value: bytes) -> Int { return self.send_frame(binary(value)); }
+    fn recv_frame(self, n: Int=65536) -> any { return decode(self.sock.recv(n)); }
+    fn close(self) -> none { self.sock.close(); }
+}
+
+pub fn from_socket(sock: any) -> Connection { return Connection(sock: sock); }
+
+pub fn encode(payload: bytes, opcode: Int=1, fin: Bool=true) -> bytes {
+    n = byte_ops.len(payload);
+    if n >= 65536 { raise("websocket: payloads >= 65536 bytes are not supported"); }
+    first = opcode;
+    if fin { first = first | 128; }
+    head = [first];
+    if n < 126 { head.append(n); }
+    else { head.append(126); head.append((n >> 8) & 255); head.append(n & 255); }
+    return byte_ops.concat(byte_ops.from_list(head), payload);
+}
+
+pub fn decode(frame: bytes) -> any {
+    if byte_ops.len(frame) < 2 { return none; }
+    first = byte_ops.get(frame, 0); second = byte_ops.get(frame, 1);
+    fin = (first & 128) != 0;
+    opcode = first & 15;
+    masked = (second & 128) != 0;
+    n = second & 127;
+    at = 2;
+    if n == 126 {
+        if byte_ops.len(frame) < 4 { return none; }
+        n = (byte_ops.get(frame, 2) << 8) | byte_ops.get(frame, 3); at = 4;
+    }
+    if n == 127 { raise("websocket: 64-bit payload lengths are not supported"); }
+    mask = [];
+    if masked {
+        if byte_ops.len(frame) < at + 4 { return none; }
+        for i in 0..4 { mask.append(byte_ops.get(frame, at + i)); }
+        at = at + 4;
+    }
+    if byte_ops.len(frame) < at + n { return none; }
+    data = [];
+    for i in 0..n {
+        value = byte_ops.get(frame, at + i);
+        if masked { value = value ^ mask[i % 4]; }
+        data.append(value);
+    }
+    return {"fin": fin, "opcode": opcode, "masked": masked, "payload": byte_ops.from_list(data)};
+}
+
+pub fn text(value: Str) -> bytes { return encode(byte_ops.from_str(value), 1, true); }
+pub fn binary(value: bytes) -> bytes { return encode(value, 2, true); }
+pub fn ping(value: bytes=byte_ops.from_str("")) -> bytes { return encode(value, 9, true); }
+pub fn pong(value: bytes=byte_ops.from_str("")) -> bytes { return encode(value, 10, true); }
+pub fn close() -> bytes { return encode(byte_ops.from_str(""), 8, true); }

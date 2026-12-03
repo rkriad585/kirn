@@ -1,0 +1,57 @@
+# stdlib/pat/cgi.kn - CGI/HTTP gateway helpers over the process environment.
+import pat.url as uri;
+
+pub struct Request {
+    var method: Str;
+    var path: Str;
+    var query: dict;
+    var headers: any;
+    var body: Str;
+}
+
+fn query_params(raw: Str) -> dict {
+    out = {};
+    if raw == "" { return out; }
+    for item in raw.split("&") {
+        pair = item.split("=");
+        key = uri.unquote(Str(pair[0]));
+        value = "";
+        if pair.len() > 1 { value = uri.unquote(Str(pair[1])); }
+        out[key] = value;
+    }
+    return out;
+}
+
+pub fn request(environ: dict, body: Str="") -> Request {
+    path = "/";
+    query = "";
+    method = "GET";
+    headers = {};
+    if "PATH_INFO" in environ { path = Str(environ["PATH_INFO"]); }
+    if "QUERY_STRING" in environ { query = Str(environ["QUERY_STRING"]); }
+    if "REQUEST_METHOD" in environ { method = Str(environ["REQUEST_METHOD"]); }
+    if "headers" in environ { headers = environ["headers"]; }
+    return Request(method: method, path: path,
+                   query: query_params(query), headers: headers, body: body);
+}
+
+pub fn response(status: Int, headers: dict={}, body: Str="") -> Str {
+    reason = "OK";
+    if status == 201 { reason = "Created"; }
+    if status == 204 { reason = "No Content"; }
+    if status == 400 { reason = "Bad Request"; }
+    if status == 404 { reason = "Not Found"; }
+    if status == 500 { reason = "Internal Server Error"; }
+    wire = "Status: " + Str(status) + " " + reason + "\r\n";
+    has_length = false;
+    for key in headers {
+        if Str(key).lower() == "content-length" { has_length = true; }
+        wire = wire + Str(key) + ": " + Str(headers[key]) + "\r\n";
+    }
+    if not has_length { wire = wire + "Content-Length: " + Str(body.len()) + "\r\n"; }
+    return wire + "\r\n" + body;
+}
+
+pub fn run(handler: fn(Request) -> any, environ: dict, body: Str="") -> Str {
+    return handler(request(environ, body));
+}

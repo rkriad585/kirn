@@ -538,8 +538,9 @@ pub fn stable_sort(xs) -> list { ... }
 > `stdlib/lib/math.kn` and `time.kn`). The **builtin names** for math/random are owned by
 > `EXP_PLAN.md` Phases 1 & 15 (→); the **float/time TYPES** by `DATA_TYPE_PLAN.md` Phases 2 & 13
 > (→). **3b `random` = `[DONE]`** (`stdlib/pat/random.kn` + deterministic/reseed tests;
-> crypto entropy is used only for the default seed). **3d `datetime`, 3e `statistics` = PENDING**
-> (greenfield modules).
+> crypto entropy is used only for the default seed). **3e `statistics` = `[DONE]`**
+> (`stdlib/pat/statistics.kn` + deterministic descriptive-statistics tests). **3d `datetime` = PENDING**
+> (greenfield module).
 
 **Goal:** numeric + temporal modules (Python `datetime/time/math/random/statistics`,
 Go `time/math/rand`, Rust `std::time/f64`, Ruby `Time/Date/Math`).

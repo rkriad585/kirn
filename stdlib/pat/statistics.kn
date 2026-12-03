@@ -1,0 +1,100 @@
+# stdlib/pat/statistics.kn — deterministic descriptive statistics.
+#
+# Means and moments are accumulated in Float space. `variance`/`stdev` follow
+# Python's sample-statistics convention (n-1); population variants are exposed
+# separately for callers that have the complete population.
+
+import pat.sort as sorting;
+
+pub fn mean(xs: list) -> Float {
+    if xs.len() == 0 { raise("statistics.mean: empty data"); }
+    return fsum(xs) / Float(xs.len());
+}
+
+pub fn fsum(xs: list) -> Float {
+    total = 0.0;
+    for x in xs { total = total + Float(x); }
+    return total;
+}
+
+pub fn median(xs: list) -> Float {
+    if xs.len() == 0 { raise("statistics.median: empty data"); }
+    ordered = sorting.sort(xs);
+    n = ordered.len();
+    if n % 2 == 1 { return Float(ordered[n // 2]); }
+    return (Float(ordered[n // 2 - 1]) + Float(ordered[n // 2])) / 2.0;
+}
+
+pub fn mode(xs: list) -> any {
+    if xs.len() == 0 { raise("statistics.mode: empty data"); }
+    counts = {};
+    values = {};
+    best = xs[0];
+    best_count = 0;
+    for x in xs {
+        k = Str(x);
+        if k in counts { counts[k] = counts[k] + 1; }
+        else { counts[k] = 1; values[k] = x; }
+        if counts[k] > best_count { best_count = counts[k]; best = values[k]; }
+    }
+    return best;
+}
+
+pub fn variance(xs: list) -> Float {
+    if xs.len() < 2 { raise("statistics.variance: at least two values required"); }
+    m = mean(xs);
+    total = 0.0;
+    for x in xs { d = Float(x) - m; total = total + d * d; }
+    return total / Float(xs.len() - 1);
+}
+
+pub fn pvariance(xs: list) -> Float {
+    if xs.len() == 0 { raise("statistics.pvariance: empty data"); }
+    m = mean(xs);
+    total = 0.0;
+    for x in xs { d = Float(x) - m; total = total + d * d; }
+    return total / Float(xs.len());
+}
+
+pub fn stdev(xs: list) -> Float { return __Sqrt(variance(xs)); }
+pub fn pstdev(xs: list) -> Float { return __Sqrt(pvariance(xs)); }
+
+pub fn quantiles(xs: list, n=4) -> list {
+    if xs.len() < 2 or n < 1 { raise("statistics.quantiles: invalid data"); }
+    ordered = sorting.sort(xs);
+    out = [];
+    i = 1;
+    while i < n {
+        index = Float(i * (ordered.len() - 1)) / Float(n);
+        low = Int(index);
+        high = low + 1;
+        if high >= ordered.len() { high = ordered.len() - 1; }
+        fraction = index - Float(low);
+        out.append(Float(ordered[low]) + fraction *
+                   (Float(ordered[high]) - Float(ordered[low])));
+        i = i + 1;
+    }
+    return out;
+}
+
+pub fn cov(xs: list, ys: list) -> Float {
+    if xs.len() != ys.len() or xs.len() < 2 { raise("statistics.cov: mismatched data"); }
+    mx = mean(xs); my = mean(ys);
+    total = 0.0;
+    i = 0;
+    while i < xs.len() {
+        total = total + (Float(xs[i]) - mx) * (Float(ys[i]) - my);
+        i = i + 1;
+    }
+    return total / Float(xs.len() - 1);
+}
+
+pub fn corr(xs: list, ys: list) -> Float {
+    return cov(xs, ys) / (stdev(xs) * stdev(ys));
+}
+
+pub fn linear_regression(xs: list, ys: list) -> (Float, Float) {
+    if xs.len() != ys.len() or xs.len() < 2 { raise("statistics.linear_regression: mismatched data"); }
+    slope = cov(xs, ys) / pvariance(xs) * Float(xs.len() - 1) / Float(xs.len());
+    return (slope, mean(ys) - slope * mean(xs));
+}

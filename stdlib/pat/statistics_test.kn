@@ -1,0 +1,20 @@
+import pat.statistics;
+
+fn main() -> none {
+    xs = [1, 2, 3, 4, 5];
+    assert(statistics.mean(xs) == 3.0);
+    assert(statistics.median([1, 5, 2, 4, 3]) == 3.0);
+    assert(statistics.median([1, 2, 4, 5]) == 3.0);
+    assert(statistics.mode([1, 2, 2, 3, 2, 1]) == 2);
+    assert(statistics.variance(xs) == 2.5);
+    assert(statistics.pvariance(xs) == 2.0);
+    assert(statistics.stdev(xs) == __Sqrt(2.5));
+    assert(statistics.quantiles(xs, 4) == [2.0, 3.0, 4.0]);
+    assert(statistics.cov(xs, [2, 4, 6, 8, 10]) == 5.0);
+    corr = statistics.corr(xs, [2, 4, 6, 8, 10]);
+    assert(corr > 0.999 and corr < 1.001);
+    slope, intercept = statistics.linear_regression(xs, [2, 4, 6, 8, 10]);
+    assert(slope == 2.0);
+    assert(intercept == 0.0);
+    print("statistics_test ok");
+}

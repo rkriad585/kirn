@@ -300,7 +300,13 @@ fn handle_get(ctx: HttpCtx) -> Json {
 
 ---
 
-## Phase SP-2 — Assignment Expressions & the Walrus-ish `:=`
+## Phase SP-2 — Assignment Expressions & the Walrus-ish `:=` — **[DONE]**
+
+> **Status (2026-12-03): DONE.** `:=` is implemented across the parser, semantic checker,
+> tree interpreter, bytecode VM, HIR/MIR, and native backend. It binds in the enclosing scope,
+> yields its value, rejects an unparenthesized statement-level walrus, and is covered across
+> conditions, match scrutinees, comprehensions, returns, and call arguments by
+> `tests/syntax/expr_ops_ok.kn` and `tests/syntax/walrus_positions_ok.kn`.
 
 > **Dedup/cross-ref:** this phase is the **syntax/grammar owner** for walrus `:=`. The broader
 > expression-sugar bundle that also uses walrus is spec'd in `EXP_PLAN.md` Phase 5 (which should

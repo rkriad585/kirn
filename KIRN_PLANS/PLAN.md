@@ -482,6 +482,11 @@ module** `reflect`, implemented by exposing `Value::k`/fields:
 
 ## Phase 6 — Type-System Hardening (Rust/Go/Java-grade)
 
+**Status: COMPLETE (2026-12-03) for the shipped strictness surface.** Enum and
+integer exhaustiveness, records, generic defaults and constraints, result/
+option ergonomics, and conservative plus MIR borrow/move checking are covered
+by the type, negative, and strict-borrow gates; the corpus remains green.
+
 **Goal:** close the checker gaps in `docs/FEATURE_GAP_ANALYSIS.md` §3.3, landed as opt-in
 strictness so existing code keeps compiling.
 

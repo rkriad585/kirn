@@ -1,0 +1,19 @@
+# stdlib/pat/sys.kn - capture-safe process/runtime introspection facade.
+import sys;
+
+priv_argv = sys.argv;
+priv_stdin = sys.stdin.read_line;
+priv_stdout = sys.stdout.write;
+priv_stderr = sys.stderr.write;
+priv_exit = sys.exit;
+priv_platform = sys.platform;
+priv_version = sys.version;
+
+pub const max_int: Int = 9007199254740991;
+pub fn argv() -> list { return priv_argv; }
+pub fn stdin_line() -> none { return priv_stdin(); }
+pub fn stdout_write(s: Str) -> none { priv_stdout(s); }
+pub fn stderr_write(s: Str) -> none { priv_stderr(s); }
+pub fn exit(code: Int=0) -> none { priv_exit(code); }
+pub fn platform() -> Str { return priv_platform; }
+pub fn version() -> Str { return priv_version; }

@@ -1,0 +1,11 @@
+import pat.sys;
+
+fn main() -> none {
+    assert(sys.argv().len() >= 0);
+    assert(sys.platform().len() > 0);
+    assert(sys.version().len() > 0);
+    assert(sys.max_int > 1000000);
+    sys.stdout_write("");
+    sys.stderr_write("");
+    print("sys_test ok");
+}

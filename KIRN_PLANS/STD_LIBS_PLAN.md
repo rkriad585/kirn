@@ -889,6 +889,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > prefixes, filtering, and default module-level helpers.
 > **6a `args` = `[DONE]`** with declarative specs, short/long options, inline values,
 > typed conversion, defaults, positional capture, and help text.
+> **6g `sys` = `[DONE]`** with capture-safe argv, stream writes, exit, platform, version,
+> and max-int helpers over the native pseudo-module.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

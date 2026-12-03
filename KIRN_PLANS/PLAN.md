@@ -1002,6 +1002,10 @@ returns, calls, captures, aggregate propagation, and other stores remain heap-ba
 is metadata-only until an aggregate-capable backend consumes it, and
 `tests/mir/optimizer_escape.kn` plus gate 9 prove the positive and negative cases.
 
+**Phase 14 status: COMPLETE (2026-12-03).** All listed concurrency, memory, and GC exit
+criteria are now covered by implementation, focused gates, and sanitizer runs. The evidence
+below records the final state rather than treating the historical task list as unfinished.
+
 Phase 14 progress: channel length now takes the same mutex as channel send/receive, removing
 the unsynchronized `q.size()` read from the runtime; `tests/vm_parity/sync_m9.kn` covers the
 locked snapshot after a worker sends and after a receive.
@@ -1059,10 +1063,17 @@ existing `90_gc_cycle.kn` fixture continues to exercise explicit reclamation.
 
 ### Exit criteria
 
-- A 10k-task web-crawler demo (KIRN_PLAN Phase-4 goal) runs ASan-clean with no data-race reports
-  (add ThreadSanitizer build in CI `build-tsan`).
+- A 10k-task web-crawler demo (KIRN_PLAN Phase-4 goal) runs ASan-clean with no data-race reports;
+  `.github/workflows/ci.yml` runs the `build-tsan` corpus job through `scripts/tsanall.sh`.
 - `repr` of self-referential data terminates; cycle collection frees objects under `--gc`.
 - `sync`/`atomic` tests green; select is condvar-driven (no busy-poll).
+
+**Completion evidence (2026-12-03):** `scripts/gates/4_vm_diff.sh` reports 122 passing cases,
+`scripts/gates/3_negative.sh` reports 23 passing diagnostics, `scripts/gates/14_gc.sh` reports
+2 passing checks, `scripts/tsanall.sh` reports all 91 examples clean, and the focused ASan
+10k-crawler plus periodic-GC runs complete without sanitizer diagnostics. The Phase-14 work
+landed incrementally in commits `2ad5660`, `a95688f`, and `4af1fe5` (along with the earlier
+concurrency/sync commits); no known Phase-14 exit criterion remains open.
 
 ---
 

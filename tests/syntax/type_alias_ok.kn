@@ -2,6 +2,8 @@
 type UserId = Int;
 type Label = Str;
 type Bucket[T] = list[T];
+type DefaultBucket[T = Int] = list[T];
+type IntBucket[T is Int] = list[T];
 
 fn stringify(id: UserId, label: Label) -> Str {
     return label + ":" + Str(id);
@@ -13,5 +15,9 @@ fn main() -> none {
     assert_eq(stringify(id, label), "user:7");
     values: Bucket[Int] = [1, 2, 3];
     assert_eq(values[1], 2);
+    defaults: DefaultBucket = [4, 5];
+    assert_eq(defaults[0], 4);
+    bounded: IntBucket[Int] = [6, 7];
+    assert_eq(bounded[1], 7);
     print("type_alias_ok");
 }

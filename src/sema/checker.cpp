@@ -918,8 +918,14 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
         if (st->kind == StKind::TypeAlias)
             {
                 auto& names = typeAliasParams_[st->name];
-                for (const auto& tp : st->typeParams) names.push_back(tp.name);
                 TvGuard tv(typeVars_, st->typeParams);
+                auto& defaults = typeAliasDefaults_[st->name];
+                auto& bounds = typeAliasBounds_[st->name];
+                for (const auto& tp : st->typeParams) {
+                    names.push_back(tp.name);
+                    bounds.push_back(tp.bound ? resolveType(tp.bound) : nullptr);
+                    defaults.push_back(tp.def ? resolveType(tp.def) : nullptr);
+                }
                 typeAliases_[st->name] = resolveType(st->aliasType);
             }
 
@@ -1373,12 +1379,26 @@ TyP Checker::resolveType(const ast::TypeP& t) {
                 !aliasIt->second->isUnknown()) {
                 auto paramsIt = typeAliasParams_.find(n);
                 if (paramsIt != typeAliasParams_.end() &&
-                    !paramsIt->second.empty() && !t->generics.empty()) {
+                    !paramsIt->second.empty()) {
                     std::map<std::string, TyP> activ;
-                    for (size_t i = 0; i < paramsIt->second.size() &&
-                                       i < t->generics.size(); ++i)
-                        activ[paramsIt->second[i]] =
-                            resolveType(t->generics[i]);
+                    const auto defaultsIt = typeAliasDefaults_.find(n);
+                    const auto boundsIt = typeAliasBounds_.find(n);
+                    for (size_t i = 0; i < paramsIt->second.size(); ++i) {
+                        TyP actual;
+                        if (i < t->generics.size()) actual = resolveType(t->generics[i]);
+                        else if (defaultsIt != typeAliasDefaults_.end() &&
+                                 i < defaultsIt->second.size())
+                            actual = defaultsIt->second[i];
+                        else
+                            continue;
+                        if (boundsIt != typeAliasBounds_.end() &&
+                            i < boundsIt->second.size() && boundsIt->second[i] &&
+                            !dynish(actual) && !assignable(actual, boundsIt->second[i]))
+                            error(t->span.line, t->span.col,
+                                  "type argument for alias '" + n +
+                                      "' does not satisfy its bound");
+                        activ[paramsIt->second[i]] = actual;
+                    }
                     return substGeneric(aliasIt->second, activ, t->span.line,
                                         t->span.col);
                 }

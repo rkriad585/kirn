@@ -862,7 +862,8 @@ fn gen() {
 `type` aliases and tagged-result combinators (`map`, `and_then`, `unwrap_or`,
 `ok`, `err`) and generic aliases with checker/tree/VM/native coverage. Optional
 `map`, `and_then`, `unwrap_or`, and `ok_or` now use the raw none-or-value
-representation safely; record syntax and alias-bound validation remain tracked.
+representation safely. Generic alias defaults and `is` bounds now resolve and
+validate during checking; record syntax remains tracked for exit-criteria coverage.
 
 **Goal:** widen _type_ syntax (not just value syntax), all gradual/opt-in, keeping existing checks.
 

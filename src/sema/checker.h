@@ -355,6 +355,8 @@ private:
     std::map<std::string, SymP> traits_;
     std::map<std::string, TyP> typeAliases_;
     std::map<std::string, std::vector<std::string>> typeAliasParams_;
+    std::map<std::string, std::vector<TyP>> typeAliasDefaults_;
+    std::map<std::string, std::vector<TyP>> typeAliasBounds_;
     std::set<std::pair<std::string, std::string>> impls_;   // trait -> struct
     std::map<std::string, std::set<std::string>> implMethods_;  // struct -> impl-provided method names
     std::map<std::string, std::map<std::string, FuncSig>> implMethodSigs_;

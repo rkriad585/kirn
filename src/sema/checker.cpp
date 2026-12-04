@@ -906,6 +906,8 @@ void Checker::predeclareBuiltins() {
                     boolTy(), false, 2);
     makeBuiltinFunc("__regex_find", {strTy(), strTy()}, {"pattern", "s"},
                     intTy(), false, 2);
+    makeBuiltinFunc("__regex_search", {strTy(), strTy()}, {"pattern", "s"},
+                    listTy(unkTy()), false, 2);
     makeBuiltinFunc("__regex_replace", {strTy(), strTy(), strTy()},
                     {"pattern", "s", "to"}, strTy(), false, 3);
     makeBuiltinFunc("__regex_split", {strTy(), strTy()}, {"pattern", "s"},

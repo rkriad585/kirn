@@ -19,7 +19,15 @@ fn main() -> none {
     m = p.search("id 123");
     assert_eq(m.span(), [3, 6]);
     assert_eq(m.group(), "123");
+    assert_eq(m.matched(), "123");
+    cap = regexp.compile("([a-z]+)-([0-9]+)").search("id kirn-42");
+    assert_eq(cap.span(), [3, 10]);
+    assert_eq(cap.group(1), "kirn");
+    assert_eq(cap.group(2), "42");
+    optional = regexp.compile("(a)?b").search("b");
+    assert_eq(optional.group(1), none);
     assert_eq(p.findall("a1 b22"), ["1", "22"]);
+    assert_eq(regexp.compile("^").findall("ab"), ["", "", ""]);
     assert_eq(p.sub("a1", "x"), "ax");
 
     print("regexp_test ok");

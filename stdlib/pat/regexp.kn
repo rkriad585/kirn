@@ -1,5 +1,6 @@
-# stdlib/pat/regexp.kn - real regular expressions backed by the interpreter.
-# The public API is Kirn; the private substrate supplies std::regex semantics.
+# stdlib/pat/regexp.kn - regular expressions backed by the interpreter.
+# The public API is Kirn; the private substrate supplies compiled search and
+# replacement semantics while this module owns the ergonomic Pattern/Match API.
 pub struct Match {
     var start: Int;
     var end: Int;
@@ -7,6 +8,7 @@ pub struct Match {
     var text: Str;
 
     fn span(self) -> list { return [self.start, self.end]; }
+    fn matched(self) -> Str { return self.text; }
     fn group(self, i: Int=0) -> none {
         if i == 0 { return self.text; }
         if i < 0 or i >= self.groups.len() { return none; }
@@ -17,17 +19,9 @@ pub struct Match {
 pub struct Pattern {
     var src: Str;
     fn search(self, s: Str) -> none {
-        start = find(s, self.src);
-        if start < 0 { return none; }
-        var best = -1;
-        var end = start + 1;
-        while end <= s.len() {
-            candidate = s[start..end];
-            if __regex_match(self.src, candidate) { best = end; }
-            end = end + 1;
-        }
-        if best >= 0 { return Match(start: start, end: best, groups: [], text: s[start..best]); }
-        return Match(start: start, end: start, groups: [], text: "");
+        raw = __regex_search(self.src, s);
+        if raw.len() == 0 { return none; }
+        return Match(start: raw[0], end: raw[1], groups: raw[2], text: raw[3]);
     }
     fn findall(self, s: Str) -> list { return findall(self.src, s); }
     fn sub(self, s: Str, repl: Str) -> Str { return replace(s, self.src, repl); }
@@ -65,18 +59,12 @@ pub fn findall(pat: Str, s: Str) -> list {
     out = [];
     var offset = 0;
     while offset <= s.len() {
-        start = find(s[offset..s.len()], pat);
-        if start < 0 { break; }
-        absolute = offset + start;
-        var finish = absolute + 1;
-        var best = -1;
-        while finish <= s.len() {
-            if __regex_match(pat, s[absolute..finish]) { best = finish; }
-            finish = finish + 1;
-        }
-        if best < 0 { break; }
-        out.append(s[absolute..best]);
-        if best == offset { offset = offset + 1; } else { offset = best; }
+        raw = __regex_search(pat, s[offset..s.len()]);
+        if raw.len() == 0 { break; }
+        absolute = offset + raw[0];
+        finish = offset + raw[1];
+        out.append(raw[3]);
+        if finish == absolute { offset = absolute + 1; } else { offset = finish; }
     }
     return out;
 }

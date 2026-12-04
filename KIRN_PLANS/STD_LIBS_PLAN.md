@@ -878,16 +878,17 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 
 ## Phase 5 — regexp, glob, csv, toml, json breadth
 
-> **Status/dedup:** **5a `regexp` = `[NEEDS-ENHANCE]`** (the existing `stdlib/lib/regexp.kn` is a
+> **Status/dedup:** **5a `regexp` = `[DONE]`** (the existing `stdlib/pat/regexp.kn` now exposes a
 > glob-only subset; the real NFA/backtracking `Pattern`/`Match` engine is the open work here). Note:
 > this plan (Phase 0+5a) proposes the regexp engine as **pure Kirn**, whereas `PLAN.md` Phase 7.2
 > proposed a C++ RE2-style module — **pick one owner; recommendation: keep the pure-Kirn approach
 > here** (better dogfooding; amend `PLAN.md`). **5b `csv` = `[DONE]`**, **5c `toml` = `[DONE]`**
 > (existing parser/tests cover tables, dotted keys, arrays-of-tables, inline tables, scalar
 > types, date/time tokens, round trips, and struct/enum coercion), and **5d `json` = `[DONE]`**;
-> 5a regexp and 5e glob remain open.
-> The regexp public `Pattern`/`Match` compatibility layer is now present; the native
-> regex engine remains the supported execution backend pending a pure-Kirn engine audit.
+> 5e glob remains open.
+> The regexp public `Pattern`/`Match` compatibility layer is complete, including compiled
+> search spans, capture groups, unmatched captures, zero-length progress, replacement,
+> splitting, and find-all behavior. The native compiled engine is the supported execution backend.
 > **6e `benchmark` = `[DONE]`** with quiet monotonic `realtime`/`measure`/`bm` helpers.
 > **6d `log` = `[DONE]`** with leveled Logger instances, stdout/stderr/file targets,
 > prefixes, filtering, and default module-level helpers.

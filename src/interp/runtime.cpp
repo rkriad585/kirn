@@ -4452,6 +4452,25 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
                 return Value::integer((int64_t)m.position());
             } catch (const std::regex_error&) { panicHere("regexp: invalid pattern"); }
         });
+    globals_->vars["__regex_search"] = biFn({"pattern", "s"},
+        [regexArgs](std::vector<Value>& a) -> Value {
+            auto [pattern, s] = regexArgs(a);
+            try {
+                std::smatch m;
+                if (!std::regex_search(s, m, std::regex(pattern)))
+                    return Value::list();
+                std::vector<Value> groups;
+                groups.push_back(Value::none());
+                for (size_t i = 1; i < m.size(); ++i)
+                    groups.push_back(m[i].matched ? Value::str(m[i].str()) : Value::none());
+                return Value::list({
+                    Value::integer(static_cast<int64_t>(m.position(0))),
+                    Value::integer(static_cast<int64_t>(m.position(0) + m.length(0))),
+                    Value::list(std::move(groups)),
+                    Value::str(m.str(0))
+                });
+            } catch (const std::regex_error&) { panicHere("regexp: invalid pattern"); }
+        });
     globals_->vars["__regex_replace"] = biFn({"pattern", "s", "to"},
         [regexArgs](std::vector<Value>& a) -> Value {
             if (a.size() < 3 || a[2].k != VK::Str)

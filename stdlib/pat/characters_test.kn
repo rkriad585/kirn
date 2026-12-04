@@ -18,5 +18,10 @@ fn main() -> none {
     assert(characters.is_lower('a'));
     assert(characters.to_upper('q') == "Q");
     assert(characters.to_lower('R') == "r");
+    assert(characters.is_alpha('Ж'));
+    assert(characters.is_digit('١'));
+    assert(characters.is_space('\u{2003}'));
+    assert(characters.to_upper('ж') == "Ж");
+    assert(characters.to_lower('Ж') == "ж");
     print("characters_test ok");
 }

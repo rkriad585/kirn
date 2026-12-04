@@ -13,14 +13,11 @@ pub fn chr(n: Int) -> Char {
 }
 
 pub fn is_digit(c: Char) -> Bool {
-    n = ord(c);
-    return n >= ord('0') and n <= ord('9');
+    return IsDigit(c);
 }
 
 pub fn is_alpha(c: Char) -> Bool {
-    n = ord(c);
-    return (n >= ord('a') and n <= ord('z')) or
-           (n >= ord('A') and n <= ord('Z'));
+    return IsAlpha(c);
 }
 
 pub fn is_alnum(c: Char) -> Bool {
@@ -28,26 +25,21 @@ pub fn is_alnum(c: Char) -> Bool {
 }
 
 pub fn is_space(c: Char) -> Bool {
-    n = ord(c);
-    return n == 32 or n == 9 or n == 10 or n == 11 or n == 12 or n == 13;
+    return IsSpace(c);
 }
 
 pub fn is_upper(c: Char) -> Bool {
-    n = ord(c);
-    return n >= ord('A') and n <= ord('Z');
+    return IsUpper(c);
 }
 
 pub fn is_lower(c: Char) -> Bool {
-    n = ord(c);
-    return n >= ord('a') and n <= ord('z');
+    return IsLower(c);
 }
 
 pub fn to_upper(c: Char) -> Str {
-    if is_lower(c) { return Str(chr(ord(c) - 32)); }
-    return Str(c);
+    return ToUpper(c);
 }
 
 pub fn to_lower(c: Char) -> Str {
-    if is_upper(c) { return Str(chr(ord(c) + 32)); }
-    return Str(c);
+    return ToLower(c);
 }

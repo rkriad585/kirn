@@ -43,6 +43,7 @@ const std::unordered_set<std::string>& kBuiltins() {
         "drop",
         // Kirn-style CapCase free builtins (CapCase + __CapCase forms)
         "__Sqrt","Ord","__Ord","Chr","__Chr",
+        "IsAlpha","IsDigit","IsSpace","IsUpper","IsLower","ToUpper","ToLower",
         "BitLength","__BitLength","BitCount","__BitCount",
         "Rational","__Rational","Numerator","__Numerator",
         "Denominator","__Denominator",

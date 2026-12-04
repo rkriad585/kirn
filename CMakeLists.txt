@@ -136,6 +136,7 @@ target_link_libraries(kirn_ffi PUBLIC kirn_support)
 
 add_library(kirn_interp STATIC
     src/interp/runtime.cpp
+    src/support/unicode_tables.cpp
 )
 # Threads::Threads propagates to every consumer (kirnrun, kirn) so POSIX
 # link lines get their -pthread.

@@ -16,6 +16,7 @@
 #include "sema/checker.h"
 #include "prepro/prepro.h"
 #include "util/tomlmini.h"
+#include "support/unicode_tables.h"
 
 #include <numeric>
 #include <array>
@@ -3493,6 +3494,31 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     });
     globals_->vars["ord"] = globals_->vars["Ord"];
     globals_->vars["chr"] = globals_->vars["Chr"];
+    auto charArg = [](const std::vector<Value>& a, const char* name) -> char32_t {
+        if (a.empty() || a[0].k != VK::Char) panicHere(std::string(name) + "() expects a char");
+        return a[0].ch;
+    };
+    globals_->vars["IsAlpha"] = biFn({"c"}, [charArg](std::vector<Value>& a) -> Value {
+        return Value::boolean(kirn::unicode::isAlpha(charArg(a, "is_alpha")));
+    });
+    globals_->vars["IsDigit"] = biFn({"c"}, [charArg](std::vector<Value>& a) -> Value {
+        return Value::boolean(kirn::unicode::isDigit(charArg(a, "is_digit")));
+    });
+    globals_->vars["IsSpace"] = biFn({"c"}, [charArg](std::vector<Value>& a) -> Value {
+        return Value::boolean(kirn::unicode::isSpace(charArg(a, "is_space")));
+    });
+    globals_->vars["IsUpper"] = biFn({"c"}, [charArg](std::vector<Value>& a) -> Value {
+        return Value::boolean(kirn::unicode::isUpper(charArg(a, "is_upper")));
+    });
+    globals_->vars["IsLower"] = biFn({"c"}, [charArg](std::vector<Value>& a) -> Value {
+        return Value::boolean(kirn::unicode::isLower(charArg(a, "is_lower")));
+    });
+    globals_->vars["ToUpper"] = biFn({"c"}, [charArg](std::vector<Value>& a) -> Value {
+        return Value::str(toStr(Value::chr(kirn::unicode::toUpper(charArg(a, "to_upper")))));
+    });
+    globals_->vars["ToLower"] = biFn({"c"}, [charArg](std::vector<Value>& a) -> Value {
+        return Value::str(toStr(Value::chr(kirn::unicode::toLower(charArg(a, "to_lower")))));
+    });
 
     globals_->vars["assert"] =
         biFn({"cond"}, [](std::vector<Value>& a) -> Value {

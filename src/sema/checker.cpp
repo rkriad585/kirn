@@ -611,6 +611,13 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("Chr", {intTy()}, {"n"}, charTy(), false, 1);
     makeBuiltinFunc("__Chr", {intTy()}, {"n"}, charTy(), false, 1);
     makeBuiltinFunc("chr", {intTy()}, {"n"}, charTy(), false, 1);
+    makeBuiltinFunc("IsAlpha", {charTy()}, {"c"}, boolTy(), false, 1);
+    makeBuiltinFunc("IsDigit", {charTy()}, {"c"}, boolTy(), false, 1);
+    makeBuiltinFunc("IsSpace", {charTy()}, {"c"}, boolTy(), false, 1);
+    makeBuiltinFunc("IsUpper", {charTy()}, {"c"}, boolTy(), false, 1);
+    makeBuiltinFunc("IsLower", {charTy()}, {"c"}, boolTy(), false, 1);
+    makeBuiltinFunc("ToUpper", {charTy()}, {"c"}, strTy(), false, 1);
+    makeBuiltinFunc("ToLower", {charTy()}, {"c"}, strTy(), false, 1);
     makeBuiltinFunc("BitLength", {unkTy()}, {"x"}, intTy(), false, 1);
     makeBuiltinFunc("__BitLength", {unkTy()}, {"x"}, intTy(), false, 1);
     makeBuiltinFunc("BitCount", {unkTy()}, {"x"}, intTy(), false, 1);

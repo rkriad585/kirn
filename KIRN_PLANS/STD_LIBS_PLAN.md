@@ -389,11 +389,10 @@ green. **Consumes:** Phase 0. **Consumed by:** all later phases.
 ## Phase 2 — Strings, characters, collections breadth
 
 > **Status/dedup:** **2a `strings` = `[DONE]`** (the listed function set already ships in
-> `stdlib/lib/strings.kn` — extend only where new names are added). **2b `characters` = `[PARTIAL]`**
-> (`stdlib/pat/characters.kn` supplies the stable ASCII predicate/conversion surface and
-> Unicode-scalar-preserving `chr`; a runtime Unicode property table is still required for full
-> non-ASCII classification).
-> **2c `collections` = `[DONE]`** (`HashSet`, `SortedList`, and functional helpers now ship in
+> `stdlib/lib/strings.kn` — extend only where new names are added). **2b `characters` = `[DONE]`**
+> (`stdlib/pat/characters.kn` now delegates classification and scalar case conversion to
+> generated Unicode tables in `src/support/unicode_tables.cpp`, while preserving the existing
+> Unicode-scalar `ord`/`chr` contract). **2c `collections` = `[DONE]`** (`HashSet`, `SortedList`, and functional helpers now ship in
 > `stdlib/pat/collections.kn`; the canonical runtime-owned `Deque`/`Counter` types are covered by
 > the same module test). **2d `itertools` = `[DONE]`; 2e `sort` = `[DONE]`**
 > (`stdlib/pat/sort.kn` + `sort_test.kn`, including stable key sorting and Go-style lower-bound search).

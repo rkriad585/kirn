@@ -27,6 +27,7 @@ priv_getpid = os.getpid;
 priv_cpu_count = os.cpu_count;
 priv_hostname = os.hostname;
 priv_environ = os.environ;
+priv_run = process.run;
 
 # Program arguments (excluding the interpreter itself).
 pub fn args() -> list {
@@ -36,6 +37,12 @@ pub fn args() -> list {
 # Environment variable value, or nil if unset.
 pub fn getenv(name: Str) -> none {
     return priv_getenv(name);
+}
+
+pub fn env(name: Str, default: any=nil) -> any {
+    value = priv_getenv(name);
+    if value == nil { return default; }
+    return value;
 }
 
 pub fn setenv(name: Str, value: Str) -> none {
@@ -63,6 +70,29 @@ pub fn getpid() -> Int { return priv_getpid(); }
 pub fn cpu_count() -> Int { return priv_cpu_count(); }
 pub fn hostname() -> Str { return priv_hostname(); }
 pub fn environ() -> dict { return priv_environ(); }
+
+fn walk_one(root: Str, out: list) -> none {
+    names = priv_listdir(root);
+    dirs = [];
+    files = [];
+    for name in names {
+        child = root + "/" + Str(name);
+        if priv_is_dir(child) { dirs.append(Str(name)); }
+        else { files.append(Str(name)); }
+    }
+    out.append([root, dirs, files]);
+    for name in dirs { walk_one(root + "/" + name, out); }
+}
+
+pub fn walk(root: Str) -> list {
+    out = [];
+    walk_one(root, out);
+    return out;
+}
+
+pub fn system(cmd: Str) -> Int { return priv_run(cmd)["code"]; }
+pub const linesep: Str = "\n";
+pub const sep: Str = "/";
 
 # Exit the program with the given status code.
 pub fn exit(code: Int) -> none {

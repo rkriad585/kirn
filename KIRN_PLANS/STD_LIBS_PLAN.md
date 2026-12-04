@@ -248,8 +248,9 @@ fn main() {
 > **1a `json` = `[DONE]`** with nested-container round trips and an explicit
 > `json: nested too deep` recursion guard. **1b `errors` = `[DONE]`**
 > (`stdlib/pat/errors.kn` + `errors_test.kn`; `new` is reserved, so the constructor is `make`). **1c `io` = `[DONE]`**
-> with read/write text and bytes, line helpers, existence/directory checks, and copy. **1d `os`, 1e
-> `path` = `[NEEDS-ENHANCE]`** (extend the existing modules' function set; the pure-Kirn
+> with read/write text and bytes, line helpers, existence/directory checks, and copy. **1d `os` = `[DONE]`**
+> with defaulted environment lookup, recursive Python-style `walk`, process status, and platform
+> constants. **1e `path` = `[NEEDS-ENHANCE]`** (extend the existing modules' function set; the pure-Kirn
 > `path`/`collections` helpers already cover much of 1e).
 
 **Goal:** stabilize the substrate layer used by everything else and fix the known

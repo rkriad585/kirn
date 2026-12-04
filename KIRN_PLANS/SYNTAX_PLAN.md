@@ -920,6 +920,11 @@ print(r.unwrap_or(0));
 
 ## Phase SP-13 — Pattern-Power-Up to near-Rust `PatKind` parity
 
+**Status: IN PROGRESS (2026-12-04).** The existing pattern engine already supports
+reference patterns, ranges, guards, aliases, and slice rest captures. This phase
+now also accepts the English `where` spelling for match-arm guards, with
+checker/VM/native/driver coverage in `tests/syntax/pattern_where_ok.kn`.
+
 **Goal:** close the pattern gaps from `docs/FEATURE_GAP_ANALYSIS.md §3.2`, making `match`/`when`
 comprehensive.
 

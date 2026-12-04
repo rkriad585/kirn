@@ -1446,7 +1446,10 @@ ast::StmtP Parser::parseCompound() {
                 expect(Tok::Ident, "'case'");               // consumes 'case'
                 arm.pat = parsePattern();
             }
-            if (atIdent("if")) { advance(); arm.guard = parseExpr(); }
+            if (atIdent("if") || atIdent("where")) {
+                advance();
+                arm.guard = parseExpr();
+            }
             arm.body = parseBlock();
             endBlock();
             s->arms.push_back(std::move(arm));
@@ -2910,7 +2913,10 @@ ast::ExprP Parser::parsePrimary() {
                 expect(Tok::Ident, "'case'");
                 arm.pat = parsePattern();
             }
-            if (atIdent("if")) { advance(); arm.guard = parseExpr(); }
+            if (atIdent("if") || atIdent("where")) {
+                advance();
+                arm.guard = parseExpr();
+            }
             if (atOp("->")) {
                 advance();
                 if (atPunct("{")) {

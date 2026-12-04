@@ -1,0 +1,15 @@
+# SP-13: `where` is an English spelling for a match-arm guard.
+fn classify(value: Int) -> Str {
+    match value {
+        case n where n > 10 { return "large"; }
+        case n where n > 0 { return "positive"; }
+        otherwise { return "other"; }
+    }
+}
+
+fn main() -> none {
+    assert_eq(classify(12), "large");
+    assert_eq(classify(4), "positive");
+    assert_eq(classify(0), "other");
+    print("pattern_where_ok");
+}

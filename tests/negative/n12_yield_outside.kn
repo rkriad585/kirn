@@ -1,2 +1,2 @@
-# expect: 'yield' outside of a generator function
+# expect: yield outside match expression
 yield 5;

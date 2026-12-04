@@ -486,6 +486,7 @@ struct Verifier {
                     case Item::Kind::Struct:  kindOk = d.kind == Decl::Kind::Struct; break;
                     case Item::Kind::Enum:    kindOk = d.kind == Decl::Kind::Enum; break;
                     case Item::Kind::Trait:   kindOk = d.kind == Decl::Kind::Trait; break;
+                    case Item::Kind::TypeAlias: kindOk = d.kind == Decl::Kind::Type; break;
                     case Item::Kind::Import:  kindOk = d.kind == Decl::Kind::Import; break;
                     case Item::Kind::GlobalVar: kindOk = d.kind == Decl::Kind::GlobalVar; break;
                     default: kindOk = true; break;
@@ -656,8 +657,8 @@ struct Dumper {
     }
 
     void pat(const Pattern& p, int n) {
-        static const char* pk[] = {"wild", "literal", "range", "tuple", "ctor",
-                                   "bind", "bindalias", "or", "slice", "rest", "ref"};
+        static const char* pk[] = {"wild", "never", "literal", "range", "tuple",
+                                   "ctor", "bind", "bindalias", "or", "slice", "rest", "ref"};
         ind(n);
         o << "pat " << pk[static_cast<int>(p.kind)];
         if (p.kind == Pattern::Kind::Bind) o << " " << p.name << " #" << p.binding;
@@ -979,6 +980,9 @@ void dump(const Module& m, const Context& ctx, std::ostream& out) {
             case Item::Kind::Trait:
                 out << "trait " << it.trait->name << " #" << it.decl
                     << " methods=" << it.trait->methods.size() << "\n";
+                break;
+            case Item::Kind::TypeAlias:
+                out << "type " << it.name << " #" << it.decl << "\n";
                 break;
             case Item::Kind::Impl:
                 out << "impl " << it.impl->typeName

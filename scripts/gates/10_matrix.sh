@@ -9,10 +9,14 @@ KIRN="$BUILD_DIR/kirn"
 echo "=== gate 10b: cross-platform matrix contract ==="
 python3 - "$ROOT" <<'PY'
 from pathlib import Path
+import os
 import subprocess
 import sys
 
 root = Path(sys.argv[1])
+build_dir = Path(os.environ.get("KIRN_BUILD_DIR", str(root / "build")))
+if not build_dir.is_absolute():
+    build_dir = root / build_dir
 workflow = (root / ".github/workflows/release.yml").read_text()
 installer = (root / "installer.sh").read_text()
 presets = (root / "CMakePresets.json").read_text()
@@ -22,7 +26,8 @@ targets = {
 }
 
 listed = set()
-for line in subprocess.check_output([str(root / "build/kirn"), "targets"], text=True).splitlines()[1:]:
+target_binary = build_dir / ("kirn.exe" if os.name == "nt" else "kirn")
+for line in subprocess.check_output([str(target_binary), "targets"], text=True).splitlines()[1:]:
     fields = line.split()
     if fields:
         listed.add(fields[0])

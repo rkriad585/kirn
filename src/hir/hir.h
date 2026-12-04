@@ -486,7 +486,7 @@ struct GlobalVar {
 };
 
 struct Item {
-    enum class Kind : uint8_t { Func, Struct, Enum, Trait, Impl, Import, GlobalVar, Export, Unhandled };
+    enum class Kind : uint8_t { Func, Struct, Enum, Trait, TypeAlias, Impl, Import, GlobalVar, Export, Unhandled };
     Kind kind = Kind::Unhandled;
     DeclId decl = NO_DECL;
     ast::Span span{};

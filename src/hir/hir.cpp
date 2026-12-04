@@ -1198,6 +1198,17 @@ struct Lowerer {
                 it.strct = std::move(sd);
                 return it;
             }
+            case ast::StKind::TypeAlias: {
+                // A type alias has no executable body, but it is still a real
+                // module item. Keeping it in HIR preserves the declaration for
+                // dumps/verifiers instead of reporting a dropped top-level
+                // form when a perfectly valid program uses an alias.
+                it.kind = Item::Kind::TypeAlias;
+                it.decl = resolve(s.name);
+                if (it.decl == NO_DECL)
+                    it.decl = declare(s.name, Decl::Kind::Type, it.span, nullptr, false, nullptr);
+                return it;
+            }
             case ast::StKind::EnumDef: {
                 auto ed = std::make_unique<EnumDef>();
                 ed->name = s.name;
@@ -1321,6 +1332,7 @@ Module lower(const std::vector<ast::StmtP>& prog, sema::Checker& chk, Context& c
             case ast::StKind::StructDef:  pre.declare(s->name, Decl::Kind::Struct, s->span, nullptr, false, nullptr); break;
             case ast::StKind::EnumDef:    pre.declare(s->name, Decl::Kind::Enum, s->span, nullptr, false, nullptr); break;
             case ast::StKind::TraitDef:   pre.declare(s->name, Decl::Kind::Trait, s->span, nullptr, false, nullptr); break;
+            case ast::StKind::TypeAlias:  pre.declare(s->name, Decl::Kind::Type, s->span, nullptr, false, nullptr); break;
             case ast::StKind::ConstDecl:
             case ast::StKind::VarDecl:
                 if (s->target) pre.declare(s->target->text, Decl::Kind::GlobalVar, s->span, nullptr, false, nullptr);

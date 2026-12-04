@@ -2444,7 +2444,22 @@ ast::ExprP Parser::parseCompExpr(ast::ExprP first) {
             e->clauses.emplace_back();
             e->clauses.back().isFor = true;
             advance();
-            e->clauses.back().pat = parsePattern();
+            // `parsePattern` also accepts the Rust-style `name in
+            // subpattern` alias form.  In a comprehension, however, the
+            // first `in` is the clause delimiter (`for x in iterable`).
+            // Recognize the unambiguous binding spelling here so it is not
+            // swallowed as an alias before the comprehension parser sees it.
+            if (cur().kind == Tok::Ident && cur(1).kind == Tok::Ident &&
+                cur(1).text == "in") {
+                auto pat = std::make_unique<ast::Pat>();
+                pat->kind = ast::PatKind::Bind;
+                pat->span = ast::Span{cur().line, cur().col,
+                                      cur().endLine, cur().endCol};
+                pat->bindName = advance().text;
+                e->clauses.back().pat = std::move(pat);
+            } else {
+                e->clauses.back().pat = parsePattern();
+            }
             if (!atIdent("in")) {
                 diags_.report(cur().line, cur().col, "expected 'in' in comprehension");
                 throw Abort("compin");

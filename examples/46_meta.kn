@@ -1,0 +1,21 @@
+# 46 — macro-lite derive aliases and comptime expansion (SYNTAX_PLAN SP-15)
+
+@[derive(repr, eq, clone)]
+struct Point { x: Int; y: Int; }
+
+const fn factorial(n: Int) -> Int {
+    if n <= 1 { return 1; }
+    return n * factorial(n - 1);
+}
+
+const FACT_6 = @comptime(factorial(6));
+
+fn main() -> none {
+    p = Point(x: 3, y: 4);
+    q = p.clone();
+    assert(q.eq(p));
+    assert(p.repr() == "Point(x: 3, y: 4)");
+    assert(FACT_6 == 720);
+    print("meta_ok:" + p.repr());
+    print(FACT_6);
+}

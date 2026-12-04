@@ -1050,6 +1050,22 @@ storage for `sizeof`/`alignof` (for example `u1 + u3 + u8` occupies 2 bytes).
 
 ## Phase SP-15 — Macro-Lite: Expression Templates & Compile-Time Expansion
 
+**Status: COMPLETE (2026-12-04).** `@comptime` constant evaluation and the
+macro-lite derive surface are covered end to end by `examples/46_meta.kn`:
+`@[derive(repr, eq, clone)]` provides `repr()`, `eq()`, and `clone()`, while a
+recursive `const fn` is folded through `@comptime`. Unknown derives and derives
+on non-type declarations are rejected in `tests/syntax/derive_bad_err.kn`.
+The existing comptime corpus also passes after fixing the comprehension parser
+boundary where `for x in iterable` was being mistaken for a pattern alias.
+
+**Implementation note (2026-12-04):** Lowercase derive names are canonicalized
+to checker/runtime trait implementations (`repr` → `Repr`, `eq` → `Eq`, and
+`clone` → `Clone`). Derive validation is now type-directed and reports clear
+errors for unsupported traits or declaration kinds. The parser preserves the
+comprehension delimiter `in` when the binding pattern is a simple identifier.
+Full macro languages, build-time code generation, and template-string DSLs
+remain intentionally outside this phase's exit criteria.
+
 **Goal:** a pragmatic metaprogramming surface _without_ a full macro system, giving some of Rust
 `macro_rules!`/C `#define` power with the decorator + reflection machinery.
 

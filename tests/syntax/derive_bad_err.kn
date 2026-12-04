@@ -1,0 +1,5 @@
+@[derive(unknown_trait)]
+struct Bad { value: Int; }
+
+@[derive(eq)]
+fn not_a_type() -> none {}

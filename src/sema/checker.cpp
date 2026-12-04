@@ -47,6 +47,25 @@ static std::vector<std::string> magicMethodCandidates(const std::string& name) {
     return out;
 }
 
+// Keep the macro-lite surface ergonomic while retaining the nominal trait
+// names used by the rest of the compiler. `repr` is the syntax-plan spelling
+// and deliberately remains a `repr()` method; `Debug` is the existing
+// Rust-style `debug()` contract.
+static std::string canonicalDeriveName(const std::string& name) {
+    if (name == "repr") return "Repr";
+    if (name == "eq") return "Eq";
+    if (name == "clone") return "Clone";
+    return name;
+}
+
+static bool isKnownDerive(const std::string& name) {
+    static const std::set<std::string> known = {
+        "Serialize", "Deserialize", "Error", "Debug", "Repr", "Eq", "Hash",
+        "Clone", "Ord", "Default", "Copy", "repr", "eq", "clone"
+    };
+    return known.count(name) != 0;
+}
+
 // ============================ type utilities ================================
 
 bool equal(const TyP& a, const TyP& b) {
@@ -536,6 +555,7 @@ void Checker::predeclareBuiltins() {
         scope_->declare(trait);
     };
     addDerivedTrait("Debug", "debug", strTy());
+    addDerivedTrait("Repr", "repr", strTy());
     addDerivedTrait("Eq", "eq", boolTy(), unkTy());
     addDerivedTrait("Hash", "hash", intTy());
     addDerivedTrait("Clone", "clone", unkTy());
@@ -901,7 +921,7 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
             if (d.name != "derive") continue;
             for (const auto& a : d.args)
                 if (a.value && a.value->kind == ast::ExKind::Ident &&
-                    a.value->text == trait)
+                    canonicalDeriveName(a.value->text) == trait)
                     return true;
         }
         return false;
@@ -970,6 +990,7 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
                 if (derivesSerde(*st, "Deserialize"))
                     impls_.insert({"Deserialize", st->name});
                 for (const auto& trait : {std::string("Debug"),
+                                          std::string("Repr"),
                                           std::string("Eq"),
                                           std::string("Hash"),
                                           std::string("Clone"),
@@ -995,6 +1016,7 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
                 if (derivesSerde(*st, "Deserialize"))
                     impls_.insert({"Deserialize", st->name});
                 for (const auto& trait : {std::string("Debug"),
+                                          std::string("Repr"),
                                           std::string("Eq"),
                                           std::string("Hash"),
                                           std::string("Clone"),
@@ -3689,6 +3711,9 @@ void Checker::validateDecoratorsDeep(const ast::Stmt& s) {
         case StKind::ConstDecl:
             checkDecorators(s.decorators, s.name, true);
             for (const auto& d : s.decorators)
+                if (d.name == "derive")
+                    error(d.span, "derive is only valid on structs and enums");
+            for (const auto& d : s.decorators)
                 if (d.name == "record")
                     error(d.span, "@record is only valid on structs");
             for (const auto& d : s.decorators)
@@ -3700,6 +3725,17 @@ void Checker::validateDecoratorsDeep(const ast::Stmt& s) {
             break;
         case StKind::StructDef:
             checkDecorators(s.decorators, s.name, true);
+            for (const auto& d : s.decorators) {
+                if (d.name != "derive") continue;
+                for (const auto& a : d.args) {
+                    if (!a.value || a.value->kind != ExKind::Ident) {
+                        error(d.span, "derive arguments must be trait names");
+                        continue;
+                    }
+                    if (!isKnownDerive(a.value->text))
+                        error(d.span, "unsupported derive '" + a.value->text + "'");
+                }
+            }
             for (const auto& d : s.decorators)
                 if (d.name == "repr" && d.bracket && d.args.size() == 1 &&
                     d.args[0].value && d.args[0].value->kind == ExKind::Ident &&
@@ -3716,6 +3752,17 @@ void Checker::validateDecoratorsDeep(const ast::Stmt& s) {
             break;
         case StKind::EnumDef:
             checkDecorators(s.decorators, s.name, true);
+            for (const auto& d : s.decorators) {
+                if (d.name != "derive") continue;
+                for (const auto& a : d.args) {
+                    if (!a.value || a.value->kind != ExKind::Ident) {
+                        error(d.span, "derive arguments must be trait names");
+                        continue;
+                    }
+                    if (!isKnownDerive(a.value->text))
+                        error(d.span, "unsupported derive '" + a.value->text + "'");
+                }
+            }
             {
                 bool derivesError = false;
                 for (const auto& d : s.decorators) {

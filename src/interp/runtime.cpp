@@ -1227,11 +1227,17 @@ static void registerEnumDerive(const ast::Stmt& s) {
 }
 
 static bool decoratorDerives(const ast::Stmt& s, const std::string& trait) {
+    auto canonical = [](const std::string& name) {
+        if (name == "repr") return std::string("Repr");
+        if (name == "eq") return std::string("Eq");
+        if (name == "clone") return std::string("Clone");
+        return name;
+    };
     for (const auto& d : s.decorators) {
         if (d.name != "derive") continue;
         for (const auto& a : d.args)
             if (a.value && a.value->kind == ast::ExKind::Ident &&
-                a.value->text == trait)
+                canonical(a.value->text) == trait)
                 return true;
     }
     return false;
@@ -2296,7 +2302,8 @@ void Interpreter::registerDerivedSerdeTraits(const Stmt& s, Env env) {
         return;
     for (const auto& trait : {std::string("Serialize"),
                               std::string("Deserialize"),
-                              std::string("Debug"), std::string("Eq"),
+                              std::string("Debug"), std::string("Repr"),
+                              std::string("Eq"),
                               std::string("Hash"), std::string("Clone"),
                               std::string("Ord"), std::string("Default")}) {
         const bool record = decoratorIsRecord(s);
@@ -11057,7 +11064,8 @@ Value Interpreter::invokeMethod(Value obj, const std::string& name,
         }
         for (auto it = impls_.rbegin(); it != impls_.rend(); ++it) {
             if (it->typeName != obj.typeName) continue;
-            if (it->traitName == "Debug" && name == "debug")
+            if ((it->traitName == "Debug" && name == "debug") ||
+                (it->traitName == "Repr" && name == "repr"))
                 return Value::str(repr(obj));
             if (it->traitName == "Eq" && name == "eq")
                 return Value::boolean(!pos.empty() && valEq(obj, pos[0]));
@@ -11187,7 +11195,8 @@ Value Interpreter::invokeMethod(Value obj, const std::string& name,
         if (!method) {
             for (auto it = impls_.rbegin(); it != impls_.rend(); ++it) {
                 if (it->typeName != tn) continue;
-                if (it->traitName == "Debug" && name == "debug")
+                if ((it->traitName == "Debug" && name == "debug") ||
+                    (it->traitName == "Repr" && name == "repr"))
                     return Value::str(repr(obj));
                 if (it->traitName == "Eq" && name == "eq")
                     return Value::boolean(!pos.empty() && valEq(obj, pos[0]));

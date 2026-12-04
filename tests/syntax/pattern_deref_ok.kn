@@ -1,0 +1,14 @@
+# SP-13: `*pattern` is the dereference spelling for transparent ref patterns.
+struct Box { value: Int; }
+
+fn read(value: Box) -> Int {
+    match value {
+        case *Box { value: n } { return n; }
+        otherwise { return -1; }
+    }
+}
+
+fn main() -> none {
+    assert_eq(read(Box(value: 17)), 17);
+    print("pattern_deref_ok");
+}

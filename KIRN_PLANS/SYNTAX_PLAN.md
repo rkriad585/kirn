@@ -920,7 +920,7 @@ print(r.unwrap_or(0));
 
 ## Phase SP-13 — Pattern-Power-Up to near-Rust `PatKind` parity
 
-**Status: IN PROGRESS (2026-12-04).** The existing pattern engine already supports
+**Status: COMPLETE (2026-12-04).** The existing pattern engine already supports
 reference patterns, ranges, guards, aliases, and slice rest captures. This phase
 now also accepts the English `where` spelling for match-arm guards, with
 checker/VM/native/driver coverage in `tests/syntax/pattern_where_ok.kn`.
@@ -934,6 +934,10 @@ The explicit never pattern (`!`) is also represented through AST/HIR/MIR and
 matches no runtime value, covered by `tests/syntax/pattern_never_ok.kn`.
 Character range bindings now accept the planned `name in 'a'..='z'` spelling,
 covered by `tests/syntax/pattern_char_range_ok.kn`.
+The dereference spelling `*pattern` is accepted alongside transparent `&pattern`
+reference patterns, covered by `tests/syntax/pattern_deref_ok.kn`.
+The complete phase matrix is `examples/44_patterns.kn`; the malformed named
+field case is covered by `tests/syntax/pattern_struct_bad_err.kn`.
 
 **Goal:** close the pattern gaps from `docs/FEATURE_GAP_ANALYSIS.md §3.2`, making `match`/`when`
 comprehensive.

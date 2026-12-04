@@ -1,0 +1,47 @@
+# 44 — SP-13 complete pattern matrix
+
+struct Point {
+    x: Int;
+    y: Int;
+    label: Str;
+}
+
+fn classify(value: Int) -> Str {
+    match value {
+        case ! { return "impossible"; }
+        case whole @ (1..=5) { return "small:" + Str(whole); }
+        case n where n > 10 { return "large"; }
+        otherwise { return "other"; }
+    }
+}
+
+fn edges(values: list[Int]) -> Int {
+    match values {
+        case [first, .., last] { return first + last; }
+        otherwise { return -1; }
+    }
+}
+
+fn describe(point: Point) -> Str {
+    match point {
+        case *Point { x: 0, .. } { return "origin-x"; }
+        otherwise { return "point"; }
+    }
+}
+
+fn letters(ch: Char) -> Str {
+    match ch {
+        case c in 'a'..='z' { return "lower:" + Str(c); }
+        otherwise { return "other"; }
+    }
+}
+
+fn main() -> none {
+    assert_eq(classify(3), "small:3");
+    assert_eq(classify(20), "large");
+    assert_eq(classify(0), "other");
+    assert_eq(edges([2, 4, 6, 8]), 10);
+    assert_eq(describe(Point(x: 0, y: 4, label: "p")), "origin-x");
+    assert_eq(letters('m'), "lower:m");
+    print("patterns_ok");
+}

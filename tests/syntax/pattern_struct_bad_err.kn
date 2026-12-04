@@ -1,0 +1,10 @@
+# expect: 'z' is not a field of variant 'Point'
+struct Point { x: Int; y: Int; }
+
+fn main() -> none {
+    p = Point(x: 1, y: 2);
+    match p {
+        case Point { z: 0, .. } { print("bad"); }
+        otherwise { print("ok"); }
+    }
+}

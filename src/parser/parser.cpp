@@ -1848,7 +1848,7 @@ ast::PatP Parser::parseCtorOrBind() {
 
     // ref pattern: `&pat` dereferences the subject before matching `pat`.
     // Transparent in the v1 value model (subject is matched in place).
-    if (atOp("&")) {
+    if (atOp("&") || atOp("*")) {
         advance();
         auto r = mkPat(ast::PatKind::Ref, sp);
         r->inner = parsePattern();

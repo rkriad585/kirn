@@ -85,6 +85,7 @@ keep working. Numbered files (`n_*.kn`) each demonstrate a focused feature;
 | 34  | `34_batteries.kn`               | stdlib breadth: json/string/table/list utilities                                                 |
 | 35  | `35_try_catch.kn`               | `try { } catch e { }` statement + `try`-expr propagation                                         |
 | 36  | `36_oop.kn`                     | `class`/`interface`/`record`/`fn`; `extends`, virtual dispatch, record `==`                      |
+| 44  | `44_patterns.kn`                | SP-13 pattern matrix: ref, nested aliases, struct rest, guards, never, head/tail slices, char ranges |
 | 37  | `37_dynamic_any.kn`             | `any`/`dynamic`: dynamic typing + duck-typed calls                                               |
 | 38  | `38_patterns_power.kn`          | slice/`..`/rest patterns, nested `@`, ref `&pat`                                                 |
 | 39  | `39_builtin_methods.kn`         | `len`, `repeat`, `contains`, `replace`, `find`, `extend`, `reverse`, `clear`, `setdefault`, etc. |

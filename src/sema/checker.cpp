@@ -792,18 +792,37 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("is_odd", {intTy()}, {"n"}, boolTy(), false, 1);
     makeBuiltinFunc("is_prime", {unkTy()}, {"n"}, boolTy(), false, 1);
     makeBuiltinFunc("rand", {}, {}, floatTy(), false, 0);
+    makeBuiltinFunc("Clamp", {unkTy(), unkTy(), unkTy()}, {"x", "lo", "hi"}, floatTy(), false, 3);
+    makeBuiltinFunc("IsEven", {intTy()}, {"n"}, boolTy(), false, 1);
+    makeBuiltinFunc("IsOdd", {intTy()}, {"n"}, boolTy(), false, 1);
+    makeBuiltinFunc("Rand", {}, {}, floatTy(), false, 0);
     // WHY-1 / SP-8: batteries-included conversion & collection builtins.
     // Polymorphic params use Unknown (dynamic v1) matched at runtime.
     makeBuiltinFunc("Str", {unkTy(), intTy()}, {"x", "base"}, strTy(), false, 1);
     makeBuiltinFunc("Int", {unkTy()}, {"x"}, intTy(), false, 1);
     makeBuiltinFunc("Float", {unkTy()}, {"x"}, floatTy(), false, 1);
     makeBuiltinFunc("Bool", {unkTy()}, {"x"}, boolTy(), false, 1);
+    makeBuiltinFunc("Char", {unkTy()}, {"x"}, charTy(), false, 1);
+    makeBuiltinFunc("list", {unkTy()}, {"x"}, listTy(unkTy()), false, 1);
+    makeBuiltinFunc("dict", {unkTy()}, {"x"}, dictTy(unkTy(), unkTy()), false, 1);
+    makeBuiltinFunc("set", {unkTy()}, {"x"}, setTy(unkTy()), false, 1);
+    makeBuiltinFunc("tuple", {unkTy()}, {"x"}, tupleTy({unkTy()}), false, 1);
+    makeBuiltinFunc("Bytes", {unkTy()}, {"x"}, bytesTy(), false, 1);
     makeBuiltinFunc("type", {unkTy()}, {"x"}, strTy(), false, 1);
     makeBuiltinFunc("typeof", {unkTy()}, {"x"}, strTy(), false, 1);
+    makeBuiltinFunc("Typeof", {unkTy()}, {"x"}, strTy(), false, 1);
+    makeBuiltinFunc("type_name", {unkTy()}, {"x"}, strTy(), false, 1);
+    makeBuiltinFunc("is_none", {unkTy()}, {"x"}, boolTy(), false, 1);
+    makeBuiltinFunc("is_list", {unkTy()}, {"x"}, boolTy(), false, 1);
+    makeBuiltinFunc("is_dict", {unkTy()}, {"x"}, boolTy(), false, 1);
     makeBuiltinFunc("input", {strTy()}, {"prompt"}, strTy(), false, 1);
     makeBuiltinFunc("read_file", {strTy()}, {"path"}, strTy(), false, 1);
     makeBuiltinFunc("write_file", {strTy(), strTy()}, {"path", "data"}, noneTy(), false, 2);
     makeBuiltinFunc("sleep", {intTy()}, {"ms"}, noneTy(), false, 1);
+    makeBuiltinFunc("Input", {strTy()}, {"prompt"}, strTy(), false, 1);
+    makeBuiltinFunc("ReadFile", {strTy()}, {"path"}, strTy(), false, 1);
+    makeBuiltinFunc("WriteFile", {strTy(), strTy()}, {"path", "data"}, noneTy(), false, 2);
+    makeBuiltinFunc("Sleep", {intTy()}, {"ms"}, noneTy(), false, 1);
     // `sizeof(T)` / `alignof(T)`: the parser bakes scalar spellings to a
     // literal and rewrites aggregate (struct/enum) spellings to a call here.
     makeBuiltinFunc("sizeof", {unkTy()}, {"t"}, intTy(), false, 1);
@@ -815,8 +834,8 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("sum", {unkTy()}, {"xs"}, unkTy(), false, 1);
     makeBuiltinFunc("Min", {unkTy()}, {"xs"}, unkTy(), false, 1);
     makeBuiltinFunc("Max", {unkTy()}, {"xs"}, unkTy(), false, 1);
-    makeBuiltinFunc("any", {unkTy()}, {"xs"}, boolTy(), false, 1);
-    makeBuiltinFunc("all", {unkTy()}, {"xs"}, boolTy(), false, 1);
+    makeBuiltinFunc("any", {unkTy(), unkTy()}, {"f", "xs"}, boolTy(), false, 1);
+    makeBuiltinFunc("all", {unkTy(), unkTy()}, {"f", "xs"}, boolTy(), false, 1);
     makeBuiltinFunc("sorted", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
     makeBuiltinFunc("reversed", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
     makeBuiltinFunc("enumerate", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
@@ -826,15 +845,42 @@ void Checker::predeclareBuiltins() {
                     false, 2);
     makeBuiltinFunc("reduce", {unkTy(), unkTy(), unkTy()},
                     {"f", "xs", "init"}, unkTy(), false, 3);
+    // CapCase spellings are the public English-friendly aliases documented by
+    // SP-8; lowercase forms remain supported for compatibility.
+    makeBuiltinFunc("Map", {unkTy(), unkTy()}, {"f", "xs"}, listTy(unkTy()), false, 2);
+    makeBuiltinFunc("Filter", {unkTy(), unkTy()}, {"f", "xs"}, listTy(unkTy()), false, 2);
+    makeBuiltinFunc("Reduce", {unkTy(), unkTy(), unkTy()}, {"f", "xs", "init"}, unkTy(), false, 3);
+    makeBuiltinFunc("Any", {unkTy(), unkTy()}, {"f", "xs"}, boolTy(), false, 1);
+    makeBuiltinFunc("All", {unkTy(), unkTy()}, {"f", "xs"}, boolTy(), false, 1);
+    makeBuiltinFunc("Sum", {unkTy()}, {"xs"}, unkTy(), false, 1);
+    makeBuiltinFunc("Enumerate", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
+    makeBuiltinFunc("Zip", {unkTy(), unkTy()}, {"a", "b"}, listTy(unkTy()), false, 2);
+    makeBuiltinFunc("Reversed", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
+    makeBuiltinFunc("Sorted", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
+    makeBuiltinFunc("Flatten", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
+    makeBuiltinFunc("Take", {intTy(), unkTy()}, {"n", "xs"}, listTy(unkTy()), false, 2);
+    makeBuiltinFunc("Skip", {intTy(), unkTy()}, {"n", "xs"}, listTy(unkTy()), false, 2);
+    makeBuiltinFunc("First", {unkTy()}, {"xs"}, unkTy(), false, 1);
+    makeBuiltinFunc("Last", {unkTy()}, {"xs"}, unkTy(), false, 1);
+    makeBuiltinFunc("Count", {unkTy(), unkTy()}, {"xs", "x"}, intTy(), false, 2);
     makeBuiltinFunc("upper", {strTy()}, {"s"}, strTy(), false, 1);
     makeBuiltinFunc("lower", {strTy()}, {"s"}, strTy(), false, 1);
     makeBuiltinFunc("trim", {strTy()}, {"s"}, strTy(), false, 1);
+    makeBuiltinFunc("strip", {strTy()}, {"s"}, strTy(), false, 1);
+    makeBuiltinFunc("Upper", {strTy()}, {"s"}, strTy(), false, 1);
+    makeBuiltinFunc("Lower", {strTy()}, {"s"}, strTy(), false, 1);
+    makeBuiltinFunc("Trim", {strTy()}, {"s"}, strTy(), false, 1);
     makeBuiltinFunc("contains", {strTy(), strTy()}, {"s", "sub"}, boolTy(),
                     false, 2);
     makeBuiltinFunc("starts_with", {strTy(), strTy()}, {"s", "prefix"},
                     boolTy(), false, 2);
     makeBuiltinFunc("ends_with", {strTy(), strTy()}, {"s", "suffix"}, boolTy(),
                     false, 2);
+    makeBuiltinFunc("startswith", {strTy(), strTy()}, {"s", "prefix"}, boolTy(), false, 2);
+    makeBuiltinFunc("endswith", {strTy(), strTy()}, {"s", "suffix"}, boolTy(), false, 2);
+    makeBuiltinFunc("repeat", {strTy(), intTy()}, {"s", "n"}, strTy(), false, 2);
+    makeBuiltinFunc("pad", {strTy(), intTy(), strTy()}, {"s", "width", "fill"}, strTy(), false, 2);
+    makeBuiltinFunc("format", {strTy(), unkTy()}, {"template", "arg"}, strTy(), true, 1);
     makeBuiltinFunc("replace", {strTy(), strTy(), strTy()},
                     {"s", "from", "to"}, strTy(), false, 3);
     makeBuiltinFunc("split", {strTy(), strTy()}, {"s", "sep"}, listTy(strTy()),

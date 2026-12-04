@@ -3793,6 +3793,48 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         }
         Value v = Value::str(std::move(s)); v.k = VK::Bytes; return v;
     });
+    globals_->vars["Bytes"] = globals_->vars["bytes"];
+    globals_->vars["Char"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
+        if (a[0].k == VK::Char) return a[0];
+        if (a[0].k == VK::Int && a[0].i >= 0 && a[0].i <= 0x10ffff)
+            return Value::chr((char32_t)a[0].i);
+        if (a[0].k == VK::Str && !a[0].s.empty())
+            return Value::chr((unsigned char)a[0].s[0]);
+        panicHere("Char(): expected a Unicode scalar or non-empty string");
+    });
+    globals_->vars["list"] = biFn({"x"}, [this](std::vector<Value>& a) -> Value {
+        if (a[0].k == VK::List) return a[0];
+        std::vector<Value> out;
+        iterateSeq(a[0], [&](Value& v, Env&) { out.push_back(v); return true; }, globals_);
+        return Value::list(std::move(out));
+    });
+    globals_->vars["tuple"] = biFn({"x"}, [this](std::vector<Value>& a) -> Value {
+        if (a[0].k == VK::Tuple) return a[0];
+        std::vector<Value> out;
+        iterateSeq(a[0], [&](Value& v, Env&) { out.push_back(v); return true; }, globals_);
+        return Value::tuple(std::move(out));
+    });
+    globals_->vars["set"] = biFn({"x"}, [this](std::vector<Value>& a) -> Value {
+        if (a[0].k == VK::Set) return a[0];
+        std::vector<Value> out;
+        iterateSeq(a[0], [&](Value& v, Env&) {
+            for (const auto& old : out) if (valuesEqual(old, v)) return true;
+            out.push_back(v);
+            return true;
+        }, globals_);
+        return Value::set(std::move(out));
+    });
+    globals_->vars["dict"] = biFn({"x"}, [this](std::vector<Value>& a) -> Value {
+        if (a[0].k == VK::Dict) return a[0];
+        Value out = Value::dict();
+        iterateSeq(a[0], [&](Value& v, Env&) {
+            if (v.k != VK::Tuple || !v.vec || v.vec->size() != 2)
+                panicHere("dict(): expected key/value pairs");
+            out.map->push_back({(*v.vec)[0], (*v.vec)[1]});
+            return true;
+        }, globals_);
+        return out;
+    });
     globals_->vars["bytearray"] = globals_->vars["__ByteArray"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         std::string s;
         if (!a.empty()) {
@@ -3924,19 +3966,23 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         return best;
     });
     globals_->vars["any"] = biFn({"xs"}, [this](std::vector<Value>& a) -> Value {
-        const Value& xs = a[0];
+        const Value& xs = a.size() > 1 ? a[1] : a[0];
+        const bool usePredicate = a.size() > 1;
         bool r = false;
         iterateSeq(xs, [&](Value& item, Env&) -> bool {
-            if (truthy(item)) { r = true; return false; }
+            Value candidate = usePredicate ? callValue(a[0], {item}, 0, 0) : item;
+            if (truthy(candidate)) { r = true; return false; }
             return true;
         }, globals_);
         return Value::boolean(r);
     });
     globals_->vars["all"] = biFn({"xs"}, [this](std::vector<Value>& a) -> Value {
-        const Value& xs = a[0];
+        const Value& xs = a.size() > 1 ? a[1] : a[0];
+        const bool usePredicate = a.size() > 1;
         bool r = true;
         iterateSeq(xs, [&](Value& item, Env&) -> bool {
-            if (!truthy(item)) { r = false; return false; }
+            Value candidate = usePredicate ? callValue(a[0], {item}, 0, 0) : item;
+            if (!truthy(candidate)) { r = false; return false; }
             return true;
         }, globals_);
         return Value::boolean(r);
@@ -4434,6 +4480,84 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     });
     globals_->vars["pi"] = Value::floating(3.141592653589793238462643383279502884);
     globals_->vars["e"] = Value::floating(2.718281828459045235360287471352662498);
+
+    // SP-8 public CapCase aliases and lightweight reflection predicates. Keep
+    // these as aliases to the same builtin values so dispatch remains a
+    // constant-time table lookup and shadowing remains ordinary name binding.
+    globals_->vars["Map"] = globals_->vars["map"];
+    globals_->vars["Filter"] = globals_->vars["filter"];
+    globals_->vars["Reduce"] = globals_->vars["reduce"];
+    globals_->vars["Any"] = globals_->vars["any"];
+    globals_->vars["All"] = globals_->vars["all"];
+    globals_->vars["Sum"] = globals_->vars["sum"];
+    globals_->vars["Enumerate"] = globals_->vars["enumerate"];
+    globals_->vars["Zip"] = globals_->vars["zip"];
+    globals_->vars["Reversed"] = globals_->vars["reversed"];
+    globals_->vars["Sorted"] = globals_->vars["sorted"];
+    globals_->vars["Flatten"] = globals_->vars["flatten"];
+    globals_->vars["Take"] = globals_->vars["take"];
+    globals_->vars["Skip"] = globals_->vars["skip"];
+    globals_->vars["First"] = globals_->vars["first"];
+    globals_->vars["Last"] = globals_->vars["last"];
+    globals_->vars["Count"] = globals_->vars["count"];
+    globals_->vars["Round"] = globals_->vars["round"];
+    globals_->vars["Floor"] = globals_->vars["floor"];
+    globals_->vars["Ceil"] = globals_->vars["ceil"];
+    globals_->vars["Clamp"] = globals_->vars["clamp"];
+    globals_->vars["IsEven"] = globals_->vars["is_even"];
+    globals_->vars["IsOdd"] = globals_->vars["is_odd"];
+    globals_->vars["IsPrime"] = globals_->vars["is_prime"];
+    globals_->vars["Rand"] = globals_->vars["rand"];
+    globals_->vars["Typeof"] = globals_->vars["typeof"];
+    globals_->vars["type_name"] = globals_->vars["typeof"];
+    globals_->vars["Input"] = globals_->vars["input"];
+    globals_->vars["ReadFile"] = globals_->vars["read_file"];
+    globals_->vars["WriteFile"] = globals_->vars["write_file"];
+    globals_->vars["Sleep"] = globals_->vars["sleep"];
+    globals_->vars["Upper"] = globals_->vars["upper"];
+    globals_->vars["Lower"] = globals_->vars["lower"];
+    globals_->vars["Trim"] = globals_->vars["trim"];
+    globals_->vars["strip"] = globals_->vars["trim"];
+    globals_->vars["startswith"] = globals_->vars["starts_with"];
+    globals_->vars["endswith"] = globals_->vars["ends_with"];
+    globals_->vars["is_none"] = biFn({"x"}, [](std::vector<Value>& a) {
+        return Value::boolean(a[0].k == VK::None);
+    });
+    globals_->vars["is_list"] = biFn({"x"}, [](std::vector<Value>& a) {
+        return Value::boolean(a[0].k == VK::List);
+    });
+    globals_->vars["is_dict"] = biFn({"x"}, [](std::vector<Value>& a) {
+        return Value::boolean(a[0].k == VK::Dict);
+    });
+    globals_->vars["repeat"] = biFn({"s", "n"}, [](std::vector<Value>& a) {
+        if (a[1].k != VK::Int || a[1].i < 0)
+            panicHere("repeat: count must be non-negative");
+        std::string out;
+        for (int64_t i = 0; i < a[1].i; ++i) out += toStr(a[0]);
+        return Value::str(std::move(out));
+    });
+    globals_->vars["pad"] = biFn({"s", "width", "fill"}, [](std::vector<Value>& a) {
+        std::string out = toStr(a[0]);
+        if (a[1].k != VK::Int || a[1].i < 0)
+            panicHere("pad: width must be non-negative");
+        std::string fill = a.size() > 2 ? toStr(a[2]) : " ";
+        if (fill.empty()) fill = " ";
+        while ((int64_t)out.size() < a[1].i) out += fill;
+        if ((int64_t)out.size() > a[1].i) out.resize((size_t)a[1].i);
+        return Value::str(std::move(out));
+    });
+    globals_->vars["format"] = biFn({"template", "arg"}, [](std::vector<Value>& a) {
+        std::string out = toStr(a[0]);
+        size_t pos = 0;
+        for (size_t i = 1; i < a.size(); ++i) {
+            pos = out.find("{}", pos);
+            if (pos == std::string::npos) break;
+            std::string value = toStr(a[i]);
+            out.replace(pos, 2, value);
+            pos += value.size();
+        }
+        return Value::str(std::move(out));
+    });
     globals_->vars["PowMod"] = biFn({"b", "e", "m"}, [](std::vector<Value>& a) -> Value {
         bignum::Big base = bignum::fromStr(toStr(a[0]));
         bignum::Big exp  = bignum::fromStr(toStr(a[1]));

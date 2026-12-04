@@ -1,0 +1,54 @@
+# 39 — SP-8 builtin breadth and English-friendly aliases
+
+fn twice(x: Int) -> Int { return x * 2; }
+
+fn main() -> none {
+    xs = [3, 1, 2];
+    assert_eq(Map(twice, xs), [6, 2, 4]);
+    assert_eq(Filter(fn (x) { return x > 1; }, xs), [3, 2]);
+    assert_eq(Reduce(fn (a, b) { return a + b; }, xs, 0), 6);
+    assert(Any([false, true]));
+    assert(All([true, true]));
+    assert(Any(fn (x) { return x > 1; }, xs));
+    assert(All(fn (x) { return x > 0; }, xs));
+    assert_eq(Sum(xs), 6);
+    assert_eq(Zip(xs, ["a", "b"])[1][0], 1);
+    assert_eq(Enumerate(["a"])[0][0], 0);
+    assert_eq(Reversed(xs), [2, 1, 3]);
+    assert_eq(Sorted(xs), [1, 2, 3]);
+    assert_eq(Flatten([[1], [2, 3]]), [1, 2, 3]);
+    assert_eq(Take(2, xs), [3, 1]);
+    assert_eq(Skip(1, xs), [1, 2]);
+    assert_eq(First(xs), 3);
+    assert_eq(Last(xs), 2);
+    assert_eq(Count([1, 2, 1], 1), 2);
+
+    assert_eq(Abs(-4), 4);
+    assert_eq(Floor(2.9), 2);
+    assert_eq(Ceil(2.1), 3);
+    assert_eq(Round(2.6), 3);
+    assert_eq(Clamp(10, 0, 5), 5.0);
+    assert(IsEven(4) and IsOdd(5) and IsPrime(13));
+    assert(Rand() >= 0.0 and Rand() < 1.0);
+
+    assert_eq(Upper("kirn"), "KIRN");
+    assert_eq(Lower("KIRN"), "kirn");
+    assert_eq(strip("  kirn  "), "kirn");
+    assert(startswith("kirn", "ki") and endswith("kirn", "rn"));
+    assert_eq(repeat("ab", 3), "ababab");
+    assert_eq(pad("x", 3, "."), "x..");
+    assert_eq(format("{}-{}", "kirn", 8), "kirn-8");
+    assert(is_none(none) and is_list(xs) and is_dict({"x": 1}));
+    assert(type_name(xs) == typeof(xs));
+    assert(Char(65) == 'A');
+    assert(list((1, 2)) == [1, 2]);
+    assert(dict([("a", 1)]) == {"a": 1});
+    assert(set([1, 1, 2]) == {1, 2});
+    assert(len(tuple([1, 2])) == 2);
+    assert(Bytes("ok") == bytes("ok"));
+    assert(pi > 3.14 and e > 2.71);
+
+    WriteFile("/tmp/kirn_sp8_builtins.txt", "kirn");
+    assert_eq(ReadFile("/tmp/kirn_sp8_builtins.txt"), "kirn");
+    print("builtins_ok");
+}

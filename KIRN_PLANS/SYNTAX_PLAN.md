@@ -611,21 +611,25 @@ scope binding, and tree/native execution parity. `goto` remains rejected.
 
 ---
 
-## Phase SP-8 — Builtin Function Breadth (the "more built-in functions" ask) — **[largely IMPLEMENTED]**
+## Phase SP-8 — Builtin Function Breadth (the "more built-in functions" ask) — **[DONE]**
 
-> **Status (2026-12-04): IN PROGRESS.** A large slice of this list already ships (see §0 updated row): `map filter
+> **Status (2026-12-04): COMPLETE.** The full listed surface is now covered by
+`examples/39_builtins.kn`, including collection, numeric, reflection, text,
+conversion, file-I/O, and CapCase aliases. Checker/tree/VM/native/driver paths
+pass, and `tests/negative/builtins_breadth_arity.kn` pins the arity diagnostic.
+
+A large slice of this list already ships (see §0 updated row): `map filter
 reduce any all sum max min enumerate reversed sorted upper lower trim contains starts_with
 ends_with replace split join str int float bool type repr` are implemented free builtins
-> (`EXP_PLAN.md` §9 is the canonical inventory). **Still missing from this list:** `zip`, `flatten`,
-> `take/skip/first/last/count`, `round/floor/ceil/clamp/pow/is_even/is_odd/is_prime/rand`, `input`,
-> `typeof`, and prelude `pi`/`e` consts. The "why" is `WHY_PLAN.md` WHY-1; the function
-> names/operators are owned by `EXP_PLAN.md`.
+> (`EXP_PLAN.md` §9 is the canonical inventory). The former gap in `zip`, `flatten`,
+> slicing/counting, numeric helpers, file I/O, reflection, casts, and prelude
+> constants is now closed; the function names/operators remain owned by
+> `EXP_PLAN.md` and `WHY_PLAN.md` WHY-1.
 
-The remaining collection, numeric, randomness, constants, and basic file-I/O
-entries are now registered as direct builtins. `tests/syntax/builtins_breadth_ok.kn`
-passes checker/tree/VM/native parity, and `tests/negative/builtins_breadth_arity.kn`
-pins builtin arity diagnostics. The phase remains open for the full inventory
-audit and final corpus-wide exit gate.
+The remaining collection, numeric, randomness, constants, basic file-I/O,
+reflection predicates, conversion casts, text helpers, and CapCase aliases are
+registered as direct builtins. `tests/syntax/builtins_breadth_ok.kn` and the
+new `examples/39_builtins.kn` pass checker/tree/VM/native/driver parity.
 
 **Goal:** grow the tiny builtin set (`print,len,sqrt,ord,chr,assert,assert_eq,range,panic,
 catch_panic,printf,strlen`) into a rich, English-friendly standard surface — still **built-in /

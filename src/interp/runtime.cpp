@@ -3857,6 +3857,12 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         auto ty = ast::Type::makeName(tn, {});
         return Value::integer(layoutAlignBytes(ty, structs_, 0));
     });
+    // v1 address handles preserve the lvalue's value identity; native FFI
+    // pointers remain explicit VK::Ptr values. This keeps `&addr(x)` and
+    // pointer casts useful without exposing interpreter object addresses.
+    globals_->vars["addr"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
+        return a.empty() ? Value::none() : a[0];
+    });
 
     // repr(x): debug/typed string form (quotes strings, shows containers/fields).
     globals_->vars["repr"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {

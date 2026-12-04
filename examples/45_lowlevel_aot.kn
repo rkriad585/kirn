@@ -24,6 +24,10 @@ fn add_two(value: Int) -> Int { return value + 2; }
 fn compile_value() -> Int { return 40 + 2; }
 
 fn main() -> none {
+    header = Header(magic: 1, flags: 0, size: 64);
+    p = &addr(header);
+    q = p as *Header;
+    assert_eq(type(q), "Header");
     n = sizeof(Header);
     a = alignof(Header);
     bits = sizeof(Flags);

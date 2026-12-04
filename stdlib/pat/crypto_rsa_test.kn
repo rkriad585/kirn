@@ -1,0 +1,17 @@
+import pat.crypto as crypto;
+import pat.bytes as bytes;
+
+fn main() -> none {
+    key = crypto.generate_rsa(512);
+    message = bytes.from_str("kirn rsa");
+    sealed = key.encrypt(message);
+    assert(bytes.len(sealed) == key.size);
+    assert(bytes.to_str(key.decrypt(sealed)) == "kirn rsa");
+    signature = key.sign(message);
+    assert(key.verify(message, signature));
+    assert(not key.verify(bytes.from_str("tampered"), signature));
+
+    public = crypto.rsa_public(ToString(key.n), ToString(key.e));
+    assert(public.verify(message, signature));
+    print("crypto_rsa_test ok");
+}

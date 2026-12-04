@@ -13,6 +13,7 @@ pub fn div(a: any, b: any) -> any { return a // b; }
 pub fn mod(a: any, b: any) -> any { return a % b; }
 pub fn pow(a: any, n: Int) -> any { return a.pow(n); }
 pub fn powmod(a: any, e: any, m: any) -> any { return a.powmod(e, m); }
+pub fn bit_length(a: any) -> Int { return a.bit_length(); }
 pub fn gcd(a: any, b: any) -> any { return a.gcd(b); }
 pub fn lcm(a: any, b: any) -> any { return a.lcm(b); }
 pub fn modinv(a: any, m: any) -> any { return a.mod_inverse(m); }

@@ -737,9 +737,11 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > SHA-512 update, digest, hexdigest, and copy APIs.
 > **4e `hmac`/`secrets` = `[DONE]`** with native HMAC, OS entropy, token bytes/hex/URL-safe
 > helpers, and constant-time comparison.
-> **4f `crypto` = `[PARTIAL]`** with native-backed digest/HMAC/randomness, AES-GCM,
-> ChaCha20-Poly1305, and Ed25519 facades. RSA remains blocked on the planned bigint
-> substrate; the symmetric primitives use OpenSSL's constant-time AEAD paths.
+> **4f `crypto` = `[DONE]`** with native-backed digest/HMAC/randomness, AES-GCM,
+> ChaCha20-Poly1305, Ed25519, and RSA key generation facades. RSA block arithmetic,
+> modular exponentiation, PKCS#1 v1.5 encryption/decryption, and SHA-256 signatures
+> run through Kirn's BigInt substrate; key generation uses OpenSSL's vetted provider.
+> The symmetric primitives use OpenSSL's constant-time AEAD paths.
 > **5b `csv` = `[DONE]`** with quoted fields, escaped quotes, embedded newlines,
 > configurable separators, reader iteration, and writer generation.
 > **5d `json` = `[DONE]`** for additive pretty-print and file helper APIs; compact

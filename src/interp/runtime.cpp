@@ -40,9 +40,11 @@
 #include <unordered_set>
 #include <csignal>
 #include <openssl/crypto.h>
+#include <openssl/bn.h>
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
 #include <openssl/rand.h>
+#include <openssl/rsa.h>
 #include <zlib.h>
 #include <sqlite3.h>
 
@@ -7719,6 +7721,47 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
             if (algorithm == "blake2s" || algorithm == "blake2s256") return EVP_blake2s256();
             return nullptr;
         };
+        if (name == "rsa_generate")
+            return biFn({"bits"}, [](std::vector<Value>& a) -> Value {
+                int64_t bits = a.empty() ? 0 : a[0].i;
+                if (bits < 512 || bits > 16384 || (bits & 1) != 0)
+                    panicHere("crypto.rsa_generate: bits must be an even value between 512 and 16384");
+                EVP_PKEY_CTX* ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr);
+                EVP_PKEY* key = nullptr;
+                bool ok = ctx && EVP_PKEY_keygen_init(ctx) == 1 &&
+                    EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, (int)bits) == 1 &&
+                    EVP_PKEY_keygen(ctx, &key) == 1;
+                if (ctx) EVP_PKEY_CTX_free(ctx);
+                if (!ok || !key) {
+                    if (key) EVP_PKEY_free(key);
+                    panicHere("crypto.rsa_generate: key generation failed");
+                }
+                BIGNUM *n = nullptr, *e = nullptr, *d = nullptr;
+                ok = EVP_PKEY_get_bn_param(key, "n", &n) == 1 &&
+                     EVP_PKEY_get_bn_param(key, "e", &e) == 1 &&
+                     EVP_PKEY_get_bn_param(key, "d", &d) == 1;
+                if (!ok || !n || !e || !d) {
+                    if (n) BN_free(n);
+                    if (e) BN_free(e);
+                    if (d) BN_free(d);
+                    EVP_PKEY_free(key);
+                    panicHere("crypto.rsa_generate: private parameters unavailable");
+                }
+                auto decimal = [](const BIGNUM* value) -> std::string {
+                    char* text = BN_bn2dec(value);
+                    if (!text) panicHere("crypto.rsa_generate: parameter conversion failed");
+                    std::string out(text);
+                    OPENSSL_free(text);
+                    return out;
+                };
+                Value out = Value::dict();
+                out.map->emplace_back(Value::str("n"), Value::str(decimal(n)));
+                out.map->emplace_back(Value::str("e"), Value::str(decimal(e)));
+                out.map->emplace_back(Value::str("d"), Value::str(decimal(d)));
+                out.map->emplace_back(Value::str("bits"), Value::integer(bits));
+                BN_free(n); BN_free(e); BN_free(d); EVP_PKEY_free(key);
+                return out;
+            });
         if (name == "digest" || name == "hexdigest")
             return biFn({"algorithm", "data"}, [name, asBytes, inputOf, digestName](std::vector<Value>& a) -> Value {
                 const EVP_MD* md = digestName(toStr(a[0]));

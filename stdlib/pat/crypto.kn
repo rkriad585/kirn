@@ -2,6 +2,9 @@
 # Constant-time authenticated encryption and Ed25519 are delegated to the
 # OpenSSL-backed native substrate; this module keeps the public API compact.
 import crypto;
+import bytes;
+import pat.bytes as pat_bytes;
+import pat.bigint as bigint;
 
 pub fn digest(algo: Str, data: Str) -> bytes { return crypto.digest(algo, data); }
 pub fn hexdigest(algo: Str, data: Str) -> Str { return crypto.hexdigest(algo, data); }
@@ -42,4 +45,130 @@ pub fn ed25519_sign(private_key: bytes, data: bytes) -> bytes {
 }
 pub fn ed25519_verify(public_key: bytes, data: bytes, signature: bytes) -> Bool {
     return crypto.ed25519_verify(public_key, data, signature);
+}
+
+# RSA uses BigInt for all modular exponentiation and block arithmetic. Key
+# generation is delegated to the native provider so prime generation is not
+# accidentally replaced by a weak language-level random-prime loop.
+pub struct RsaKey {
+    var n: any;
+    var e: any;
+    var d: any;
+    var size: Int;
+
+    fn encrypt(self, message: bytes) -> bytes { return _rsa_encrypt(self, message); }
+    fn decrypt(self, ciphertext: bytes) -> any { return _rsa_decrypt(self, ciphertext); }
+    fn sign(self, message: bytes) -> bytes { return _rsa_sign(self, message); }
+    fn verify(self, message: bytes, signature: bytes) -> Bool {
+        return _rsa_verify(self, message, signature);
+    }
+}
+
+fn _from_be(value: bytes) -> any {
+    little = [];
+    i = bytes.len(value) - 1;
+    while i >= 0 {
+        little.append(bytes.get(value, i));
+        i = i - 1;
+    }
+    # FromBytes uses signed little-endian input; the trailing zero keeps RSA
+    # blocks positive even when their most significant bit is set.
+    little.append(0);
+    return FromBytes(pat_bytes.from_list(little));
+}
+
+fn _to_be(value: any, size: Int) -> bytes {
+    return ToBytes(value, size, "big");
+}
+
+fn _rsa_public(self: RsaKey, block: bytes) -> bytes {
+    return _to_be(bigint.powmod(_from_be(block), self.e, self.n), self.size);
+}
+
+fn _rsa_private(self: RsaKey, block: bytes) -> bytes {
+    if self.d is none { return pat_bytes.from_list([]); }
+    return _to_be(bigint.powmod(_from_be(block), self.d, self.n), self.size);
+}
+
+fn _rsa_encrypt(self: RsaKey, message: bytes) -> bytes {
+    if bytes.len(message) > self.size - 11 {
+        return pat_bytes.from_list([]);
+    }
+    ps_len = self.size - bytes.len(message) - 3;
+    encoded = [0, 2];
+    random = crypto.random_bytes(ps_len);
+    var i = 0;
+    while i < ps_len {
+        b = bytes.get(random, i);
+        while b == 0 { b = bytes.get(crypto.random_bytes(1), 0); }
+        encoded.append(b);
+        i = i + 1;
+    }
+    encoded.append(0);
+    i = 0;
+    while i < bytes.len(message) { encoded.append(bytes.get(message, i)); i = i + 1; }
+    return _rsa_public(self, pat_bytes.from_list(encoded));
+}
+
+fn _rsa_decrypt(self: RsaKey, ciphertext: bytes) -> any {
+    if self.d is none or bytes.len(ciphertext) != self.size { return none; }
+    block = _rsa_private(self, ciphertext);
+    if bytes.get(block, 0) != 0 or bytes.get(block, 1) != 2 { return none; }
+    var i = 2;
+    while i < self.size and bytes.get(block, i) != 0 { i = i + 1; }
+    if i >= self.size or i < 10 { return none; }
+    out = [];
+    i = i + 1;
+    while i < self.size { out.append(bytes.get(block, i)); i = i + 1; }
+    return pat_bytes.from_list(out);
+}
+
+fn _sha256_digest_info(message: bytes) -> bytes {
+    return bytes.unhex("3031300d060960864801650304020105000420" +
+                       crypto.sha256(message));
+}
+
+fn _rsa_sign(self: RsaKey, message: bytes) -> bytes {
+    if self.d is none { return pat_bytes.from_list([]); }
+    digest_info = _sha256_digest_info(message);
+    if bytes.len(digest_info) + 11 > self.size { return pat_bytes.from_list([]); }
+    encoded = [0, 1];
+    var i = 2;
+    while i < self.size - bytes.len(digest_info) - 1 { encoded.append(255); i = i + 1; }
+    encoded.append(0);
+    i = 0;
+    while i < bytes.len(digest_info) { encoded.append(bytes.get(digest_info, i)); i = i + 1; }
+    return _rsa_private(self, pat_bytes.from_list(encoded));
+}
+
+fn _rsa_verify(self: RsaKey, message: bytes, signature: bytes) -> Bool {
+    if bytes.len(signature) != self.size { return false; }
+    expected = _sha256_digest_info(message);
+    block = _rsa_public(self, signature);
+    if bytes.get(block, 0) != 0 or bytes.get(block, 1) != 1 { return false; }
+    var i = 2;
+    while i < self.size and bytes.get(block, i) == 255 { i = i + 1; }
+    if i >= self.size or i < 10 or bytes.get(block, i) != 0 { return false; }
+    i = i + 1;
+    if self.size - i != bytes.len(expected) { return false; }
+    j = 0;
+    while j < bytes.len(expected) {
+        if bytes.get(block, i + j) != bytes.get(expected, j) { return false; }
+        j = j + 1;
+    }
+    return true;
+}
+
+pub fn generate_rsa(bits: Int=2048) -> RsaKey {
+    raw = crypto.rsa_generate(bits);
+    n = bigint.from_str(raw["n"]);
+    e = bigint.from_str(raw["e"]);
+    d = bigint.from_str(raw["d"]);
+    return RsaKey(n: n, e: e, d: d, size: (bigint.bit_length(n) + 7) // 8);
+}
+
+pub fn rsa_public(n: Str, e: Str) -> RsaKey {
+    key_n = bigint.from_str(n);
+    return RsaKey(n: key_n, e: bigint.from_str(e), d: none,
+                  size: (bigint.bit_length(key_n) + 7) // 8);
 }

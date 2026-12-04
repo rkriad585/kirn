@@ -6492,6 +6492,7 @@ static Value execProcess(const std::vector<std::string>& argv,
 
 // ---- sockets (POWER_PLAN §2.7) ---------------------------------------------
 using SocketFd = intptr_t;
+static void forgetSocketTimeout(SocketFd fd);
 #ifdef _WIN32
 using NativeSocket = SOCKET;
 using SocketLen = int;
@@ -6513,7 +6514,10 @@ static bool socketInProgress(int error) {
     return error == WSAEINPROGRESS || error == WSAEWOULDBLOCK;
 }
 static void closeSocket(SocketFd fd) {
-    if (fd != kInvalidSocket) ::closesocket(static_cast<SOCKET>(fd));
+    if (fd != kInvalidSocket) {
+        ::closesocket(static_cast<SOCKET>(fd));
+        forgetSocketTimeout(fd);
+    }
 }
 static int setSocketOption(SocketFd fd, int level, int option,
                            const void* value, SocketLen len) {
@@ -6542,7 +6546,12 @@ static std::string socketErrorText() { return std::strerror(errno); }
 static const char* addressErrorText(int error) { return gai_strerror(error); }
 static bool socketInterrupted(int error) { return error == EINTR; }
 static bool socketInProgress(int error) { return error == EINPROGRESS; }
-static void closeSocket(SocketFd fd) { if (fd != kInvalidSocket) ::close(fd); }
+static void closeSocket(SocketFd fd) {
+    if (fd != kInvalidSocket) {
+        ::close(fd);
+        forgetSocketTimeout(fd);
+    }
+}
 static int setSocketOption(SocketFd fd, int level, int option,
                            const void* value, SocketLen len) {
     return ::setsockopt(static_cast<int>(fd), level, option, value, len);
@@ -6561,6 +6570,26 @@ static bool setSocketNonblocking(SocketFd fd, bool enabled, std::string& err) {
     return true;
 }
 #endif
+
+static std::mutex g_socketTimeoutMutex;
+static std::unordered_map<SocketFd, int> g_socketTimeouts;
+
+static void forgetSocketTimeout(SocketFd fd) {
+    std::lock_guard<std::mutex> lock(g_socketTimeoutMutex);
+    g_socketTimeouts.erase(fd);
+}
+
+static int socketTimeout(SocketFd fd) {
+    std::lock_guard<std::mutex> lock(g_socketTimeoutMutex);
+    auto it = g_socketTimeouts.find(fd);
+    return it == g_socketTimeouts.end() ? -1 : it->second;
+}
+
+static void rememberSocketTimeout(SocketFd fd, int timeoutMs) {
+    std::lock_guard<std::mutex> lock(g_socketTimeoutMutex);
+    if (timeoutMs <= 0) g_socketTimeouts.erase(fd);
+    else g_socketTimeouts[fd] = timeoutMs;
+}
 
 static SocketFd asSocket(const Value& value) {
     return value.k == VK::Int ? static_cast<SocketFd>(value.i) : kInvalidSocket;
@@ -6721,17 +6750,31 @@ static SocketFd connectSocket(const std::string& addr, int socktype,
 // Kirn task cancellation. The socket API stays blocking for callers; the
 // readiness wait is the cancellation checkpoint.
 static void waitSocketReady(SocketFd fd, short events) {
+    const int timeoutMs = socketTimeout(fd);
+    const auto deadline = timeoutMs > 0
+        ? std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs)
+        : std::chrono::steady_clock::time_point::max();
     for (;;) {
         if (g_currentTask && g_currentTask->aborted.load())
             throw SignalCancel{};
+        int waitMs = 10;
+        if (timeoutMs > 0) {
+            auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+                deadline - std::chrono::steady_clock::now()).count();
+            if (remaining <= 0) panicHere("socket timeout");
+            waitMs = (int)std::min<int64_t>(remaining, 10);
+        }
 #ifdef _WIN32
         WSAPOLLFD p{static_cast<SOCKET>(fd), events, 0};
-        int r = ::WSAPoll(&p, 1, 10);
+        int r = ::WSAPoll(&p, 1, waitMs);
 #else
         pollfd p{static_cast<int>(fd), events, 0};
-        int r = ::poll(&p, 1, 10);
+        int r = ::poll(&p, 1, waitMs);
 #endif
         if (r > 0) return;
+        if (r == 0 && timeoutMs > 0 &&
+            std::chrono::steady_clock::now() >= deadline)
+            panicHere("socket timeout");
         if (r < 0) {
 #ifdef _WIN32
             int error = WSAGetLastError();
@@ -7689,7 +7732,7 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
     if (mod == "socket") {
         static const char* names[] = {
             "tcp_bind", "tcp_accept", "tcp_connect", "tcp_read", "tcp_write",
-            "tcp_set_nodelay", "tcp_set_keepalive", "socket_set_reuseaddr",
+            "tcp_set_nodelay", "tcp_set_keepalive", "tcp_set_timeout", "socket_set_reuseaddr",
             "socket_set_recv_buffer", "socket_set_send_buffer", "udp_set_broadcast",
             "udp_set_ttl", "close", "udp_bind", "udp_connect", "udp_send",
             "udp_recv", "udp_send_to", "udp_recv_from", "lookup_host"
@@ -8879,6 +8922,32 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                                     sizeof enabled) != 0)
                     panicHere(std::string("tcp_set_keepalive: ") +
                               socketErrorText());
+                return Value::none();
+            });
+        if (name == "tcp_set_timeout")
+            return biFn({"fd", "milliseconds"}, [](std::vector<Value>& a) -> Value {
+                SocketFd fd = asSocket(a.empty() ? Value() : a[0]);
+                int64_t requested = a.size() > 1 && a[1].k == VK::Int ? a[1].i : 0;
+                if (requested < 0 || requested > INT_MAX)
+                    panicHere("tcp_set_timeout: milliseconds must be between 0 and INT_MAX");
+#ifdef _WIN32
+                DWORD timeout = static_cast<DWORD>(requested);
+                if (setSocketOption(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+                                    sizeof timeout) != 0 ||
+                    setSocketOption(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout,
+                                    sizeof timeout) != 0)
+#else
+                timeval timeout{
+                    static_cast<time_t>(requested / 1000),
+                    static_cast<suseconds_t>((requested % 1000) * 1000)
+                };
+                if (setSocketOption(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+                                    sizeof timeout) != 0 ||
+                    setSocketOption(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout,
+                                    sizeof timeout) != 0)
+#endif
+                    panicHere(std::string("tcp_set_timeout: ") + socketErrorText());
+                rememberSocketTimeout(fd, static_cast<int>(requested));
                 return Value::none();
             });
         if (name == "socket_set_reuseaddr")

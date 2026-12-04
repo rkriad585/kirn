@@ -1,12 +1,26 @@
 # stdlib/pat/socket.kn - synchronous TCP wrappers over the native net substrate.
 import net;
+import pat.bytes as byte_util;
 
 pub struct Socket {
     var fd: Int;
     var peer: Str;
     fn send(self, data: any) -> Int { return net.tcp_write(self.fd, data); }
     fn recv(self, n: Int=4096) -> bytes { return net.tcp_read(self.fd, n); }
+    fn recv_line(self) -> Str {
+        out = "";
+        while true {
+            chunk = self.recv(1);
+            if byte_util.len(chunk) == 0 { return out; }
+            value = byte_util.get(chunk, 0);
+            if value == 10 { return out; }
+            out = out + byte_util.to_str(byte_util.from_list([value]));
+        }
+    }
     fn close(self) -> none { net.close(self.fd); }
+    fn set_timeout(self, milliseconds: Int) -> none {
+        return net.tcp_set_timeout(self.fd, milliseconds);
+    }
     fn set_nodelay(self, enabled: Bool) -> none { net.tcp_set_nodelay(self.fd, enabled); }
     fn set_keepalive(self, enabled: Bool) -> none { net.tcp_set_keepalive(self.fd, enabled); }
     fn peer_addr(self) -> Str { return self.peer; }

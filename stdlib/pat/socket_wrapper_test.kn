@@ -6,5 +6,23 @@ fn main() -> none {
     assert(socket.resolve != nil);
     s = socket.Server(fd: 0, addr: "");
     assert(s.local_addr() == "");
+
+    server = socket.tcp_server("127.0.0.1:0");
+    var seen = [""];
+    var worker = spawn fn () -> none {
+        peer = server.accept();
+        peer.set_timeout(1000);
+        seen[0] = peer.recv_line();
+        peer.send("pong\n");
+        peer.close();
+    };
+    client = socket.tcp_connect(server.local_addr());
+    client.set_timeout(1000);
+    client.send("ping\n");
+    assert(client.recv_line() == "pong");
+    client.close();
+    worker.join();
+    assert(seen[0] == "ping");
+    server.close();
     print("socket_wrapper_test ok");
 }

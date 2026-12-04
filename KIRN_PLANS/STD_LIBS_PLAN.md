@@ -894,8 +894,9 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > and max-int helpers over the native pseudo-module.
 > **7b `url` = `[DONE]`** with structured URL parsing, reconstruction, percent
 > encode/decode, and form-query encoding.
-> **7a `socket` = `[PARTIAL]`** with synchronous TCP Socket/Server wrappers and DNS
-> resolution over native `net`; timeout configuration and full network journey tests remain.
+> **7a `socket` = `[DONE]`** with synchronous TCP Socket/Server wrappers, DNS
+> resolution, timeout-aware readiness, line reads, and a local TCP journey test over
+> the native `net` substrate.
 > **7d cookies/mime = `[DONE]`** as the flat-import `pat.http_cookies` module, covering
 > cookie parsing/serialization and common extension-to-MIME lookup.
 > **7c `http` = `[PARTIAL]`** with native-socket HTTP/1.1 GET/POST/request and response

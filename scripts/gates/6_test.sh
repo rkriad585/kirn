@@ -18,7 +18,8 @@ if [ "${KIRN_CTEST:-0}" = 1 ]; then
     for test_file in "$ROOT"/stdlib/pat/*_test.kn; do
         test_name="$(basename "$test_file")"
         if [ "${KIRN_RESTRICTED_NETWORK:-0}" = 1 ] && {
-            [ "$test_name" = "async_test.kn" ] || [ "$test_name" = "socket_test.kn" ];
+            [ "$test_name" = "async_test.kn" ] || [ "$test_name" = "socket_test.kn" ] ||
+            [ "$test_name" = "socket_wrapper_test.kn" ];
         }; then
             out6+="SKIP $test_name: CTest sandbox disallows localhost sockets\n"
             continue
@@ -37,7 +38,7 @@ rm -f "$ROOT/.io_tmp_test.txt"
 expected_tests=$(find "$ROOT/stdlib/pat" -maxdepth 1 -name '*_test.kn' -type f | wc -l)
 if [ "${KIRN_CTEST:-0}" = 1 ]; then
     if [ "${KIRN_RESTRICTED_NETWORK:-0}" = 1 ]; then
-        expected_tests=$((expected_tests - 2))
+        expected_tests=$((expected_tests - 3))
     fi
     passed_tests=$(printf '%s\n' "$out6" | grep -c "1 passed, 0 failed" || true)
     if [ "$c6" = 0 ] && [ "$passed_tests" = "$expected_tests" ]; then

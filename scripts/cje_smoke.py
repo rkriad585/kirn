@@ -84,7 +84,14 @@ def main() -> int:
 
         run(kirn, root, "new", "consumer")
         consumer = root / "consumer"
-        run(kirn, consumer, "install", str(artifacts[0]))
+        # Exercise the real package-manager path: resolve a bare dependency
+        # through the private registry, select its published artifact, install
+        # it, and record the dependency/lock provenance. A direct `.pat` path
+        # install would prove unpacking only and would leave the CJE short of
+        # the documented `new -> add deps -> build` journey.
+        run(kirn, consumer, "add", "greet", env={
+            "KIRN_REGISTRY": str(registry / "registry.toml"),
+        })
         (consumer / "code" / "main.kn").write_text(
             "import greet;\n"
             'fn main() -> none { print(greet.hello("world")); }\n',
@@ -101,7 +108,7 @@ def main() -> int:
         if 'source = "pat"' not in lock or "checksum = \"" not in lock:
             raise RuntimeError("consumer lockfile lacks Pat provenance/checksum")
 
-    print("CJE smoke: new -> install -> build -> test -> bench -> publish/consume passed")
+    print("CJE smoke: new -> add deps -> build -> test -> bench -> publish/consume passed")
     return 0
 
 

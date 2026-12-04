@@ -3522,6 +3522,7 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
         "transparent", "main", "test", "deprecated", "inline", "pure",
         "par", "extern", "allow", "warn", "deny", "cold", "no_mangle",
         "track_caller", "must_use", "strict", "doc", "field", "unsafe", "embed", "subprocess", "packed", "align", "cb",
+        "repr", "noinline", "const",
     };
     for (const auto& d : decs) {
         if (!d.bracket) {
@@ -3531,7 +3532,8 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
             // decorator calls.
             const bool compilerBare = d.name == "test" || d.name == "unsafe" ||
                 d.name == "deprecated" || d.name == "allow" ||
-                d.name == "warn" || d.name == "deny" || d.name == "record";
+                d.name == "warn" || d.name == "deny" || d.name == "record" ||
+                d.name == "repr" || d.name == "noinline" || d.name == "const";
             if (compilerBare) {
                 if (!declaration)
                     error(d.span, "@" + d.name + " is only valid on declarations");
@@ -3539,6 +3541,11 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
                     error(d.span, "@" + d.name + " takes no arguments");
                 if (d.name == "record" && !d.args.empty())
                     error(d.span, "@record takes no arguments");
+                if (d.name == "repr" &&
+                    (d.args.size() != 1 || !d.args[0].value ||
+                     d.args[0].value->kind != ExKind::Ident ||
+                     d.args[0].value->text != "C"))
+                    error(d.span, "@repr requires exactly one representation: @repr(C)");
                 if ((d.name == "allow" || d.name == "warn" || d.name == "deny") &&
                     (d.args.empty() || d.args.size() > 1 || !d.args[0].value ||
                      (d.args[0].value->kind != ExKind::Ident &&
@@ -3596,6 +3603,14 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
         if (d.name == "align" && declaration && d.args.size() != 1) {
             diags_.error({d.span.line, d.span.col})
                 .msg("'align' requires exactly one byte alignment argument")
+                .emit();
+        }
+        if (d.name == "repr" &&
+            (!declaration || d.args.size() != 1 || !d.args[0].value ||
+             d.args[0].value->kind != ExKind::Ident ||
+             d.args[0].value->text != "C")) {
+            diags_.error({d.span.line, d.span.col})
+                .msg("'repr' requires exactly one representation such as '@[repr(C)]'")
                 .emit();
         }
         if ((d.name == "allow" || d.name == "warn" || d.name == "deny") &&
@@ -3675,9 +3690,17 @@ void Checker::validateDecoratorsDeep(const ast::Stmt& s) {
             for (const auto& d : s.decorators)
                 if (d.name == "record")
                     error(d.span, "@record is only valid on structs");
+            for (const auto& d : s.decorators)
+                if (d.name == "repr")
+                    error(d.span, "@repr is only valid on structs");
             break;
         case StKind::StructDef:
             checkDecorators(s.decorators, s.name, true);
+            for (const auto& d : s.decorators)
+                if (d.name == "repr" && d.bracket && d.args.size() == 1 &&
+                    d.args[0].value && d.args[0].value->kind == ExKind::Ident &&
+                    d.args[0].value->text != "C")
+                    error(d.span, "only '@[repr(C)]' is currently supported on structs");
             for (const auto& f : s.fields)
                 checkDecorators(f.decorators, s.name + "." + f.name, false);
             for (const auto& m : s.body)

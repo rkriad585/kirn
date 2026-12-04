@@ -1031,6 +1031,12 @@ var q = p as *Header;
 
 > Reference: rust — `#[repr(C)]`; zig — `comptime`/`@sizeOf` (`zig/src/Sema.zig`).
 
+**Implementation note (2026-12-04):** `@repr(C)`/`@[repr(C)]`, `@[noinline]`,
+and `@[const]` are now validated compiler attributes. `sizeof`/`alignof` use
+the existing declaration-order C-compatible layout calculator; coverage is in
+`examples/45_lowlevel_aot.kn`, with invalid repr placement in
+`tests/syntax/repr_bad_err.kn`.
+
 ---
 
 ## Phase SP-15 — Macro-Lite: Expression Templates & Compile-Time Expansion

@@ -1,0 +1,3 @@
+# expect: '@repr is only valid on structs'
+@repr(C)
+fn invalid_repr() -> none { }

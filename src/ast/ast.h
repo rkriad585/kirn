@@ -52,7 +52,7 @@ struct Type {
 // ---- Patterns ---------------------------------------------------------------
 
 enum class PatKind {
-    Wild, Literal, Range, Tuple, Ctor, Bind, BindAlias, Or, Slice, Rest,
+    Wild, Never, Literal, Range, Tuple, Ctor, Bind, BindAlias, Or, Slice, Rest,
     Ref,      // `&pat` : match by dereference (transparent in the v1 by-value model)
 };
 

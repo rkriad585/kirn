@@ -145,7 +145,7 @@ using PatP = std::unique_ptr<Pattern>;
 // One node per shape, so a Wild carries nothing and a Ctor carries only what a
 // Ctor needs. `ast::Pat` is a single struct with all 12 PatKind payloads.
 struct Pattern {
-    enum class Kind : uint8_t { Wild, Literal, Range, Tuple, Ctor, Bind, BindAlias, Or, Slice, Rest, Ref };
+    enum class Kind : uint8_t { Wild, Never, Literal, Range, Tuple, Ctor, Bind, BindAlias, Or, Slice, Rest, Ref };
 
     Kind kind = Kind::Wild;
     ast::Span span{};

@@ -365,6 +365,9 @@ void dumpPat(const Pat& p, int d) {
         case PatKind::Wild:
             std::cout << ind(d) << "PatWild\n";
             return;
+        case PatKind::Never:
+            std::cout << ind(d) << "PatNever\n";
+            return;
         case PatKind::Literal:
             std::cout << ind(d) << "PatLiteral\n";
             if (p.literal) childExpr("Value", p.literal, d + 1);

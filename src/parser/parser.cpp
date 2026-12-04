@@ -1840,6 +1840,12 @@ ast::PatP Parser::parseCtorOrBind() {
         return mkPat(ast::PatKind::Wild, sp);
     }
 
+    // Never pattern: an uninhabited pattern that deliberately matches no value.
+    if (atOp("!")) {
+        advance();
+        return mkPat(ast::PatKind::Never, sp);
+    }
+
     // ref pattern: `&pat` dereferences the subject before matching `pat`.
     // Transparent in the v1 value model (subject is matched in place).
     if (atOp("&")) {

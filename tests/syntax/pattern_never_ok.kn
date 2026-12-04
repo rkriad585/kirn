@@ -1,0 +1,13 @@
+# SP-13: `!` is an explicit never pattern and cannot consume a value.
+fn classify(value: Int) -> Str {
+    match value {
+        case ! { return "impossible"; }
+        case _ { return "reachable"; }
+    }
+}
+
+fn main() -> none {
+    assert_eq(classify(0), "reachable");
+    assert_eq(classify(99), "reachable");
+    print("pattern_never_ok");
+}

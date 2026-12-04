@@ -837,6 +837,9 @@ struct Builder {
             case hir::Pattern::Kind::Wild:
                 return constBool(true, pat.span);
 
+            case hir::Pattern::Kind::Never:
+                return constBool(false, pat.span);
+
             case hir::Pattern::Kind::Bind: {
                 // A binding always matches; the "work" is the store.
                 if (pat.binding != hir::NO_DECL && bind(pat.binding))
@@ -945,6 +948,7 @@ struct Builder {
     static const char* patternKindName(hir::Pattern::Kind k) {
         switch (k) {
             case hir::Pattern::Kind::Wild: return "wild";
+            case hir::Pattern::Kind::Never: return "never";
             case hir::Pattern::Kind::Literal: return "literal";
             case hir::Pattern::Kind::Range: return "range";
             case hir::Pattern::Kind::Tuple: return "tuple";

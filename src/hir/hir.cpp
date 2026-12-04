@@ -218,6 +218,7 @@ struct Lowerer {
         out.span = opts.keepSpans ? p.span : ast::Span{};
         switch (p.kind) {
             case ast::PatKind::Wild:     out.kind = Pattern::Kind::Wild; break;
+            case ast::PatKind::Never:    out.kind = Pattern::Kind::Never; break;
             case ast::PatKind::Literal:
                 out.kind = Pattern::Kind::Literal;
                 if (p.literal) {

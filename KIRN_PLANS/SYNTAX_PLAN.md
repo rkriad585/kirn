@@ -930,6 +930,8 @@ are now parsed and matched by field name, with the same four-path coverage in
 Head-and-tail slice patterns (`[first, .., last]`) now retain the rest position,
 match both ends, and leave the middle unconstrained; coverage is in
 `tests/syntax/pattern_slice_head_tail_ok.kn`.
+The explicit never pattern (`!`) is also represented through AST/HIR/MIR and
+matches no runtime value, covered by `tests/syntax/pattern_never_ok.kn`.
 
 **Goal:** close the pattern gaps from `docs/FEATURE_GAP_ANALYSIS.md §3.2`, making `match`/`when`
 comprehensive.

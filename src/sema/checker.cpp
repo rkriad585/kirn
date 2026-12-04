@@ -3336,6 +3336,10 @@ void Checker::checkPatternBindings(const ast::Pat& p, const TyP& subject) {
         case PatKind::Wild:
             break;
 
+        case PatKind::Never:
+            // `!` is uninhabited and therefore binds nothing.
+            break;
+
         case PatKind::Literal: {
             TyP lt = checkExpr(*p.literal);
             if (subject && lt && !subject->isUnknown() && !subject->isError() &&

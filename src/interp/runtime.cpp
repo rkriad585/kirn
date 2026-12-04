@@ -14660,6 +14660,9 @@ bool Interpreter::matchPat(const ast::Pat& p, const Value& v, Env env) {
         case ast::PatKind::Wild:
             return true;
 
+        case ast::PatKind::Never:
+            return false;
+
         case ast::PatKind::Literal: {
             Value lit = eval(*p.literal, env);
             if (lit.k == VK::None) return v.k == VK::None;
@@ -14857,6 +14860,9 @@ void Interpreter::bindPat(const ast::Pat& p, const Value& v, Env env) {
     switch (p.kind) {
         case ast::PatKind::Bind:
             if (p.bindName != "_") env->vars[p.bindName] = v;
+            return;
+
+        case ast::PatKind::Never:
             return;
 
         case ast::PatKind::Or:

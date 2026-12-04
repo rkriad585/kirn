@@ -1,5 +1,6 @@
 # stdlib/pat/path_test.kn - tests for pat.path.
 import pat.path;
+import pat.os as os;
 
 fn main() -> none {
     assert_eq(path.basename("/a/b/c.txt"), "c.txt");
@@ -10,6 +11,14 @@ fn main() -> none {
     assert_eq(path.stem("/a/b/c.txt"), "c");
     assert_eq(path.join(["a", "b", "c.txt"]), "a/b/c.txt");
     assert_eq(path.join(["a", "", "b"]), "a/b");
+    assert_eq(path.norm("a/./b/../c"), "a/c");
+    assert_eq(path.norm("/a/../b"), "/b");
+    assert(path.is_abs("/tmp"));
+    assert(not path.is_abs("tmp"));
+    assert_eq(path.rel("a/b", "a/c/d"), "../c/d");
+    assert_eq(path.commonpath(["a/b/c", "a/b/d"]), "a/b");
+    assert_eq(path.expanduser("~/x")[0..1], os.home()[0..1]);
+    assert(path.glob("stdlib/pat/*.kn").len() > 0);
 
     print("path_test ok");
 }

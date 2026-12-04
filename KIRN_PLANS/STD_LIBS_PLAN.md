@@ -250,8 +250,8 @@ fn main() {
 > (`stdlib/pat/errors.kn` + `errors_test.kn`; `new` is reserved, so the constructor is `make`). **1c `io` = `[DONE]`**
 > with read/write text and bytes, line helpers, existence/directory checks, and copy. **1d `os` = `[DONE]`**
 > with defaulted environment lookup, recursive Python-style `walk`, process status, and platform
-> constants. **1e `path` = `[NEEDS-ENHANCE]`** (extend the existing modules' function set; the pure-Kirn
-> `path`/`collections` helpers already cover much of 1e).
+> constants. **1e `path` = `[DONE]`** with platform separator, lexical normalization, absolute/relative
+> and common-path helpers, user expansion, and pure-Kirn glob matching.
 
 **Goal:** stabilize the substrate layer used by everything else and fix the known
 `json.loads` recursion bug.

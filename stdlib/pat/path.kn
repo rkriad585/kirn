@@ -1,6 +1,10 @@
 # stdlib/pat/path.kn - path manipulation (Kirn-written, Phase 6).
 # Pure-Kirn helpers; platform separator defaults to '/'. Import with:
 #   import pat.path;
+import pat.os as os;
+import pat.regexp as regex;
+
+pub const sep: Str = "/";
 
 # Join path segments with the separator, collapsing empty parts.
 pub fn join(parts: list) -> Str {
@@ -9,11 +13,43 @@ pub fn join(parts: list) -> Str {
     for p in parts {
         s = Str(p);
         if s == "" { continue; }
-        if not first { out = out + "/"; }
+        if not first { out = out + sep; }
         out = out + s;
         first = false;
     }
     return out;
+}
+
+pub fn is_abs(p: Str) -> Bool { return p.len() > 0 and p[0..1] == sep; }
+
+pub fn norm(p: Str) -> Str {
+    if p == "" { return "."; }
+    absolute = is_abs(p);
+    parts = p.split(sep);
+    kept = [];
+    for part in parts {
+        if part == "" or part == "." { continue; }
+        if part == ".." {
+            if kept.len() > 0 and kept[kept.len() - 1] != ".." { kept = kept[0..kept.len() - 1]; }
+            else if not absolute { kept.append(part); }
+        } else { kept.append(part); }
+    }
+    out = join(kept);
+    if absolute { out = sep + out; }
+    if out == "" { return absolute ? sep : "."; }
+    return out;
+}
+
+pub fn clean(p: Str) -> Str { return norm(p); }
+pub fn abs(p: Str) -> Str {
+    if is_abs(p) { return norm(p); }
+    return norm(os.cwd() + sep + p);
+}
+
+pub fn expanduser(p: Str) -> Str {
+    if p == "~" { return os.home(); }
+    if p.len() > 2 and p[0..2] == "~/" { return os.home() + p[1..p.len()]; }
+    return p;
 }
 
 # Everything up to (excluding) the last separator; "" if none.
@@ -47,4 +83,61 @@ pub fn stem(p: Str) -> Str {
     ext = extname(base);
     if ext == "" { return base; }
     return base[0..base.len() - ext.len()];
+}
+
+pub fn rel(base: Str, target: Str) -> Str {
+    b = norm(base);
+    t = norm(target);
+    bp = b.split(sep);
+    tp = t.split(sep);
+    var common = 0;
+    while common < bp.len() and common < tp.len() and bp[common] == tp[common] { common = common + 1; }
+    out = [];
+    var i = common;
+    while i < bp.len() { out.append(".."); i = i + 1; }
+    i = common;
+    while i < tp.len() { out.append(tp[i]); i = i + 1; }
+    if out.len() == 0 { return "."; }
+    return join(out);
+}
+
+pub fn commonpath(paths: list) -> Str {
+    if paths.len() == 0 { return ""; }
+    parts = norm(Str(paths[0])).split(sep);
+    for p in paths[1..paths.len()] {
+        other = norm(Str(p)).split(sep);
+        var n = 0;
+        while n < parts.len() and n < other.len() and parts[n] == other[n] { n = n + 1; }
+        parts = parts[0..n];
+    }
+    return join(parts);
+}
+
+fn glob_regex(pattern: Str) -> Str {
+    out = "^";
+    var i = 0;
+    while i < pattern.len() {
+        c = pattern[i..i + 1];
+        if c == "*" { out = out + ".*"; }
+        else if c == "?" { out = out + "."; }
+        else if c == "[" { out = out + "["; }
+        else if c == "]" { out = out + "]"; }
+        else if c == "." { out = out + "\\."; }
+        else { out = out + c; }
+        i = i + 1;
+    }
+    return out + "$";
+}
+
+pub fn glob(pattern: Str) -> list {
+    root = is_abs(pattern) ? sep : ".";
+    wanted = is_abs(pattern) ? pattern : norm(pattern);
+    matcher = glob_regex(wanted);
+    out = [];
+    for entry in os.walk(root) {
+        dir = Str(entry[0]);
+        for name in entry[1] { candidate = norm(dir + sep + Str(name)); if regex.match(matcher, candidate) { out.append(candidate); } }
+        for name in entry[2] { candidate = norm(dir + sep + Str(name)); if regex.match(matcher, candidate) { out.append(candidate); } }
+    }
+    return out;
 }

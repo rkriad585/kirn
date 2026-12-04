@@ -757,7 +757,12 @@ public:
                 }
                 if (op == "in") { compileExpr(em, *e.rhs); em.emit(OP_IN); break; }
                 if ((op == ".." || op == "..=") && !e.rhs) { em.emit(OP_UNARANGE); break; }
-                if ((op == ".." || op == "..=")) { compileExpr(em, *e.rhs); em.emit(OP_RANGE, op == "..=" ? 1 : 0); break; }
+                if ((op == ".." || op == "..=")) {
+                    compileExpr(em, *e.rhs);
+                    if (e.rangeStep) compileExpr(em, *e.rangeStep);
+                    em.emit(OP_RANGE, op == "..=" ? 1 : 0, e.rangeStep ? 1 : 0);
+                    break;
+                }
                 if (isCmpOp(op) && e.lhs->kind == ExKind::Binary && isCmpOp(e.lhs->op)) {
                     em.f.interpreted = true; break;   // chained comparison
                 }

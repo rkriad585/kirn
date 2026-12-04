@@ -163,6 +163,7 @@ struct Expr {
 
     ExprP lhs, rhs;                   // Unary(rhs only) / Binary / Member(obj) /
                                       // Call(callee=lhs) / Index / Try / Cond
+    ExprP rangeStep;                  // optional `start..end step stride`
     std::string op;                   // Unary/Binary op spelling (".." "..=" too)
     bool nilSafe = false;             // Member via .?. / SafeIndex / SafeCall
     bool doubleStar = false;          // Spread: `**expr` (true) vs `*expr`

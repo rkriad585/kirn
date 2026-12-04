@@ -2538,7 +2538,12 @@ ast::ExprP Parser::parseRange() {
         advance();
         // Open-ended range (e.g. xs[8..]): closer follows; rhs stays null.
         ast::ExprP r = closed ? nullptr : parseBitOr();
-        return bin(op.c_str(), std::move(l), std::move(r), sp);
+        auto out = bin(op.c_str(), std::move(l), std::move(r), sp);
+        if (out->rhs && atIdent("step")) {
+            advance();
+            out->rangeStep = parseBitOr();
+        }
+        return out;
     }
     return l;
 }

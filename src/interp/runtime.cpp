@@ -1531,7 +1531,8 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active,
         }
         case VK::Range:
             return std::to_string(v.lo) + (v.inclusive ? "..=" : "..") +
-                   std::to_string(v.hi);
+                   std::to_string(v.hi) + (v.step == 1 ? "" : " step " +
+                   std::to_string(v.step));
         case VK::Deque: {
             if (!v.vec) return "deque([])";
             if (!active.insert(v.vec.get()).second) return "deque([...])";
@@ -2938,7 +2939,8 @@ void Interpreter::installBuiltins() {
                 return Value::integer((int64_t)v.map->size());
             case VK::Range: {
                 int64_t hi = v.inclusive ? v.hi + 1 : v.hi;
-                return Value::integer(hi > v.lo ? hi - v.lo : 0);
+                if (v.step <= 0) panicHere("range step must be positive");
+                return Value::integer(hi > v.lo ? (hi - v.lo + v.step - 1) / v.step : 0);
             }
             default: panicHere("len() unsupported operand");
         }
@@ -9783,15 +9785,20 @@ Value Interpreter::eval(const Expr& e, Env env) {
                     }
                     case VK::Range:
                         return Value::boolean(
-                            l.i >= r.lo &&
-                            (r.inclusive ? l.i <= r.hi : l.i < r.hi));
+                            r.step > 0 && l.i >= r.lo &&
+                            (r.inclusive ? l.i <= r.hi : l.i < r.hi) &&
+                            ((l.i - r.lo) % r.step == 0));
                     default:
                         panicHere("'in' unsupported operand");
                 }
             }
 
-            if (op == ".." || op == "..=")
-                return Value::rangeV(l.i, r.i, op == "..=");
+            if (op == ".." || op == "..=") {
+                Value out = Value::rangeV(l.i, r.i, op == "..=");
+                if (e.rangeStep) out.step = eval(*e.rangeStep, env).i;
+                if (out.step <= 0) panicHere("range step must be positive");
+                return out;
+            }
 
             return binop(op, l, r, e.span.line, e.span.col);
         }
@@ -13700,7 +13707,8 @@ static bool valEq(const Value& a, const Value& b) {
             return true;
         }
         case VK::Range:
-            return a.lo == b.lo && a.hi == b.hi && a.inclusive == b.inclusive;
+            return a.lo == b.lo && a.hi == b.hi && a.step == b.step &&
+                   a.inclusive == b.inclusive;
         case VK::Struct:
             if (a.typeName != b.typeName || a.fields.size() != b.fields.size())
                 return false;
@@ -14474,7 +14482,8 @@ void Interpreter::iterateSeq(const Value& seq,
         case VK::Range: {
             int64_t hiEff = seq.hi < 0 ? 9007199254740992LL : seq.hi;
             int64_t end = seq.inclusive ? hiEff + 1 : hiEff;
-            for (int64_t x = seq.lo; x < end; ++x) {
+            if (seq.step <= 0) panicHere("range step must be positive");
+            for (int64_t x = seq.lo; x < end; x += seq.step) {
                 Env child = makeChild(env);
                 Value item = Value::integer(x);
                 if (!body(item, child)) return;
@@ -16030,7 +16039,7 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
         enum Kind { Vec, Range } kind = Vec;
         std::shared_ptr<std::vector<Value>> vecRef; // Vec mode: backing vector
         size_t idx = 0;           // Vec mode: next read position
-        int64_t cur = 0, end = 0; // Range mode: next value / exclusive end
+        int64_t cur = 0, end = 0, step = 1; // Range mode
     };
     std::vector<VmIter> iters;
     size_t pc = 0;
@@ -16144,9 +16153,13 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
             }
 
             case OP_RANGE: {
+                VmVal step = ins.b ? pop() : VmVal{};
                 VmVal r = pop();
                 VmVal l = pop();
-                push(fromVal(Value::rangeV(l.u.i, r.u.i, ins.a != 0)));
+                Value out = Value::rangeV(l.u.i, r.u.i, ins.a != 0);
+                if (ins.b) out.step = step.u.i;
+                if (out.step <= 0) panicHere("range step must be positive");
+                push(fromVal(std::move(out)));
                 break;
             }
 
@@ -16235,8 +16248,10 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                         break;
                     }
                     case VK::Range:
-                        push(fromVal(Value::boolean(lv.i >= rv.lo &&
-                            (rv.inclusive ? lv.i <= rv.hi : lv.i < rv.hi))));
+                        push(fromVal(Value::boolean(rv.step > 0 &&
+                            lv.i >= rv.lo &&
+                            (rv.inclusive ? lv.i <= rv.hi : lv.i < rv.hi) &&
+                            ((lv.i - rv.lo) % rv.step == 0))));
                         break;
                     default:
                         panicHere("'in' unsupported operand");
@@ -16492,6 +16507,7 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                     it.kind = VmIter::Range;
                     it.cur = seq.lo;
                     it.end = seq.inclusive ? h + 1 : h;
+                    it.step = seq.step;
                     iters.push_back(std::move(it));
                     break;
                 }
@@ -16554,8 +16570,10 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
             case OP_ITER_NEXT: {
                 auto& it = iters.back();
                 if (it.kind == VmIter::Range) {
+                    if (it.step <= 0) panicHere("range step must be positive");
                     if (it.cur < it.end) {
-                        push(mkScalar(VK::Int, it.cur++, 0, false, 0)); // value first
+                        push(mkScalar(VK::Int, it.cur, 0, false, 0)); // value first
+                        it.cur += it.step;
                         push(mkScalar(VK::Bool,0,0,true,0));            // hasNext on top
                     } else {
                         push(mkScalar(VK::Bool,0,0,false,0));

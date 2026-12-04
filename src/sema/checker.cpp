@@ -4562,6 +4562,11 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
             const std::string& op = e.op;
 
             if (op == ".." || op == "..=") {
+                if (e.rangeStep) {
+                    TyP stepTy = checkExpr(*e.rangeStep);
+                    if (!dynish(stepTy) && !stepTy->is(TyK::Int))
+                        error(e.rangeStep->span, "range step must be an integer");
+                }
                 bool numPair = (lt && rt && !dynish(lt) && !dynish(rt) &&
                                 (isNumeric(*lt) || lt->is(TyK::Char)) &&
                                 (isNumeric(*rt) || rt->is(TyK::Char)));

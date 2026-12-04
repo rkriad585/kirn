@@ -679,6 +679,12 @@ print(Str(doubled), BigInt(big[0]));
 
 ## Phase SP-9 — Collection & Comprehension Power-Up (Python/Go ergonomics)
 
+**Status: COMPLETE (2026-12-04).** Splat/unpacking, dict/set comprehensions,
+generator forms, collection method views, negative indexing, and stepped ranges
+are implemented and covered by syntax/runtime parity tests. The final increment
+adds the canonical `start..end step stride` spelling through the checker, tree
+interpreter, VM iterator, membership, and length paths.
+
 > **Dedup/cross-ref:** this phase is the **syntax** owner for splat/spread, dict/set comprehensions,
 > method-views, and ranged iteration notation. The _builtin & iteration-protocol_ side is spec'd in
 > `EXP_PLAN.md` Phase 12 (→), and the adoption rationale in `WHY_PLAN.md` WHY-6 (→). `DATA_TYPE_PLAN.md`

@@ -121,7 +121,7 @@ struct Value {
     std::shared_ptr<size_t> arenaUsed;
 
     // range
-    int64_t lo = 0, hi = 0;
+    int64_t lo = 0, hi = 0, step = 1;
     bool inclusive = false;
 
     // struct instance (copied by value)

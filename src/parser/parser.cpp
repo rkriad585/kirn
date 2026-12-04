@@ -1956,7 +1956,12 @@ ast::PatP Parser::parseCtorOrBind() {
             r->lo->literal = std::move(lit);
             bool neg2 = atOp("-");
             if (neg2) advance();
-            auto num = expect(cur().kind == Tok::Float ? Tok::Float : Tok::Int, "number");
+            Tok hiKind = cur().kind;
+            if (hiKind != Tok::Int && hiKind != Tok::Float &&
+                hiKind != Tok::Char && hiKind != Tok::StrNormal &&
+                hiKind != Tok::StrRaw)
+                hiKind = Tok::Int;
+            auto num = expect(hiKind, "range upper bound");
             auto hiLit = litFromToken(num);
             if (neg2) {
                 auto u = std::make_unique<ast::Expr>();
@@ -2044,6 +2049,14 @@ ast::PatP Parser::parseCtorOrBind() {
         cur(1).kind == Tok::Ident) advance();
     p->bindName = expect(Tok::Ident, "binding name").text;
     if (atIdent("is")) { advance(); p->bindType = parseType(); }
+    if (atIdent("in")) {
+        advance();
+        auto alias = mkPat(ast::PatKind::BindAlias, sp);
+        alias->bindName = p->bindName;
+        alias->bindType = std::move(p->bindType);
+        alias->aliasSub = parseCtorOrBind();
+        return alias;
+    }
     if (atOp("@")) {                                   // name @ sub-pattern
         advance();
         auto alias = mkPat(ast::PatKind::BindAlias, sp);

@@ -1,0 +1,13 @@
+# SP-13: `name in 'a'..='z'` binds a character range pattern.
+fn classify(ch: Char) -> Str {
+    match ch {
+        case c in 'a'..='z' { return "lower:" + Str(c); }
+        otherwise { return "other"; }
+    }
+}
+
+fn main() -> none {
+    assert_eq(classify('m'), "lower:m");
+    assert_eq(classify('M'), "other");
+    print("pattern_char_range_ok");
+}

@@ -1243,7 +1243,9 @@ sidecar; the package gate verifies the index field.
 **Status: IN PROGRESS.** The package workflow is implemented and the Linux CJE gate now
 passes `kirn new → build → test → bench → publish → install → consume`, including
 deterministic metadata, entry points, private-registry resolution, checksum verification,
-and tamper rejection. The CI definition includes the same CJE harness on Ubuntu, macOS,
+and tamper rejection. The CJE consumer now resolves a bare dependency through the private
+registry with `kirn add` before building, rather than only installing a direct artifact.
+The CI definition includes the same CJE harness on Ubuntu, macOS,
 and Windows. The phase remains open until hosted runs prove all three platforms and the
 adoption milestone (25+ real external projects) is evidenced. `scripts/adoption_audit.py`
 and `docs/ADOPTION.md` define and report that evidence without counting internal fixtures or

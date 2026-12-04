@@ -11287,6 +11287,28 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                 return Value::resultErr(mkError(ctx, Value::none(), Value::none()));
             return Value::resultOk(a.empty() ? Value::none() : a[0]);
         });
+
+    // Option[T] is represented as none or the contained Value. For scalar and
+    // ordinary struct payloads, expose the Rust-style combinators here; lists,
+    // generators, and results keep their dedicated container protocols below.
+    bool optionPayload = obj.k == VK::Bool || obj.k == VK::Int ||
+                         obj.k == VK::Float || obj.k == VK::Char ||
+                         obj.k == VK::Str || obj.k == VK::BigInt ||
+                         obj.k == VK::Rational || obj.k == VK::Complex ||
+                         obj.k == VK::Decimal || obj.k == VK::Struct ||
+                         obj.k == VK::Heap;
+    if (optionPayload && (name == "map" || name == "and_then"))
+        return bind({"f"}, [this](std::vector<Value>& a) -> Value {
+            return callValue(a[1], {a[0]}, 0, 0);
+        });
+    if (optionPayload && name == "unwrap_or")
+        return bind({"default"}, [](std::vector<Value>& a) -> Value {
+            return a[0];
+        });
+    if (optionPayload && name == "ok_or")
+        return bind({"error"}, [](std::vector<Value>& a) -> Value {
+            return Value::resultOk(a[0]);
+        });
     if (optionalContextValue && name == "with_context")
         return bind({"f"}, [this](std::vector<Value>& a) -> Value {
             Value ctx = Value::none();
@@ -11298,6 +11320,18 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
 
     switch (obj.k) {
         case VK::None:
+            if (name == "map" || name == "and_then")
+                return bind({"f"}, [](std::vector<Value>&) -> Value {
+                    return Value::none();
+                });
+            if (name == "unwrap_or")
+                return bind({"default"}, [](std::vector<Value>& a) -> Value {
+                    return a.size() > 1 ? a[1] : Value::none();
+                });
+            if (name == "ok_or")
+                return bind({"error"}, [](std::vector<Value>& a) -> Value {
+                    return Value::resultErr(a.size() > 1 ? a[1] : Value::none());
+                });
             panicHere("cannot read '" + name + "' from none");
 
         case VK::Module:

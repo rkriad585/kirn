@@ -860,8 +860,9 @@ fn gen() {
 
 **Status: IN PROGRESS (2026-12-04).** Shipped increments now include module-level
 `type` aliases and tagged-result combinators (`map`, `and_then`, `unwrap_or`,
-`ok`, `err`) and generic aliases with checker/tree/VM/native coverage. Record
-syntax, optional combinators, and alias-bound validation remain tracked below.
+`ok`, `err`) and generic aliases with checker/tree/VM/native coverage. Optional
+`map`, `and_then`, `unwrap_or`, and `ok_or` now use the raw none-or-value
+representation safely; record syntax and alias-bound validation remain tracked.
 
 **Goal:** widen _type_ syntax (not just value syntax), all gradual/opt-in, keeping existing checks.
 

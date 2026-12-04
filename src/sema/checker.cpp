@@ -2173,6 +2173,28 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.ret = argAt(recv, 0);
             return s;
         }
+        if (name == "map" || name == "and_then") {
+            FuncSig s;
+            s.params.push_back(fnTy({argAt(recv, 0)}, unkTy()));
+            s.names.push_back("f");
+            s.ret = optTy(unkTy());
+            return s;
+        }
+        if (name == "unwrap_or") {
+            FuncSig s;
+            s.params.push_back(argAt(recv, 0));
+            s.names.push_back("default");
+            s.ret = argAt(recv, 0);
+            return s;
+        }
+        if (name == "ok_or") {
+            FuncSig s;
+            s.params.push_back(unkTy());
+            s.names.push_back("error");
+            s.ret = nominalWithArgs(TyK::Struct, "result",
+                                    {argAt(recv, 0), unkTy()});
+            return s;
+        }
         if (name == "context" || name == "with_context") {
             FuncSig s;
             s.ret = nominalWithArgs(TyK::Struct, "result",

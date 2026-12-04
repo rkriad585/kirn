@@ -1799,6 +1799,8 @@ TyP Checker::unwrapResult(const TyP& t) const {
 TyP Checker::iterableElem(const TyP& t) const {
     if (!t || t->isError() || t->isUnknown() || t->is(TyK::TypeVar)) return unkTy();
     switch (t->k) {
+        case TyK::None:
+            return unkTy(); // `for x in none` is a valid empty iteration
         case TyK::List:
         case TyK::Set:
         case TyK::Deque:
@@ -1820,6 +1822,13 @@ TyP Checker::iterableElem(const TyP& t) const {
         case TyK::Struct:
         case TyK::TraitObj: {
             auto sig = methodLookup(t, "next");
+            if (!sig) {
+                auto iterSig = methodLookup(t, "iter");
+                if (iterSig) {
+                    TyP iterTy = unwrapOpt(iterSig->ret);
+                    sig = methodLookup(iterTy, "next");
+                }
+            }
             if (!sig && t->is(TyK::Struct)) {
                 // iteration protocol provided via `impl Iterator for X`
                 for (const auto& imp : impls_) {
@@ -4066,6 +4075,12 @@ void Checker::checkStmt(const ast::Stmt& s) {
             if (!s.pat || s.exprs.empty()) break;
             TyP subj = checkExpr(*s.exprs[0]);
             TyP elem = iterableElem(subj);
+            // Dicts retain key iteration for a single binding, while a tuple
+            // pattern requests the Go/Python-style key/value pair.
+            if (subj && subj->is(TyK::Dict) &&
+                s.pat->kind == ast::PatKind::Tuple &&
+                s.pat->elems.size() == 2)
+                elem = tupleTy({argAt(subj, 0), argAt(subj, 1)});
             forBindingTypes_[&s] = elem;
             push();
             if (elem && elem->isError() && subj && !subj->isError())

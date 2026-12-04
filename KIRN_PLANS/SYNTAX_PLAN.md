@@ -740,6 +740,12 @@ print(Str(b), Str(d), Str(s), Str(last), Str(piped));
 
 ## Phase SP-10 — `for`-Over-Anything & Iteration Protocol (Go `for range` breadth)
 
+**Status: COMPLETE (2026-12-04).** Iteration now treats `none` as an empty
+sequence, honors a user-defined `iter()` factory before consuming `next()`, and
+supports key/value tuple patterns when iterating dictionaries. Existing
+single-binding dictionary loops retain key iteration for compatibility; the
+checker and interpreter agree on the tuple-pattern form.
+
 > **Dedup/cross-ref:** `for` over dict/set/string/bytes/generator already works via `iterateSeq`
 > (runtime); the open item is the **user-defined iteration protocol** (`next()`/`iter()`), whose
 > "why" is `WHY_PLAN.md` WHY-3 (→). The free-function builtins `enumerate/zip/map/filter` that this

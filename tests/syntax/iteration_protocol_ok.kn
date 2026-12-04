@@ -1,0 +1,31 @@
+# SP-10: none is an empty iterable and custom values may expose iter() -> next().
+struct Cursor {
+    current: Int;
+    limit: Int;
+}
+
+impl Iterator for Cursor {
+    fn next(self) -> Int? {
+        if self.current >= self.limit { return none; }
+        out = self.current;
+        self.current += 1;
+        return out;
+    }
+}
+
+struct Factory {
+    start: Int;
+    limit: Int;
+    fn iter(self) -> Cursor { return Cursor(current: self.start, limit: self.limit); }
+}
+
+fn main() -> none {
+    for x in none { print("not reached", x); }
+    pairs = [];
+    for (k, v) in {"a": 1, "b": 2} { pairs.append(k + Str(v)); }
+    assert_eq(pairs, ["a1", "b2"]);
+    values = [];
+    for x in Factory(start: 2, limit: 5) { values.append(x); }
+    assert_eq(values, [2, 3, 4]);
+    print("iteration_protocol_ok");
+}

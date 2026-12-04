@@ -270,7 +270,8 @@ private:
                     const std::vector<ast::CallArg>& args, Env env,
                     int line, int col);
     void iterateSeq(const Value& seq,
-                    const std::function<bool(Value&, Env&)>& body, Env env);
+                    const std::function<bool(Value&, Env&)>& body, Env env,
+                    bool dictPairs = false);
     bool matchPat(const ast::Pat& p, const Value& v, Env env);
 
     // active generator collection stacks: each entry collects the values

@@ -9459,7 +9459,7 @@ void Interpreter::exec(const Stmt& s, Env env) {
                                return true;
                            }
                        },
-                       env);
+                       env, s.pat && s.pat->kind == ast::PatKind::Tuple);
             if (!broke && !s.elseBody.empty())
                 execBlock(s.elseBody, makeChild(env));
             return;
@@ -14477,8 +14477,11 @@ Value Interpreter::makeEnumV(const std::string& enumName,
 
 void Interpreter::iterateSeq(const Value& seq,
                              const std::function<bool(Value&, Env&)>& body,
-                             Env env) {
+                             Env env, bool dictPairs) {
     switch (seq.k) {
+        case VK::None:
+            // Go/Python-style none iteration is an empty sequence.
+            return;
         case VK::Range: {
             int64_t hiEff = seq.hi < 0 ? 9007199254740992LL : seq.hi;
             int64_t end = seq.inclusive ? hiEff + 1 : hiEff;
@@ -14504,11 +14507,13 @@ void Interpreter::iterateSeq(const Value& seq,
             return;
         }
         case VK::Dict: {
-            std::vector<Value> keys;
-            for (auto& kv : *seq.map) keys.push_back(kv.first);
-            for (auto& key : keys) {
+            std::vector<Value> items;
+            for (auto& kv : *seq.map)
+                items.push_back(dictPairs ? Value::tuple({kv.first, kv.second})
+                                          : kv.first);
+            for (auto& item : items) {
                 Env child = makeChild(env);
-                if (!body(key, child)) return;
+                if (!body(item, child)) return;
             }
             return;
         }
@@ -14566,8 +14571,12 @@ void Interpreter::iterateSeq(const Value& seq,
         }
         case VK::Struct:
         case VK::Heap: {
-            // Iterator protocol: any type with next() works in for-in
+            // Prefer iter() as a factory, then repeatedly call next(). A type
+            // may still implement next() directly for the compact form.
             Value selfCopy = seq;
+            if (hasStructMethod(selfCopy, "iter"))
+                selfCopy = invokeMethod(selfCopy, "iter", {}, {}, env, 0, 0,
+                                        nullptr);
             for (;;) {
                 Value nv = invokeMethod(selfCopy, "next", {}, {}, env, 0, 0,
                                         &selfCopy);
@@ -16513,6 +16522,9 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                 }
                 std::shared_ptr<std::vector<Value>> items;
                 switch (seq.k) {
+                    case VK::None:
+                        items = std::make_shared<std::vector<Value>>();
+                        break;
                     case VK::List: case VK::Set: case VK::Tuple: case VK::Gen:
                     case VK::Deque:
                         items = seq.vec;
@@ -16549,6 +16561,9 @@ Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
                     case VK::Struct: case VK::Heap: {
                         items = std::make_shared<std::vector<Value>>();
                         Value selfCopy = seq;
+                        if (hasStructMethod(selfCopy, "iter"))
+                            selfCopy = invokeMethod(selfCopy, "iter", {}, {}, env,
+                                                    0, 0, nullptr);
                         for (;;) {
                             Value nv = invokeMethod(selfCopy, "next", {}, {}, env,
                                                     0, 0, &selfCopy);

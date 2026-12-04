@@ -1971,6 +1971,33 @@ ast::PatP Parser::parseCtorOrBind() {
         throw Abort("pattern");
     }
 
+    // struct-pattern form: `Point { x: 0, .. }`.  It shares the Ctor
+    // representation with tuple/enum patterns; the runtime already performs
+    // name-based field lookup and naturally ignores unspecified fields.
+    if (atPunct("{", 1)) {
+        auto p = mkPat(ast::PatKind::Ctor, sp);
+        p->ctorName = advance().text;
+        advance();                                      // '{'
+        while (!atPunct("}")) {
+            if (atPunct(",")) { advance(); continue; }
+            if (atOp("..")) {
+                advance();
+                p->hasRest = true;
+                if (atPunct(",")) advance();
+                continue;
+            }
+            ast::PatField fld;
+            fld.name = expect(Tok::Ident, "struct pattern field name").text;
+            expectPunct(":");
+            fld.pat = parsePattern();
+            p->fields.push_back(std::move(fld));
+            if (atPunct(",")) advance();
+            else break;
+        }
+        expectPunct("}");
+        return p;
+    }
+
     if (atPunct("(", 1)) {                              // ctor pattern
         auto p = mkPat(ast::PatKind::Ctor, sp);
         p->ctorName = advance().text;

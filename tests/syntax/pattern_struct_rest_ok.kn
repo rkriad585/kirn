@@ -1,0 +1,21 @@
+# SP-13: named struct patterns may ignore fields with `..`.
+struct Point {
+    x: Int;
+    y: Int;
+    label: Str;
+}
+
+fn classify(point: Point) -> Str {
+    match point {
+        case Point { x: 0, .. } { return "origin-x"; }
+        case Point { y: 2, .. } { return "y-two"; }
+        otherwise { return "other"; }
+    }
+}
+
+fn main() -> none {
+    assert_eq(classify(Point(x: 0, y: 9, label: "a")), "origin-x");
+    assert_eq(classify(Point(x: 4, y: 2, label: "b")), "y-two");
+    assert_eq(classify(Point(x: 4, y: 3, label: "c")), "other");
+    print("pattern_struct_rest_ok");
+}

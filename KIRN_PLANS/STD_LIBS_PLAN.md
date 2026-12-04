@@ -738,9 +738,9 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > digest, hexdigest, and copy APIs. SHA-224/SHA-384 remain substrate follow-up work.
 > **4e `hmac`/`secrets` = `[DONE]`** with native HMAC, OS entropy, token bytes/hex/URL-safe
 > helpers, and constant-time comparison.
-> **4f `crypto` = `[PARTIAL]`** with a native-backed digest/HMAC/randomness facade;
-> AES/ChaCha and RSA remain blocked on dedicated native constant-time primitives and
-> the planned bigint substrate.
+> **4f `crypto` = `[PARTIAL]`** with native-backed digest/HMAC/randomness, AES-GCM,
+> ChaCha20-Poly1305, and Ed25519 facades. RSA remains blocked on the planned bigint
+> substrate; the symmetric primitives use OpenSSL's constant-time AEAD paths.
 > **5b `csv` = `[DONE]`** with quoted fields, escaped quotes, embedded newlines,
 > configurable separators, reader iteration, and writer generation.
 > **5d `json` = `[DONE]`** for additive pretty-print and file helper APIs; compact

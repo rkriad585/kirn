@@ -7798,6 +7798,80 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                 out.resize((size_t)total);
                 return asBytes(out);
             });
+        if (name == "aes_gcm_encrypt")
+            return biFn({"key", "nonce", "data", "aad"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
+                std::string key = a.size() > 0 ? inputOf(a[0]) : "";
+                std::string nonce = a.size() > 1 ? inputOf(a[1]) : "";
+                std::string data = a.size() > 2 ? inputOf(a[2]) : "";
+                std::string aad = a.size() > 3 ? inputOf(a[3]) : "";
+                const EVP_CIPHER* cipher = key.size() == 16 ? EVP_aes_128_gcm()
+                    : key.size() == 24 ? EVP_aes_192_gcm()
+                    : key.size() == 32 ? EVP_aes_256_gcm() : nullptr;
+                if (!cipher || nonce.size() != 12)
+                    panicHere("crypto.aes_gcm_encrypt: key must be 16, 24, or 32 bytes and nonce 12 bytes");
+                EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+                if (!ctx) panicHere("crypto: cipher context allocation failed");
+                int len = 0, total = 0;
+                std::string out(data.size(), '\0');
+                unsigned char tag[16];
+                bool ok = EVP_EncryptInit_ex(ctx, cipher, nullptr, nullptr, nullptr) == 1 &&
+                    EVP_EncryptInit_ex(ctx, nullptr, nullptr,
+                        reinterpret_cast<const unsigned char*>(key.data()),
+                        reinterpret_cast<const unsigned char*>(nonce.data())) == 1;
+                if (ok && !aad.empty())
+                    ok = EVP_EncryptUpdate(ctx, nullptr, &len,
+                        reinterpret_cast<const unsigned char*>(aad.data()), (int)aad.size()) == 1;
+                if (ok)
+                    ok = EVP_EncryptUpdate(ctx, reinterpret_cast<unsigned char*>(out.data()), &len,
+                        reinterpret_cast<const unsigned char*>(data.data()), (int)data.size()) == 1;
+                total = len;
+                if (ok) ok = EVP_EncryptFinal_ex(ctx,
+                    reinterpret_cast<unsigned char*>(out.data()) + total, &len) == 1;
+                total += len;
+                if (ok) ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, 16, tag) == 1;
+                EVP_CIPHER_CTX_free(ctx);
+                if (!ok) panicHere("crypto.aes_gcm_encrypt: encryption failed");
+                out.resize((size_t)total);
+                out.append(reinterpret_cast<const char*>(tag), sizeof(tag));
+                return asBytes(out);
+            });
+        if (name == "aes_gcm_decrypt")
+            return biFn({"key", "nonce", "data", "aad"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
+                std::string key = a.size() > 0 ? inputOf(a[0]) : "";
+                std::string nonce = a.size() > 1 ? inputOf(a[1]) : "";
+                std::string sealed = a.size() > 2 ? inputOf(a[2]) : "";
+                std::string aad = a.size() > 3 ? inputOf(a[3]) : "";
+                const EVP_CIPHER* cipher = key.size() == 16 ? EVP_aes_128_gcm()
+                    : key.size() == 24 ? EVP_aes_192_gcm()
+                    : key.size() == 32 ? EVP_aes_256_gcm() : nullptr;
+                if (!cipher || nonce.size() != 12 || sealed.size() < 16)
+                    panicHere("crypto.aes_gcm_decrypt: invalid key, nonce, or ciphertext");
+                size_t cipherSize = sealed.size() - 16;
+                EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+                if (!ctx) panicHere("crypto: cipher context allocation failed");
+                int len = 0, total = 0;
+                std::string out(cipherSize, '\0');
+                bool ok = EVP_DecryptInit_ex(ctx, cipher, nullptr, nullptr, nullptr) == 1 &&
+                    EVP_DecryptInit_ex(ctx, nullptr, nullptr,
+                        reinterpret_cast<const unsigned char*>(key.data()),
+                        reinterpret_cast<const unsigned char*>(nonce.data())) == 1;
+                if (ok && !aad.empty())
+                    ok = EVP_DecryptUpdate(ctx, nullptr, &len,
+                        reinterpret_cast<const unsigned char*>(aad.data()), (int)aad.size()) == 1;
+                if (ok)
+                    ok = EVP_DecryptUpdate(ctx, reinterpret_cast<unsigned char*>(out.data()), &len,
+                        reinterpret_cast<const unsigned char*>(sealed.data()), (int)cipherSize) == 1;
+                total = len;
+                if (ok) ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_SET_TAG, 16,
+                    const_cast<char*>(sealed.data() + cipherSize)) == 1;
+                if (ok) ok = EVP_DecryptFinal_ex(ctx,
+                    reinterpret_cast<unsigned char*>(out.data()) + total, &len) == 1;
+                total += len;
+                EVP_CIPHER_CTX_free(ctx);
+                if (!ok) panicHere("crypto.aes_gcm_decrypt: authentication failed");
+                out.resize((size_t)total);
+                return asBytes(out);
+            });
         if (name == "ed25519_public_key")
             return biFn({"private_key"}, [inputOf, asBytes](std::vector<Value>& a) -> Value {
                 std::string privateKey = a.empty() ? "" : inputOf(a[0]);

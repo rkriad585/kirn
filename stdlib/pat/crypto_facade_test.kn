@@ -13,6 +13,15 @@ fn main() -> none {
     nonce = bytes.from_str("123456789012");
     sealed = crypto.chacha20_poly1305_encrypt(key, nonce, bytes.from_str("hello"), bytes.from_str("aad"));
     assert_eq(bytes.to_str(crypto.chacha20_poly1305_decrypt(key, nonce, sealed, bytes.from_str("aad"))), "hello");
+    aes_key = bytes.from_str("0123456789abcdef");
+    aes_nonce = bytes.from_str("123456789012");
+    aes_sealed = crypto.aes_gcm_encrypt(aes_key, aes_nonce, bytes.from_str("hello"), bytes.from_str("aad"));
+    assert_eq(bytes.to_str(crypto.aes_gcm_decrypt(aes_key, aes_nonce, aes_sealed, bytes.from_str("aad"))), "hello");
+    # NIST SP 800-38D AES-128-GCM empty-plaintext vector.
+    zero_key = bytes.unhex("00000000000000000000000000000000");
+    zero_nonce = bytes.unhex("000000000000000000000000");
+    assert_eq(bytes.hex(crypto.aes_gcm_encrypt(zero_key, zero_nonce, bytes.from_str(""))),
+              "58e2fccefa7e3061367f1d57a4e7455a");
     private_key = bytes.from_str("01234567890123456789012345678901");
     public_key = crypto.ed25519_public_key(private_key);
     signature = crypto.ed25519_sign(private_key, bytes.from_str("message"));

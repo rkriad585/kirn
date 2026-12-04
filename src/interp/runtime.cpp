@@ -11379,6 +11379,36 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                 Value p = obj.payload.empty() ? Value::none() : obj.payload[0];
                 return bind({}, [p](std::vector<Value>&) { return p; });
             }
+            if (name == "map")
+                return bind({"f"}, [this, isOk](std::vector<Value>& a) -> Value {
+                    if (!isOk) return a[0];
+                    Value p = a[0].payload.empty() ? Value::none() : a[0].payload[0];
+                    return Value::resultOk(callValue(a[1], {p}, 0, 0));
+                });
+            if (name == "and_then")
+                return bind({"f"}, [this, isOk](std::vector<Value>& a) -> Value {
+                    if (!isOk) return a[0];
+                    Value p = a[0].payload.empty() ? Value::none() : a[0].payload[0];
+                    return callValue(a[1], {p}, 0, 0);
+                });
+            if (name == "unwrap_or")
+                return bind({"default"}, [](std::vector<Value>& a) -> Value {
+                    if (a[0].variant == "ok" && !a[0].payload.empty())
+                        return a[0].payload[0];
+                    return a.size() > 1 ? a[1] : Value::none();
+                });
+            if (name == "ok")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    if (a[0].variant == "ok" && !a[0].payload.empty())
+                        return a[0].payload[0];
+                    return Value::none();
+                });
+            if (name == "err")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    if (a[0].variant == "err" && !a[0].payload.empty())
+                        return a[0].payload[0];
+                    return Value::none();
+                });
             // POWER_PLAN §5.1: `.context(c)` / `.with_context(f)` push a cause
             // layer onto an err payload; ok passes through (anyhow Context).
             if (name == "context")

@@ -1,0 +1,16 @@
+# SP-12: Rust-style tagged-result combinators.
+fn good(v: Int) -> result[Int, Str] { return ok(v); }
+fn bad() -> result[Int, Str] { return err("bad"); }
+
+fn main() -> none {
+    mapped = good(4).map(fn (x) { return x * 2; });
+    assert_eq(mapped.unwrap(), 8);
+    chained = good(3).and_then(fn (x) { return ok(x + 5); });
+    assert_eq(chained.unwrap_or(0), 8);
+    assert_eq(bad().unwrap_or(9), 9);
+    assert_eq(good(2).ok(), 2);
+    assert_eq(bad().ok(), none);
+    assert_eq(good(2).err(), none);
+    assert_eq(bad().err(), "bad");
+    print("result_combinators_ok");
+}

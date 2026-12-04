@@ -2100,6 +2100,33 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             if (name == "is_err" || name == "is_ok") { s.ret = boolTy(); return s; }
             if (name == "unwrap")     { s.ret = argAt(recv, 0); return s; }
             if (name == "unwrap_err") { s.ret = argAt(recv, 1); return s; }
+            if (name == "map") {
+                s.params.push_back(fnTy({argAt(recv, 0)}, unkTy()));
+                s.names.push_back("f");
+                s.ret = nominalWithArgs(TyK::Struct, "result",
+                                        {unkTy(), argAt(recv, 1)});
+                return s;
+            }
+            if (name == "and_then") {
+                s.params.push_back(fnTy({argAt(recv, 0)}, unkTy()));
+                s.names.push_back("f");
+                s.ret = recv;
+                return s;
+            }
+            if (name == "unwrap_or") {
+                s.params.push_back(argAt(recv, 0));
+                s.names.push_back("default");
+                s.ret = argAt(recv, 0);
+                return s;
+            }
+            if (name == "ok") {
+                s.ret = optTy(argAt(recv, 0));
+                return s;
+            }
+            if (name == "err") {
+                s.ret = optTy(argAt(recv, 1));
+                return s;
+            }
             // POWER_PLAN §5.1: `.context`/`.with_context` (anyhow Context) keep
             // the result shape but the err becomes a pat.error Error. Typing it
             // here (rather than unknown) stops "no method on result".

@@ -1,0 +1,34 @@
+# 47 — SP-16 lazy, composable iterator pipelines
+
+fn source_gen() -> gen[Int] {
+    for x in 0..=100 { yield x; }
+}
+
+fn checked_pipeline(xs: list[Int]) -> result[list[Int]] {
+    return xs.map(fn (x) {
+        if x < 0 { raise error.msg("negative item"); }
+        return x * 2;
+    }).to_list();
+}
+
+fn main() -> none {
+    WriteFile("/tmp/kirn_pipeline.log", "GET /a\nPOST /b\nGET /c\nGET /d\n");
+    lines = Read_Lines("/tmp/kirn_pipeline.log");
+    top = lines.filter(fn (line) { return contains(line, "GET"); })
+               .map(fn (line) { return len(line); })
+               .tap(fn (n) { assert(n > 0); })
+               .take(2)
+               .to_list();
+    assert(top == [6, 6]);
+
+    source = source_gen();
+    assert(source.filter(fn (x) { return x % 2 == 0; })
+                 .map(fn (x) { return x * x; })
+                 .take(4)
+                 .collect() == [0, 4, 16, 36]);
+    checked = checked_pipeline([1, 2, 3]);
+    assert(checked.is_ok());
+    failed = checked_pipeline([1, -1, 3]);
+    assert(failed.is_err());
+    print("pipelines_ok");
+}

@@ -818,6 +818,8 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("input", {strTy()}, {"prompt"}, strTy(), false, 1);
     makeBuiltinFunc("read_file", {strTy()}, {"path"}, strTy(), false, 1);
     makeBuiltinFunc("write_file", {strTy(), strTy()}, {"path", "data"}, noneTy(), false, 2);
+    makeBuiltinFunc("read_lines", {strTy()}, {"path"}, genTy(strTy()), false, 1);
+    makeBuiltinFunc("Read_Lines", {strTy()}, {"path"}, genTy(strTy()), false, 1);
     makeBuiltinFunc("sleep", {intTy()}, {"ms"}, noneTy(), false, 1);
     makeBuiltinFunc("Input", {strTy()}, {"prompt"}, strTy(), false, 1);
     makeBuiltinFunc("ReadFile", {strTy()}, {"path"}, strTy(), false, 1);
@@ -2553,6 +2555,20 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             // generator API, so the checker exposes the yielded element as
             // unknown to permit the normal none check at the call site.
             s.ret = unkTy();
+            return s;
+        }
+        if (name == "take" || name == "skip") {
+            FuncSig s;
+            s.params.push_back(intTy());
+            s.names.push_back("n");
+            s.ret = genTy(elem);
+            return s;
+        }
+        if (name == "tap" || name == "peek") {
+            FuncSig s;
+            s.params.push_back(fnTy({elem}, unkTy()));
+            s.names.push_back("f");
+            s.ret = genTy(elem);
             return s;
         }
         if ((name == "collect" || name == "to_list") && recv->is(TyK::Gen)) {

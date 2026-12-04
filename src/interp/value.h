@@ -290,6 +290,8 @@ struct GeneratorState {
     std::deque<Value> values;
     std::thread worker;
     std::exception_ptr error;
+    std::function<bool(Value&)> pull;
+    std::function<void()> closer;
     bool demand = false;
     bool done = false;
     bool closed = false;
@@ -320,6 +322,7 @@ struct GeneratorState {
     }
 
     bool next(Value& out) {
+        if (pull) return pull(out);
         std::unique_lock<std::mutex> lock(mutex);
         if (values.empty() && !done) {
             demand = true;
@@ -342,14 +345,18 @@ struct GeneratorState {
     }
 
     void close() {
+        std::function<void()> cleanup;
         {
             std::lock_guard<std::mutex> lock(mutex);
+            if (closed) return;
             closed = true;
             done = true;
+            cleanup = std::move(closer);
         }
         cv.notify_all();
         if (worker.joinable() && worker.get_id() != std::this_thread::get_id())
             worker.join();
+        if (cleanup) cleanup();
     }
 };
 

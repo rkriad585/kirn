@@ -78,6 +78,23 @@ namespace interp {
 
 namespace fs = std::filesystem;
 
+// Turn a reusable container or an eager generator into the common pull
+// source used by lazy method views. Lazy generator frames are single-use by
+// design, matching Rust/Go iterator semantics; list-backed sources get their
+// own cursor and therefore do not mutate the original list.
+static std::shared_ptr<GeneratorState> pullSource(const Value& source) {
+    if (source.genState) return source.genState;
+    auto state = std::make_shared<GeneratorState>();
+    auto values = source.vec;
+    auto cursor = std::make_shared<size_t>(0);
+    state->pull = [values, cursor](Value& out) {
+        if (!values || *cursor >= values->size()) return false;
+        out = (*values)[(*cursor)++];
+        return true;
+    };
+    return state;
+}
+
 #ifndef _WIN32
 // A deliberately small native tier.  It only accepts closed integer stack
 // programs, so generated code cannot observe or mutate Kirn runtime state.
@@ -3615,6 +3632,20 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         buf << in.rdbuf();
         return Value::str(buf.str());
     });
+    globals_->vars["read_lines"] = biFn({"path"}, [](std::vector<Value>& a) -> Value {
+        auto in = std::make_shared<std::ifstream>(toStr(a[0]), std::ios::binary);
+        if (!*in) panicHere("read_lines: cannot open '" + toStr(a[0]) + "'");
+        auto state = std::make_shared<GeneratorState>();
+        state->pull = [in](Value& out) {
+            std::string line;
+            if (!std::getline(*in, line)) return false;
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            out = Value::str(std::move(line));
+            return true;
+        };
+        state->closer = [in] { in->close(); };
+        return Value::lazyGen(std::move(state));
+    });
     globals_->vars["write_file"] = biFn({"path", "data"}, [](std::vector<Value>& a) -> Value {
         std::ofstream out(toStr(a[0]), std::ios::binary | std::ios::trunc);
         if (!out) panicHere("write_file: cannot open '" + toStr(a[0]) + "'");
@@ -4515,6 +4546,7 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     globals_->vars["type_name"] = globals_->vars["typeof"];
     globals_->vars["Input"] = globals_->vars["input"];
     globals_->vars["ReadFile"] = globals_->vars["read_file"];
+    globals_->vars["Read_Lines"] = globals_->vars["read_lines"];
     globals_->vars["WriteFile"] = globals_->vars["write_file"];
     globals_->vars["Sleep"] = globals_->vars["sleep"];
     globals_->vars["Upper"] = globals_->vars["upper"];
@@ -12451,20 +12483,76 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                 });
             if (name == "filter")
                 return bind({"pred"}, [this](std::vector<Value>& a) -> Value {
-                    std::vector<Value> out;
-                    std::vector<Value> snap = *a[0].vec;
-                    for (auto& el : snap)
-                        if (truthy(callValue(a[1], {el}, 0, 0)))
-                            out.push_back(el);
-                    return Value::list(std::move(out));
+                    auto source = pullSource(a[0]);
+                    Value pred = a[1];
+                    auto view = std::make_shared<GeneratorState>();
+                    view->pull = [this, source, pred](Value& out) mutable {
+                        Value item;
+                        while (source->next(item)) {
+                            if (truthy(callValue(pred, {item}, 0, 0))) {
+                                out = std::move(item);
+                                return true;
+                            }
+                        }
+                        return false;
+                    };
+                    view->closer = [source] { source->close(); };
+                    return Value::lazyGen(std::move(view));
                 });
             if (name == "map")
                 return bind({"f"}, [this](std::vector<Value>& a) -> Value {
-                    std::vector<Value> out;
-                    std::vector<Value> snap = *a[0].vec;
-                    for (auto& el : snap)
-                        out.push_back(callValue(a[1], {el}, 0, 0));
-                    return Value::list(std::move(out));
+                    auto source = pullSource(a[0]);
+                    Value fn = a[1];
+                    auto view = std::make_shared<GeneratorState>();
+                    view->pull = [this, source, fn](Value& out) mutable {
+                        Value item;
+                        if (!source->next(item)) return false;
+                        out = callValue(fn, {item}, 0, 0);
+                        return true;
+                    };
+                    view->closer = [source] { source->close(); };
+                    return Value::lazyGen(std::move(view));
+                });
+            if (name == "take" || name == "skip")
+                return bind({"n"}, [this, name](std::vector<Value>& a) -> Value {
+                    if (a[1].k != VK::Int || a[1].i < 0)
+                        panicHere(name + ": n must be non-negative");
+                    auto source = pullSource(a[0]);
+                    auto remaining = std::make_shared<int64_t>(a[1].i);
+                    auto view = std::make_shared<GeneratorState>();
+                    if (name == "take") {
+                        view->pull = [source, remaining](Value& out) mutable {
+                            if (*remaining == 0) return false;
+                            if (!source->next(out)) { *remaining = 0; return false; }
+                            --*remaining;
+                            return true;
+                        };
+                    } else {
+                        auto skipped = std::make_shared<bool>(false);
+                        view->pull = [source, remaining, skipped](Value& out) mutable {
+                            if (!*skipped) {
+                                Value discard;
+                                while (*remaining > 0 && source->next(discard)) --*remaining;
+                                *skipped = true;
+                            }
+                            return source->next(out);
+                        };
+                    }
+                    view->closer = [source] { source->close(); };
+                    return Value::lazyGen(std::move(view));
+                });
+            if (name == "tap" || name == "peek")
+                return bind({"f"}, [this](std::vector<Value>& a) -> Value {
+                    auto source = pullSource(a[0]);
+                    Value fn = a[1];
+                    auto view = std::make_shared<GeneratorState>();
+                    view->pull = [this, source, fn](Value& out) mutable {
+                        if (!source->next(out)) return false;
+                        (void)callValue(fn, {out}, 0, 0);
+                        return true;
+                    };
+                    view->closer = [source] { source->close(); };
+                    return Value::lazyGen(std::move(view));
                 });
             if (name == "par_iter" || name == "into_par_iter")
                 return bind({}, [this](std::vector<Value>& a) -> Value {
@@ -12543,32 +12631,76 @@ return Value::none();
                 });
             if (name == "map")
                 return bind({"f"}, [this](std::vector<Value>& a) -> Value {
-                    std::vector<Value> out;
-                    std::vector<Value> snap;
-                    if (a[0].genState) {
+                    auto source = pullSource(a[0]);
+                    Value fn = a[1];
+                    auto view = std::make_shared<GeneratorState>();
+                    view->pull = [this, source, fn](Value& out) mutable {
                         Value item;
-                        while (a[0].genState->next(item)) snap.push_back(item);
-                    } else if (a[0].vec) {
-                        snap = *a[0].vec;
-                    }
-                    for (auto& el : snap)
-                        out.push_back(callValue(a[1], {el}, 0, 0));
-                    return Value::gen(std::move(out));
+                        if (!source->next(item)) return false;
+                        out = callValue(fn, {item}, 0, 0);
+                        return true;
+                    };
+                    view->closer = [source] { source->close(); };
+                    return Value::lazyGen(std::move(view));
                 });
             if (name == "filter")
                 return bind({"pred"}, [this](std::vector<Value>& a) -> Value {
-                    std::vector<Value> out;
-                    std::vector<Value> snap;
-                    if (a[0].genState) {
+                    auto source = pullSource(a[0]);
+                    Value pred = a[1];
+                    auto view = std::make_shared<GeneratorState>();
+                    view->pull = [this, source, pred](Value& out) mutable {
                         Value item;
-                        while (a[0].genState->next(item)) snap.push_back(item);
-                    } else if (a[0].vec) {
-                        snap = *a[0].vec;
+                        while (source->next(item)) {
+                            if (truthy(callValue(pred, {item}, 0, 0))) {
+                                out = std::move(item);
+                                return true;
+                            }
+                        }
+                        return false;
+                    };
+                    view->closer = [source] { source->close(); };
+                    return Value::lazyGen(std::move(view));
+                });
+            if (name == "take" || name == "skip")
+                return bind({"n"}, [this, name](std::vector<Value>& a) -> Value {
+                    if (a[1].k != VK::Int || a[1].i < 0)
+                        panicHere(name + ": n must be non-negative");
+                    auto source = pullSource(a[0]);
+                    auto remaining = std::make_shared<int64_t>(a[1].i);
+                    auto view = std::make_shared<GeneratorState>();
+                    if (name == "take") {
+                        view->pull = [source, remaining](Value& out) mutable {
+                            if (*remaining == 0) return false;
+                            if (!source->next(out)) { *remaining = 0; return false; }
+                            --*remaining;
+                            return true;
+                        };
+                    } else {
+                        auto skipped = std::make_shared<bool>(false);
+                        view->pull = [source, remaining, skipped](Value& out) mutable {
+                            if (!*skipped) {
+                                Value discard;
+                                while (*remaining > 0 && source->next(discard)) --*remaining;
+                                *skipped = true;
+                            }
+                            return source->next(out);
+                        };
                     }
-                    for (auto& el : snap)
-                        if (truthy(callValue(a[1], {el}, 0, 0)))
-                            out.push_back(el);
-                    return Value::gen(std::move(out));
+                    view->closer = [source] { source->close(); };
+                    return Value::lazyGen(std::move(view));
+                });
+            if (name == "tap" || name == "peek")
+                return bind({"f"}, [this](std::vector<Value>& a) -> Value {
+                    auto source = pullSource(a[0]);
+                    Value fn = a[1];
+                    auto view = std::make_shared<GeneratorState>();
+                    view->pull = [this, source, fn](Value& out) mutable {
+                        if (!source->next(out)) return false;
+                        (void)callValue(fn, {out}, 0, 0);
+                        return true;
+                    };
+                    view->closer = [source] { source->close(); };
+                    return Value::lazyGen(std::move(view));
                 });
             if (name == "collect" || name == "to_list")
                 return bind({}, [this](std::vector<Value>& a) -> Value {
@@ -12590,6 +12722,13 @@ return Value::none();
                         return Value::integer(count);
                     }
                     return Value::integer(a[0].vec ? (int64_t)a[0].vec->size() : 0);
+                });
+            if (name == "sum")
+                return bind({}, [this](std::vector<Value>& a) -> Value {
+                    Value acc = Value::integer(0), item;
+                    auto source = pullSource(a[0]);
+                    while (source->next(item)) numericAdd(acc, item);
+                    return acc;
                 });
             break;
         }

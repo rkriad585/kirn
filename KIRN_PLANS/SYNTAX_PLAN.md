@@ -1123,7 +1123,7 @@ print(K);
 
 ---
 
-## Phase SP-16 — Unified Iteration + Streaming / Lazy Pipelines (advanced)
+## Phase SP-16 — Unified Iteration + Streaming / Lazy Pipelines (advanced) `[DONE]`
 
 **Goal:** full lazy, composable dataflow — a Go/Rust/TS-style "chain everything" surface backed by
 `gen`/generators and method-views.
@@ -1162,6 +1162,15 @@ print(top);
 **Goal:** make lazy, composable, error-propagating pipelines first-class (`filter`/`map`/`take`/`collect`, `?` in adapters).
 **Must Follow:** all adapters return the same lazy `View` value and materialize only on `to_list`/`collect`/`for`; composable with SP-11 generators.
 **Important Note:** the performance contract is "no intermediate materialization" — a regression vs a plain `for`-loop must fail the phase.
+
+**Implementation complete:** `gen` is the common lazy view representation for list and generator
+`map`, `filter`, `take`, `skip`, `tap`/`peek`, and `sum`. `read_lines`/`Read_Lines` is a pull-backed
+lazy file source; views retain and close upstream sources exactly once. `collect`, `to_list`, `len`,
+and `for` are the consumption boundaries. Mapper and predicate failures, including `?`/`raise`
+result propagation during consumption, are not swallowed by adapters. The existing
+`pat.parallel.par_iter` and `@[par]` scheduler provide the parallel hook. `examples/47_pipelines.kn`
+verifies file streaming, generator composition, tap laziness, bounded `take`, and success/error
+propagation on VM, tree-walker, and native-driver paths.
 
 > Reference: rust — lazy `Iterator` adapters; go — range/iterators (`go/src/iter`).
 

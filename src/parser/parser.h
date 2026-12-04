@@ -51,6 +51,7 @@ private:
     ast::StmtP parseFnDecl(bool pub, bool allowBody = true);
     ast::StmtP parseFuncDef(bool pub, bool allowBody = true);
     ast::StmtP parseStructDef();
+    ast::StmtP parseTypeAlias(bool pub = false);
     ast::StmtP parseClassDef(bool pub);
     ast::StmtP parseInterfaceDef(bool pub);
     ast::StmtP parseRecordDef(bool pub);

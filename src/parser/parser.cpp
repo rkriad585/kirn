@@ -377,6 +377,7 @@ ast::StmtP Parser::parseTopOrStmt() {
         return s;
     }
     if (atIdent("fn") || atIdent("async")) return parseFnDecl(false);
+    if (atIdent("type")) return parseTypeAlias(false);
 
     if (atIdent("pr")) {
         advance();
@@ -399,6 +400,7 @@ ast::StmtP Parser::parseTopOrStmt() {
     if (atIdent("pub")) {
         advance();
         if (atIdent("fn") || atIdent("async")) return parseFnDecl(true);  // `pub fn`
+        if (atIdent("type")) return parseTypeAlias(true);
         if (atIdent("struct")) { auto s = parseStructDef(); s->pub = true; return s; }
         if (atIdent("class"))  return parseClassDef(true);
         if (atIdent("interface")) return parseInterfaceDef(true);
@@ -434,6 +436,7 @@ ast::StmtP Parser::parseTopOrStmt() {
         return s;
     }
     if (atIdent("struct")) return parseStructDef();
+    if (atIdent("type")) return parseTypeAlias(false);
     if (atIdent("class")) return parseClassDef(false);
     if (atIdent("interface")) return parseInterfaceDef(false);
     if (atIdent("record")) return parseRecordDef(false);
@@ -659,6 +662,19 @@ ast::StmtP Parser::parseStructDef() {
         f.decorators = std::move(decs);
         s->fields.push_back(std::move(f));
     }
+    return s;
+}
+
+ast::StmtP Parser::parseTypeAlias(bool pub) {
+    auto s = std::make_unique<ast::Stmt>();
+    s->kind = ast::StKind::TypeAlias;
+    s->pub = pub;
+    s->span = spanHere();
+    advance();                                      // type
+    s->name = expect(Tok::Ident, "type alias name").text;
+    expectOp("=");
+    s->aliasType = parseType();
+    expectPunct(";");
     return s;
 }
 

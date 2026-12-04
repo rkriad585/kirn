@@ -1,0 +1,14 @@
+# SP-12: aliases resolve to the underlying semantic type.
+type UserId = Int;
+type Label = Str;
+
+fn stringify(id: UserId, label: Label) -> Str {
+    return label + ":" + Str(id);
+}
+
+fn main() -> none {
+    id: UserId = 7;
+    label: Label = "user";
+    assert_eq(stringify(id, label), "user:7");
+    print("type_alias_ok");
+}

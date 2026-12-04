@@ -910,8 +910,27 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
             if (!d.bracket && d.name == "record") return true;
         return false;
     };
+    // Reserve alias names first so forward references resolve just like other
+    // module-level type declarations.
+    for (const auto& st : prog)
+        if (st->kind == StKind::TypeAlias) typeAliases_[st->name] = unkTy();
+    for (const auto& st : prog)
+        if (st->kind == StKind::TypeAlias)
+            typeAliases_[st->name] = resolveType(st->aliasType);
+
     for (const auto& st : prog) {
         switch (st->kind) {
+            case StKind::TypeAlias: {
+                auto sym = std::make_shared<Symbol>();
+                sym->kind = SymK::TypeAlias;
+                sym->name = st->name;
+                sym->type = typeAliases_[st->name];
+                sym->pub = st->pub;
+                if (scope_->declare(sym))
+                    error(st->span.line, st->span.col,
+                          "duplicate definition of '" + st->name + "'");
+                break;
+            }
             case StKind::StructDef: {
                 auto sym = std::make_shared<Symbol>();
                 sym->kind = SymK::Struct;
@@ -1344,6 +1363,10 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             const std::string& n = t->name;
             auto tvIt = typeVars_.find(n);
             if (tvIt != typeVars_.end()) return tvIt->second;
+            auto aliasIt = typeAliases_.find(n);
+            if (aliasIt != typeAliases_.end() && aliasIt->second &&
+                !aliasIt->second->isUnknown())
+                return aliasIt->second;
 
             // scalar spellings: canonical capitalized primitives plus the numeric
             // width families in both the classic lowercase micro forms and

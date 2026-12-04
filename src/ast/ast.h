@@ -200,6 +200,7 @@ struct Expr {
 
 enum class StKind {
     FuncDef, StructDef, EnumDef, TraitDef, ImplDef,
+    TypeAlias,
     ConstDecl, VarDecl, Pass,
     ExprStmt, Assign, AugAssign,
     Return, Raise, Break, Continue, Defer,
@@ -290,6 +291,8 @@ struct Stmt {
 
     // StructDef
     std::vector<FieldDecl> fields;
+    // TypeAlias: `type Name = ExistingType;`
+    TypeP aliasType;
 
     // EnumDef
     std::vector<Variant> variants;

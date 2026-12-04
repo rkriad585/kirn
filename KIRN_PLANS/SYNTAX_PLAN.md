@@ -858,6 +858,11 @@ fn gen() {
 
 ## Phase SP-12 — Type-System Surface Expansion (TS/Rust/Java modern)
 
+**Status: IN PROGRESS (2026-12-04).** This increment adds module-level `type`
+aliases with forward-name reservation, semantic resolution, AST dumping, and
+runtime-independent checker coverage. Record, union, and result-combinator
+follow-ups remain tracked below.
+
 **Goal:** widen _type_ syntax (not just value syntax), all gradual/opt-in, keeping existing checks.
 
 **Feature list**

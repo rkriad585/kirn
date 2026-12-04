@@ -484,6 +484,11 @@ void dump(const Stmt& s, int d) {
             }
             for (const auto& m : s.body) dump(*m, d + 1);
             return;
+        case StKind::TypeAlias:
+            std::cout << ind(d) << "TypeAlias " << quote(s.name)
+                      << (s.pub ? " pub" : "") << " = "
+                      << typeStr(s.aliasType) << '\n';
+            return;
         case StKind::EnumDef:
             std::cout << ind(d) << "EnumDef " << quote(s.name)
                       << (s.pub ? " pub" : "") << '\n';

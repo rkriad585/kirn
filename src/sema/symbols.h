@@ -23,6 +23,7 @@ enum class SymK {
     EnumName,
     EnumVariant,  // ctor-able variant
     Trait,
+    TypeAlias,
     ImportRoot,   // module alias from import (dynamically typed v1)
 };
 

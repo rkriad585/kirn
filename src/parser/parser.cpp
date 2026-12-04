@@ -1859,9 +1859,11 @@ ast::PatP Parser::parseCtorOrBind() {
             if (atOp("..")) {
                 advance();
                 sl->hasRest = true;                       // even unnamed `..`
+                sl->restIndex = sl->elems.size();
                 if (cur().kind == Tok::Ident && cur().text != "_")
                     sl->restName = advance().text;
-                break;                                  // rest captures tail
+                if (atPunct(",")) advance();
+                continue;
             }
             sl->elems.push_back(parsePattern());
             if (atPunct(",")) advance();
@@ -1883,6 +1885,7 @@ ast::PatP Parser::parseCtorOrBind() {
             advance();
             auto tup = mkPat(ast::PatKind::Tuple, sp);
             tup->hasRest = true;
+            tup->restIndex = 0;
             if (cur().kind == Tok::Ident && cur().text != "_")
                 tup->restName = advance().text;
             if (!atPunct(")")) {
@@ -1907,9 +1910,11 @@ ast::PatP Parser::parseCtorOrBind() {
                 if (atOp("..")) {                       // rest in tuple
                     advance();
                     tup->hasRest = true;
+                    tup->restIndex = tup->elems.size();
                     if (cur().kind == Tok::Ident && cur().text != "_")
                         tup->restName = advance().text;
-                    break;
+                    if (atPunct(",")) advance();
+                    continue;
                 }
                 tup->elems.push_back(parsePattern());
             }
@@ -1974,7 +1979,14 @@ ast::PatP Parser::parseCtorOrBind() {
     // struct-pattern form: `Point { x: 0, .. }`.  It shares the Ctor
     // representation with tuple/enum patterns; the runtime already performs
     // name-based field lookup and naturally ignores unspecified fields.
-    if (atPunct("{", 1)) {
+    // A match arm body also follows an identifier pattern (`case Point { ... }`).
+    // Require a field marker or `..` before treating the brace as a struct
+    // pattern, preserving the existing `case &Point { "body"; }` spelling.
+    const bool structPatternBrace =
+        atPunct("{", 1) &&
+        (atOp("..", 2) ||
+         (cur(2).kind == Tok::Ident && atPunct(":", 3)));
+    if (structPatternBrace) {
         auto p = mkPat(ast::PatKind::Ctor, sp);
         p->ctorName = advance().text;
         advance();                                      // '{'

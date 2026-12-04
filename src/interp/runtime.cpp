@@ -493,6 +493,7 @@ static ast::PatP clonePat(const ast::Pat* p) {
     c->bindName = p->bindName;
     c->restName = p->restName;
     c->hasRest = p->hasRest;
+    c->restIndex = p->restIndex;
     c->inclusive = p->inclusive;
     c->literal = cloneExpr(p->literal.get());
     c->lo = clonePat(p->lo.get());
@@ -14691,14 +14692,20 @@ bool Interpreter::matchPat(const ast::Pat& p, const Value& v, Env env) {
                 return false;
             if (p.hasRest && v.vec->size() < p.elems.size())
                 return false;
-            for (size_t i = 0; i < p.elems.size(); ++i)
-                if (!matchPat(*p.elems[i], (*v.vec)[i], env)) return false;
+            const size_t split = std::min(p.restIndex, p.elems.size());
+            const size_t suffix = p.hasRest ? p.elems.size() - split : 0;
+            for (size_t i = 0; i < p.elems.size(); ++i) {
+                const size_t vi = p.hasRest && i >= split
+                                      ? v.vec->size() - suffix + (i - split)
+                                      : i;
+                if (!matchPat(*p.elems[i], (*v.vec)[vi], env)) return false;
+            }
             if (p.hasRest && !p.restName.empty() && p.restName != "_") {
                 Value rest = v.k == VK::List
-                                 ? Value::list({v.vec->begin() + (int)p.elems.size(),
-                                                v.vec->end()})
-                                 : Value::tuple({v.vec->begin() + (int)p.elems.size(),
-                                                 v.vec->end()});
+                                 ? Value::list({v.vec->begin() + (int)split,
+                                                v.vec->end() - (int)suffix})
+                                 : Value::tuple({v.vec->begin() + (int)split,
+                                                 v.vec->end() - (int)suffix});
                 env->vars[p.restName] = rest;
             }
             bindPat(p, v, env);
@@ -14784,14 +14791,20 @@ bool Interpreter::matchPat(const ast::Pat& p, const Value& v, Env env) {
                 return false;
             if (p.hasRest && items.size() < p.elems.size())
                 return false;
-            for (size_t i = 0; i < p.elems.size(); ++i)
-                if (!matchPat(*p.elems[i], items[i], env)) return false;
+            const size_t split = std::min(p.restIndex, p.elems.size());
+            const size_t suffix = p.hasRest ? p.elems.size() - split : 0;
+            for (size_t i = 0; i < p.elems.size(); ++i) {
+                const size_t vi = p.hasRest && i >= split
+                                      ? items.size() - suffix + (i - split)
+                                      : i;
+                if (!matchPat(*p.elems[i], items[vi], env)) return false;
+            }
             if (p.hasRest && !p.restName.empty() && p.restName != "_") {
                 Value rest = v.k == VK::List
-                                 ? Value::list({items.begin() + (int)p.elems.size(),
-                                                items.end()})
-                                 : Value::tuple({items.begin() + (int)p.elems.size(),
-                                                 items.end()});
+                                 ? Value::list({items.begin() + (int)split,
+                                                items.end() - (int)suffix})
+                                 : Value::tuple({items.begin() + (int)split,
+                                                 items.end() - (int)suffix});
                 env->vars[p.restName] = rest;
             }
             return true;
@@ -14852,15 +14865,25 @@ void Interpreter::bindPat(const ast::Pat& p, const Value& v, Env env) {
             return;
 
         case ast::PatKind::Slice:
-            for (size_t i = 0; i < p.elems.size() && v.vec &&
-                                i < v.vec->size(); ++i)
-                bindPat(*p.elems[i], (*v.vec)[i], env);
+            if (!v.vec) return;
+            {
+                const size_t split = std::min(p.restIndex, p.elems.size());
+                const size_t suffix = p.hasRest ? p.elems.size() - split : 0;
+                for (size_t i = 0; i < p.elems.size(); ++i) {
+                    const size_t vi = p.hasRest && i >= split
+                                          ? v.vec->size() - suffix + (i - split)
+                                          : i;
+                    if (vi < v.vec->size()) bindPat(*p.elems[i], (*v.vec)[vi], env);
+                }
+            }
             if (!p.restName.empty() && p.restName != "_" && v.vec) {
+                const size_t split = std::min(p.restIndex, p.elems.size());
+                const size_t suffix = p.hasRest ? p.elems.size() - split : 0;
                 Value rest = v.k == VK::List
-                                 ? Value::list({v.vec->begin() + (int)p.elems.size(),
-                                                v.vec->end()})
-                                 : Value::tuple({v.vec->begin() + (int)p.elems.size(),
-                                                 v.vec->end()});
+                                 ? Value::list({v.vec->begin() + (int)split,
+                                                v.vec->end() - (int)suffix})
+                                 : Value::tuple({v.vec->begin() + (int)split,
+                                                 v.vec->end() - (int)suffix});
                 env->vars[p.restName] = rest;
             }
             return;
@@ -14874,16 +14897,26 @@ void Interpreter::bindPat(const ast::Pat& p, const Value& v, Env env) {
             return;
 
         case ast::PatKind::Tuple:
-            for (size_t i = 0; i < p.elems.size(); ++i)
-                if (v.vec && i < v.vec->size())
-                    bindPat(*p.elems[i], (*v.vec)[i], env);
+            if (!v.vec) return;
+            {
+                const size_t split = std::min(p.restIndex, p.elems.size());
+                const size_t suffix = p.hasRest ? p.elems.size() - split : 0;
+                for (size_t i = 0; i < p.elems.size(); ++i) {
+                    const size_t vi = p.hasRest && i >= split
+                                          ? v.vec->size() - suffix + (i - split)
+                                          : i;
+                    if (vi < v.vec->size()) bindPat(*p.elems[i], (*v.vec)[vi], env);
+                }
+            }
             if (!p.restName.empty() && p.restName != "_" && v.vec &&
                 p.elems.size() <= v.vec->size()) {
+                const size_t split = std::min(p.restIndex, p.elems.size());
+                const size_t suffix = p.hasRest ? p.elems.size() - split : 0;
                 Value rest = v.k == VK::List
-                                 ? Value::list({v.vec->begin() + (int)p.elems.size(),
-                                                v.vec->end()})
-                                 : Value::tuple({v.vec->begin() + (int)p.elems.size(),
-                                                 v.vec->end()});
+                                 ? Value::list({v.vec->begin() + (int)split,
+                                                v.vec->end() - (int)suffix})
+                                 : Value::tuple({v.vec->begin() + (int)split,
+                                                 v.vec->end() - (int)suffix});
                 env->vars[p.restName] = rest;
             }
             return;

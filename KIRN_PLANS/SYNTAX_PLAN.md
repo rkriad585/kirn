@@ -927,6 +927,9 @@ checker/VM/native/driver coverage in `tests/syntax/pattern_where_ok.kn`.
 Named struct patterns with an ignored-field rest marker (`Point { x: 0, .. }`)
 are now parsed and matched by field name, with the same four-path coverage in
 `tests/syntax/pattern_struct_rest_ok.kn`.
+Head-and-tail slice patterns (`[first, .., last]`) now retain the rest position,
+match both ends, and leave the middle unconstrained; coverage is in
+`tests/syntax/pattern_slice_head_tail_ok.kn`.
 
 **Goal:** close the pattern gaps from `docs/FEATURE_GAP_ANALYSIS.md §3.2`, making `match`/`when`
 comprehensive.

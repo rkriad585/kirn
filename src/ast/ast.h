@@ -76,8 +76,9 @@ struct Pat {
     PatP aliasSub;                    // BindAlias: `pat @ name` (Rust `x @ pat`)
     std::vector<PatP> alts;           // Or: `p1 | p2 | ...`
     PatP inner;                   // Ref: `&inner-pattern`
-    std::string restName;             // Slice/Tuple: `..rest` tail capture (""=none)
+    std::string restName;             // Slice/Tuple: `..rest` middle/tail capture
     bool hasRest = false;             // Slice/Tuple: a `..` appears (even unnamed)
+    size_t restIndex = 0;             // Slice/Tuple: pattern index where `..` occurs
 };
 
 // ---- Expressions -------------------------------------------------------------

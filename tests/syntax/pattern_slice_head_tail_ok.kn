@@ -1,0 +1,14 @@
+# SP-13: slice patterns can constrain both ends around an unnamed rest.
+fn edge(values: list[Int]) -> Int {
+    match values {
+        case [first, .., last] { return first + last; }
+        otherwise { return -1; }
+    }
+}
+
+fn main() -> none {
+    assert_eq(edge([2, 3, 4, 5]), 7);
+    assert_eq(edge([8, 9]), 17);
+    assert_eq(edge([1]), -1);
+    print("pattern_slice_head_tail_ok");
+}

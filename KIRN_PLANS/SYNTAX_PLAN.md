@@ -613,13 +613,19 @@ scope binding, and tree/native execution parity. `goto` remains rejected.
 
 ## Phase SP-8 — Builtin Function Breadth (the "more built-in functions" ask) — **[largely IMPLEMENTED]**
 
-> **Status/dedup:** a large slice of this list already ships (see §0 updated row): `map filter
+> **Status (2026-12-04): IN PROGRESS.** A large slice of this list already ships (see §0 updated row): `map filter
 reduce any all sum max min enumerate reversed sorted upper lower trim contains starts_with
 ends_with replace split join str int float bool type repr` are implemented free builtins
 > (`EXP_PLAN.md` §9 is the canonical inventory). **Still missing from this list:** `zip`, `flatten`,
 > `take/skip/first/last/count`, `round/floor/ceil/clamp/pow/is_even/is_odd/is_prime/rand`, `input`,
 > `typeof`, and prelude `pi`/`e` consts. The "why" is `WHY_PLAN.md` WHY-1; the function
 > names/operators are owned by `EXP_PLAN.md`.
+
+The remaining collection, numeric, randomness, constants, and basic file-I/O
+entries are now registered as direct builtins. `tests/syntax/builtins_breadth_ok.kn`
+passes checker/tree/VM/native parity, and `tests/negative/builtins_breadth_arity.kn`
+pins builtin arity diagnostics. The phase remains open for the full inventory
+audit and final corpus-wide exit gate.
 
 **Goal:** grow the tiny builtin set (`print,len,sqrt,ord,chr,assert,assert_eq,range,panic,
 catch_panic,printf,strlen`) into a rich, English-friendly standard surface — still **built-in /

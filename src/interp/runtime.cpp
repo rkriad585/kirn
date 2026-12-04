@@ -3071,6 +3071,29 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         double d = std::round(a[0].d);
         return Value::integer((int64_t)d);
     });
+    globals_->vars["abs"] = globals_->vars["Abs"] = globals_->vars["__Abs"];
+    globals_->vars["floor"] = globals_->vars["Floor"];
+    globals_->vars["ceil"] = globals_->vars["Ceil"];
+    globals_->vars["round"] = globals_->vars["Round"];
+    globals_->vars["pow"] = globals_->vars["Pow"];
+    globals_->vars["clamp"] = biFn({"x", "lo", "hi"}, [](std::vector<Value>& a) -> Value {
+        auto number = [](const Value& v) -> double {
+            if (v.k == VK::Int) return (double)v.i;
+            if (v.k == VK::Float) return v.d;
+            panicHere("clamp: expected numeric arguments");
+        };
+        double x = number(a[0]), lo = number(a[1]), hi = number(a[2]);
+        if (lo > hi) panicHere("clamp: lower bound exceeds upper bound");
+        return Value::floating(std::max(lo, std::min(x, hi)));
+    });
+    globals_->vars["is_even"] = biFn({"n"}, [](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::Int) panicHere("is_even: expected int");
+        return Value::boolean((a[0].i % 2) == 0);
+    });
+    globals_->vars["is_odd"] = biFn({"n"}, [](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::Int) panicHere("is_odd: expected int");
+        return Value::boolean((a[0].i % 2) != 0);
+    });
     globals_->vars["RationalAdd"] = biFn({"a", "b"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k == VK::Rational && a[1].k == VK::Rational) {
             int64_t n = a[0].num * a[1].den + a[1].num * a[0].den;
@@ -3404,6 +3427,9 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k != VK::Float || a[1].k != VK::Float) panicHere("pow: both arguments must be floats");
         return Value::floating(std::pow(a[0].d, a[1].d));
     });
+    // The lowercase alias must be installed after the canonical callable;
+    // initialization order otherwise copies the prelude's empty placeholder.
+    globals_->vars["pow"] = globals_->vars["Pow"];
     globals_->vars["Ord"] = biFn({"c"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k == VK::Char) return Value::integer((int64_t)a[0].ch);
         if (a[0].k == VK::Str && !a[0].s.empty())
@@ -3546,6 +3572,31 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         const Value& p = a[0];
         return Value::integer(p.k == VK::Ptr ? (int64_t)strlen(p.s.c_str())
                                              : (int64_t)p.s.size());
+    });
+    globals_->vars["input"] = biFn({"prompt"}, [](std::vector<Value>& a) -> Value {
+        if (!a.empty()) { std::cout << toStr(a[0]) << std::flush; }
+        std::string line;
+        if (!std::getline(std::cin, line)) return Value::str("");
+        return Value::str(std::move(line));
+    });
+    globals_->vars["read_file"] = biFn({"path"}, [](std::vector<Value>& a) -> Value {
+        std::ifstream in(toStr(a[0]), std::ios::binary);
+        if (!in) panicHere("read_file: cannot open '" + toStr(a[0]) + "'");
+        std::ostringstream buf;
+        buf << in.rdbuf();
+        return Value::str(buf.str());
+    });
+    globals_->vars["write_file"] = biFn({"path", "data"}, [](std::vector<Value>& a) -> Value {
+        std::ofstream out(toStr(a[0]), std::ios::binary | std::ios::trunc);
+        if (!out) panicHere("write_file: cannot open '" + toStr(a[0]) + "'");
+        out << toStr(a[1]);
+        if (!out) panicHere("write_file: write failed");
+        return Value::none();
+    });
+    globals_->vars["sleep"] = biFn({"ms"}, [](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::Int || a[0].i < 0) panicHere("sleep: milliseconds must be non-negative");
+        std::this_thread::sleep_for(std::chrono::milliseconds(a[0].i));
+        return Value::none();
     });
 
     // ---- WHY-1 / SP-8: batteries-included conversion & type builtins --------
@@ -3887,6 +3938,47 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
             return true;
         }, globals_);
         return Value::list(std::move(out));
+    });
+    globals_->vars["zip"] = biFn({"a", "b"}, [this](std::vector<Value>& a) -> Value {
+        std::vector<Value> left, right;
+        iterateSeq(a[0], [&](Value& v, Env&) -> bool { left.push_back(v); return true; }, globals_);
+        iterateSeq(a[1], [&](Value& v, Env&) -> bool { right.push_back(v); return true; }, globals_);
+        std::vector<Value> out;
+        size_t n = std::min(left.size(), right.size());
+        out.reserve(n);
+        for (size_t i = 0; i < n; ++i)
+            out.push_back(Value::tuple({left[i], right[i]}));
+        return Value::list(std::move(out));
+    });
+    globals_->vars["take"] = biFn({"n", "xs"}, [this](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::Int || a[0].i < 0) panicHere("take: n must be non-negative");
+        std::vector<Value> out;
+        int64_t i = 0;
+        iterateSeq(a[1], [&](Value& v, Env&) -> bool {
+            if (i++ >= a[0].i) return false;
+            out.push_back(v); return true;
+        }, globals_);
+        return Value::list(std::move(out));
+    });
+    globals_->vars["skip"] = biFn({"n", "xs"}, [this](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::Int || a[0].i < 0) panicHere("skip: n must be non-negative");
+        std::vector<Value> out;
+        int64_t i = 0;
+        iterateSeq(a[1], [&](Value& v, Env&) -> bool {
+            if (i++ >= a[0].i) out.push_back(v);
+            return true;
+        }, globals_);
+        return Value::list(std::move(out));
+    });
+    globals_->vars["first"] = biFn({"xs"}, [this](std::vector<Value>& a) -> Value {
+        Value out = Value::none();
+        iterateSeq(a[0], [&](Value& v, Env&) -> bool { out = v; return false; }, globals_);
+        return out;
+    });
+    globals_->vars["last"] = biFn({"xs"}, [this](std::vector<Value>& a) -> Value {
+        Value out = Value::none();
+        iterateSeq(a[0], [&](Value& v, Env&) -> bool { out = v; return true; }, globals_);
+        return out;
     });
     globals_->vars["map"] = biFn({"f", "xs"}, [this](std::vector<Value>& a) -> Value {
         const Value& f = a[0];
@@ -4298,6 +4390,18 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         }
         panicHere("is_prime: expected int or bigint");
     });
+    globals_->vars["is_prime"] = globals_->vars["IsPrime"];
+    globals_->vars["rand"] = biFn({}, [this](std::vector<Value>&) -> Value {
+        // xorshift64* gives a cheap deterministic stream per interpreter;
+        // callers needing cryptographic randomness use pat.secrets instead.
+        uint64_t x = rngState_;
+        x ^= x >> 12; x ^= x << 25; x ^= x >> 27;
+        rngState_ = x;
+        uint64_t bits = x * 2685821657736338717ULL;
+        return Value::floating((double)(bits >> 11) * (1.0 / 9007199254740992.0));
+    });
+    globals_->vars["pi"] = Value::floating(3.141592653589793238462643383279502884);
+    globals_->vars["e"] = Value::floating(2.718281828459045235360287471352662498);
     globals_->vars["PowMod"] = biFn({"b", "e", "m"}, [](std::vector<Value>& a) -> Value {
         bignum::Big base = bignum::fromStr(toStr(a[0]));
         bignum::Big exp  = bignum::fromStr(toStr(a[1]));

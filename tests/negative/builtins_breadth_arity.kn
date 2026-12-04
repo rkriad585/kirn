@@ -1,0 +1,4 @@
+# expect: missing argument 'b'
+fn main() -> none {
+    zip([1, 2]);
+}

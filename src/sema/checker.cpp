@@ -728,6 +728,11 @@ void Checker::predeclareBuiltins() {
                     listTy(listTy(unkTy())), false, 2);
     makeBuiltinFunc("flatten", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
     makeBuiltinFunc("count", {unkTy(), unkTy()}, {"xs", "x"}, intTy(), false, 2);
+    makeBuiltinFunc("zip", {unkTy(), unkTy()}, {"a", "b"}, listTy(unkTy()), false, 2);
+    makeBuiltinFunc("take", {intTy(), unkTy()}, {"n", "xs"}, listTy(unkTy()), false, 2);
+    makeBuiltinFunc("skip", {intTy(), unkTy()}, {"n", "xs"}, listTy(unkTy()), false, 2);
+    makeBuiltinFunc("first", {unkTy()}, {"xs"}, unkTy(), false, 1);
+    makeBuiltinFunc("last", {unkTy()}, {"xs"}, unkTy(), false, 1);
     makeBuiltinFunc("find", {unkTy(), unkTy()}, {"xs", "x"}, intTy(), false, 2);
     makeBuiltinFunc("binary_search", {unkTy(), unkTy()}, {"xs", "x"}, intTy(),
                     false, 2);
@@ -756,6 +761,17 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("__CopySign", {floatTy(), floatTy()}, {"x", "y"}, floatTy(), false, 1);
     makeBuiltinFunc("Pow", {floatTy(), floatTy()}, {"x", "y"}, floatTy(), false, 1);
     makeBuiltinFunc("__Pow", {floatTy(), floatTy()}, {"x", "y"}, floatTy(), false, 1);
+    makeBuiltinFunc("abs", {unkTy()}, {"x"}, unkTy(), false, 1);
+    makeBuiltinFunc("Abs", {unkTy()}, {"x"}, unkTy(), false, 1);
+    makeBuiltinFunc("floor", {floatTy()}, {"x"}, intTy(), false, 1);
+    makeBuiltinFunc("ceil", {floatTy()}, {"x"}, intTy(), false, 1);
+    makeBuiltinFunc("round", {floatTy()}, {"x"}, intTy(), false, 1);
+    makeBuiltinFunc("pow", {floatTy(), floatTy()}, {"x", "y"}, floatTy(), false, 1);
+    makeBuiltinFunc("clamp", {unkTy(), unkTy(), unkTy()}, {"x", "lo", "hi"}, floatTy(), false, 3);
+    makeBuiltinFunc("is_even", {intTy()}, {"n"}, boolTy(), false, 1);
+    makeBuiltinFunc("is_odd", {intTy()}, {"n"}, boolTy(), false, 1);
+    makeBuiltinFunc("is_prime", {unkTy()}, {"n"}, boolTy(), false, 1);
+    makeBuiltinFunc("rand", {}, {}, floatTy(), false, 0);
     // WHY-1 / SP-8: batteries-included conversion & collection builtins.
     // Polymorphic params use Unknown (dynamic v1) matched at runtime.
     makeBuiltinFunc("Str", {unkTy(), intTy()}, {"x", "base"}, strTy(), false, 1);
@@ -764,6 +780,10 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("Bool", {unkTy()}, {"x"}, boolTy(), false, 1);
     makeBuiltinFunc("type", {unkTy()}, {"x"}, strTy(), false, 1);
     makeBuiltinFunc("typeof", {unkTy()}, {"x"}, strTy(), false, 1);
+    makeBuiltinFunc("input", {strTy()}, {"prompt"}, strTy(), false, 1);
+    makeBuiltinFunc("read_file", {strTy()}, {"path"}, strTy(), false, 1);
+    makeBuiltinFunc("write_file", {strTy(), strTy()}, {"path", "data"}, noneTy(), false, 2);
+    makeBuiltinFunc("sleep", {intTy()}, {"ms"}, noneTy(), false, 1);
     // `sizeof(T)` / `alignof(T)`: the parser bakes scalar spellings to a
     // literal and rewrites aggregate (struct/enum) spellings to a call here.
     makeBuiltinFunc("sizeof", {unkTy()}, {"t"}, intTy(), false, 1);
@@ -816,6 +836,8 @@ void Checker::predeclareBuiltins() {
     declareConst("nil", noneTy());          // alias of `none`
     declareConst("NaN", floatTy());
     declareConst("inf", floatTy());
+    declareConst("pi", floatTy());
+    declareConst("e", floatTy());
 
     // pseudo-modules used by the standard environment (dynamically typed v1).
     // Not declared into scope: user `import time` etc. must not clash; the

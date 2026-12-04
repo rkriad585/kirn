@@ -215,6 +215,7 @@ private:
     std::vector<Value> injectionDecorators_;
     std::vector<Value> jsonDecorators_;
     std::vector<Value> bindingDecorators_;
+    uint64_t rngState_ = 0x9e3779b97f4a7c15ULL;
 
     // ---- setup -----------------------------------------------------------------
     void collectProgram(const Stmt& program);

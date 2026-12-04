@@ -1,0 +1,27 @@
+fn main() -> none {
+    const xs = [1, 2, 3, 4];
+    assert_eq(zip(xs, ["a", "b"])[1][0], 2);
+    assert_eq(take(2, xs), [1, 2]);
+    assert_eq(skip(2, xs), [3, 4]);
+    assert_eq(first(xs), 1);
+    assert_eq(last(xs), 4);
+    assert_eq(flatten([[1, 2], [3]]), [1, 2, 3]);
+    assert_eq(count([1, 2, 1], 1), 2);
+    assert_eq(floor(2.9), 2);
+    assert_eq(ceil(2.1), 3);
+    assert_eq(round(2.6), 3);
+    assert_eq(abs(-4), 4);
+    assert_eq(pow(2.0, 3.0), 8.0);
+    assert_eq(clamp(10, 0, 5), 5.0);
+    assert(is_even(4));
+    assert(is_odd(5));
+    assert(is_prime(13));
+    assert(pi > 3.14 and pi < 3.15);
+    assert(e > 2.71 and e < 2.72);
+    const sample = rand();
+    assert(sample >= 0.0 and sample < 1.0);
+
+    write_file("/tmp/kirn_sp8_builtins.txt", "kirn");
+    assert_eq(read_file("/tmp/kirn_sp8_builtins.txt"), "kirn");
+    print("builtins_breadth_ok");
+}

@@ -168,6 +168,26 @@ inline int typeAlignBytes(const std::string& n) {
     while (a < s && a < 8) a <<= 1;
     return a;
 }
+
+// Width in bits for explicit bit-width spellings used by packed bitfields.
+inline int typeBitWidth(const std::string& n) {
+    static const struct { const char* p; size_t l; } prefixes[] = {
+        {"UFloat", 6}, {"UInt", 4}, {"Float", 5}, {"Bool", 4},
+        {"Int", 3}, {"Char", 4}, {"uf", 2}, {"b", 1}, {"f", 1},
+        {"u", 1}, {"i", 1}, {nullptr, 0}};
+    for (int k = 0; prefixes[k].p; ++k) {
+        const size_t p = prefixes[k].l;
+        if (n.size() <= p || n.compare(0, p, prefixes[k].p) != 0) continue;
+        if (n.find_first_not_of("0123456789", p) != std::string::npos) continue;
+        int bits = 0;
+        for (size_t i = p; i < n.size(); ++i) {
+            bits = bits * 10 + (n[i] - '0');
+            if (bits > 4096) return -1;
+        }
+        return bits > 0 ? bits : -1;
+    }
+    return -1;
+}
 inline TyP ptrTy(TyP i)   { return Ty::one(TyK::Ptr, std::move(i)); }
 inline TyP dictTy(TyP kk, TyP vv) { return Ty::two(TyK::Dict, std::move(kk), std::move(vv)); }
 inline TyP tupleTy(std::vector<TyP> items) {

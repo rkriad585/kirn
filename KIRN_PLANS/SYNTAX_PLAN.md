@@ -1036,6 +1036,8 @@ and `@[const]` are now validated compiler attributes. `sizeof`/`alignof` use
 the existing declaration-order C-compatible layout calculator; coverage is in
 `examples/45_lowlevel_aot.kn`, with invalid repr placement in
 `tests/syntax/repr_bad_err.kn`.
+`@[bitfield]` structs now pack explicit-width fields into the minimum byte
+storage for `sizeof`/`alignof` (for example `u1 + u3 + u8` occupies 2 bytes).
 
 ---
 

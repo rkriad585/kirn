@@ -1427,7 +1427,7 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             // widths and per-width range checks are a later hardening step.
             static const char* kIntNames[] = {
                 "i4", "i8", "i16", "i32", "i64", "i128", "i256",
-                "u4", "u8", "u16", "u32", "u64", "u128", "u256",
+                "u1", "u2", "u3", "u4", "u8", "u16", "u32", "u64", "u128", "u256",
                 "Int4", "Int8", "Int16", "Int32", "Int64", "Int128", "Int256",
                 "UInt4", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
                 "UInt256", nullptr};
@@ -3522,7 +3522,7 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
         "transparent", "main", "test", "deprecated", "inline", "pure",
         "par", "extern", "allow", "warn", "deny", "cold", "no_mangle",
         "track_caller", "must_use", "strict", "doc", "field", "unsafe", "embed", "subprocess", "packed", "align", "cb",
-        "repr", "noinline", "const",
+        "repr", "noinline", "const", "bitfield",
     };
     for (const auto& d : decs) {
         if (!d.bracket) {
@@ -3693,6 +3693,9 @@ void Checker::validateDecoratorsDeep(const ast::Stmt& s) {
             for (const auto& d : s.decorators)
                 if (d.name == "repr")
                     error(d.span, "@repr is only valid on structs");
+            for (const auto& d : s.decorators)
+                if (d.name == "bitfield")
+                    error(d.span, "@bitfield is only valid on structs");
             break;
         case StKind::StructDef:
             checkDecorators(s.decorators, s.name, true);
@@ -3701,6 +3704,9 @@ void Checker::validateDecoratorsDeep(const ast::Stmt& s) {
                     d.args[0].value && d.args[0].value->kind == ExKind::Ident &&
                     d.args[0].value->text != "C")
                     error(d.span, "only '@[repr(C)]' is currently supported on structs");
+            for (const auto& d : s.decorators)
+                if (d.name == "bitfield" && !d.bracket)
+                    error(d.span, "bitfield must use the '@[bitfield]' attribute on a struct");
             for (const auto& f : s.fields)
                 checkDecorators(f.decorators, s.name + "." + f.name, false);
             for (const auto& m : s.body)
@@ -6329,6 +6335,19 @@ int Checker::constLayoutBytes(const ast::TypeP& t, bool align, int depth) {
         if (s >= 0) return s;
         auto it = structDecls_.find(t->name);
         if (it != structDecls_.end()) {
+            bool bitfield = false;
+            for (const auto& d : it->second->decorators)
+                if (d.bracket && d.name == "bitfield") bitfield = true;
+            if (bitfield && !align) {
+                int bits = 0;
+                for (const auto& f : it->second->fields) {
+                    int width = f.type && f.type->kind == ast::TyKind::Name
+                                    ? typeBitWidth(f.type->name) : -1;
+                    bits += width >= 0 ? width : 8 * constLayoutBytes(f.type, false, depth + 1);
+                }
+                return (bits + 7) / 8;
+            }
+            if (bitfield && align) return 1;
             auto up = [](int off, int a) { return a > 1 ? (off + a - 1) / a * a : off; };
             if (align) {
                 int maxA = 1;

@@ -2079,6 +2079,12 @@ using StructTable = std::unordered_map<std::string, const Stmt*>;
 
 static int alignUpBytes(int off, int a) { return a > 1 ? (off + a - 1) / a * a : off; }
 
+static bool hasBitfieldAttr(const ast::Stmt& s) {
+    for (const auto& d : s.decorators)
+        if (d.bracket && d.name == "bitfield") return true;
+    return false;
+}
+
 static int layoutAlignBytes(const ast::TypeP& t, const StructTable& structs,
                             int depth);
 
@@ -2090,6 +2096,15 @@ static int layoutSizeBytes(const ast::TypeP& t, const StructTable& structs,
         if (s >= 0) return s;
         auto it = structs.find(t->name);
         if (it != structs.end()) {
+            if (hasBitfieldAttr(*it->second)) {
+                int bits = 0;
+                for (const auto& f : it->second->fields) {
+                    int width = f.type && f.type->kind == ast::TyKind::Name
+                                    ? sema::typeBitWidth(f.type->name) : -1;
+                    bits += width >= 0 ? width : 8 * layoutSizeBytes(f.type, structs, depth + 1);
+                }
+                return (bits + 7) / 8;
+            }
             int off = 0, maxA = 1;
             for (const auto& f : it->second->fields) {
                 int fa = layoutAlignBytes(f.type, structs, depth + 1);
@@ -2111,6 +2126,7 @@ static int layoutAlignBytes(const ast::TypeP& t, const StructTable& structs,
         if (a >= 0) return a;
         auto it = structs.find(t->name);
         if (it != structs.end()) {
+            if (hasBitfieldAttr(*it->second)) return 1;
             int maxA = 1;
             for (const auto& f : it->second->fields) {
                 int fa = layoutAlignBytes(f.type, structs, depth + 1);

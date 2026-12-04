@@ -1,0 +1,250 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/47_pipelines.kn
+FuncDef "source_gen"
+  Ret gen[Int]
+  Body
+    For
+      PatBind x
+      Iter 
+        Binary op="..="
+          Lhs Int "0"
+          Rhs Int "100"
+      Body
+        Yield
+          Ident "x"
+FuncDef "checked_pipeline"
+  Param "xs" : list[Int]
+  Ret result[list[Int]]
+  Body
+    Return
+      Value 
+        Call
+          Callee 
+            Member name="to_list"
+              Obj 
+                Call
+                  Callee 
+                    Member name="map"
+                      Obj Ident "xs"
+                  Arg
+                    Value 
+                      Lambda params=(x: <inferred>)
+                        Body
+                          If
+                            Cond 
+                              Binary op="<"
+                                Lhs Ident "x"
+                                Rhs Int "0"
+                            Then
+                              Raise
+                                Value 
+                                  Call
+                                    Callee 
+                                      Member name="msg"
+                                        Obj Ident "error"
+                                    Arg
+                                      Value Str "negative item"
+                          Return
+                            Value 
+                              Binary op="*"
+                                Lhs Ident "x"
+                                Rhs Int "2"
+FuncDef "main"
+  Ret none
+  Body
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "WriteFile"
+          Arg
+            Value Str "/tmp/kirn_pipeline.log"
+          Arg
+            Value Str "GET /a\\nPOST /b\\nGET /c\\nGET /d\\n"
+    Assign
+      Target Ident "lines"
+      Value 
+        Call
+          Callee Ident "Read_Lines"
+          Arg
+            Value Str "/tmp/kirn_pipeline.log"
+    Assign
+      Target Ident "top"
+      Value 
+        Call
+          Callee 
+            Member name="to_list"
+              Obj 
+                Call
+                  Callee 
+                    Member name="take"
+                      Obj 
+                        Call
+                          Callee 
+                            Member name="tap"
+                              Obj 
+                                Call
+                                  Callee 
+                                    Member name="map"
+                                      Obj 
+                                        Call
+                                          Callee 
+                                            Member name="filter"
+                                              Obj Ident "lines"
+                                          Arg
+                                            Value 
+                                              Lambda params=(line: <inferred>)
+                                                Body
+                                                  Return
+                                                    Value 
+                                                      Call
+                                                        Callee Ident "contains"
+                                                        Arg
+                                                          Value Ident "line"
+                                                        Arg
+                                                          Value Str "GET"
+                                  Arg
+                                    Value 
+                                      Lambda params=(line: <inferred>)
+                                        Body
+                                          Return
+                                            Value 
+                                              Call
+                                                Callee Ident "len"
+                                                Arg
+                                                  Value Ident "line"
+                          Arg
+                            Value 
+                              Lambda params=(n: <inferred>)
+                                Body
+                                  ExprStmt
+                                    Value 
+                                      Call
+                                        Callee Ident "assert"
+                                        Arg
+                                          Value 
+                                            Binary op=">"
+                                              Lhs Ident "n"
+                                              Rhs Int "0"
+                  Arg
+                    Value Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs Ident "top"
+                Rhs 
+                  List len=2
+                    Item Int "6"
+                    Item Int "6"
+    Assign
+      Target Ident "source"
+      Value 
+        Call
+          Callee Ident "source_gen"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee 
+                      Member name="collect"
+                        Obj 
+                          Call
+                            Callee 
+                              Member name="take"
+                                Obj 
+                                  Call
+                                    Callee 
+                                      Member name="map"
+                                        Obj 
+                                          Call
+                                            Callee 
+                                              Member name="filter"
+                                                Obj Ident "source"
+                                            Arg
+                                              Value 
+                                                Lambda params=(x: <inferred>)
+                                                  Body
+                                                    Return
+                                                      Value 
+                                                        Binary op="=="
+                                                          Lhs 
+                                                            Binary op="%"
+                                                              Lhs Ident "x"
+                                                              Rhs Int "2"
+                                                          Rhs Int "0"
+                                    Arg
+                                      Value 
+                                        Lambda params=(x: <inferred>)
+                                          Body
+                                            Return
+                                              Value 
+                                                Binary op="*"
+                                                  Lhs Ident "x"
+                                                  Rhs Ident "x"
+                            Arg
+                              Value Int "4"
+                Rhs 
+                  List len=4
+                    Item Int "0"
+                    Item Int "4"
+                    Item Int "16"
+                    Item Int "36"
+    Assign
+      Target Ident "checked"
+      Value 
+        Call
+          Callee Ident "checked_pipeline"
+          Arg
+            Value 
+              List len=3
+                Item Int "1"
+                Item Int "2"
+                Item Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Call
+                Callee 
+                  Member name="is_ok"
+                    Obj Ident "checked"
+    Assign
+      Target Ident "failed"
+      Value 
+        Call
+          Callee Ident "checked_pipeline"
+          Arg
+            Value 
+              List len=3
+                Item Int "1"
+                Item 
+                  Unary op="-"
+                    Operand Int "1"
+                Item Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Call
+                Callee 
+                  Member name="is_err"
+                    Obj Ident "failed"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value Str "pipelines_ok"
+<ROOT>/examples/47_pipelines.kn: OK (3 top-level statements)
+[exit 0]

@@ -229,6 +229,7 @@ Manifest readManifest(const fs::path& dir) {
     Doc d = kirn::tomlmini::parse(text);
     m.name = kirn::tomlmini::get(d, "package", "name");
     m.version = kirn::tomlmini::get(d, "package", "version", "0.0.1-b3");
+    m.edition = kirn::tomlmini::get(d, "package", "edition", "2026");
     m.type = kirn::tomlmini::get(d, "package", "type", "app");
     m.main = kirn::tomlmini::get(d, "package", "main");
     m.docs = kirn::tomlmini::get(d, "package", "docs", "docs/index.md");
@@ -336,6 +337,7 @@ void writeManifest(const fs::path& dir, const Manifest& m) {
     o << "[package]\n";
     o << "name = " << kirn::tomlmini::quote(m.name) << "\n";
     o << "version = " << kirn::tomlmini::quote(m.version) << "\n";
+    o << "edition = " << kirn::tomlmini::quote(m.edition) << "\n";
     o << "type = " << kirn::tomlmini::quote(m.type) << "\n";
     if (!m.main.empty()) o << "main = " << kirn::tomlmini::quote(m.main) << "\n";
     if (!m.docs.empty()) o << "docs = " << kirn::tomlmini::quote(m.docs) << "\n";
@@ -4647,6 +4649,8 @@ void usage() {
         << "  kirn new pat <name>              scaffold a package (pat)\n"
         << "  kirn test [.|file|dir ...]       run *_test.kn files\n"
         << "  kirn fmt [--check|-d|-w] [path] format .kn files deterministically\n"
+        << "      --migrate accepts future syntax-migration workflows (legacy forms stay valid)\n"
+        << "  kirn explain <diagnostic-code>  explain a compiler/lint diagnostic\n"
         << "  kirn check [flags] <file.kn>     lex, parse, and type-check one file\n"
         << "  kirn bench <file.kn> [runs]      measure repeated program/FFI runs\n"
         << "  kirn lint [flags] <file.kn>      type-check and report lint diagnostics\n"
@@ -4662,6 +4666,7 @@ void usage() {
         << "  kirn publish                     package, cache, and checksum a pat\n"
         << "  kirn targets                     list supported target triples\n"
         << "  kirn doc <pat|dir>               serve generated API docs\n"
+        << "  kirn doc syntax                  print the language syntax reference\n"
         << "  kirn list [online]               list installed or registry pats\n";
 }
 

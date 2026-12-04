@@ -1,0 +1,65 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/43_types.kn
+StructDef "Point"
+  Field "x" : Int
+  Field "y" : Int
+FuncDef "main"
+  Ret none
+  Body
+    VarDecl : UserId
+      Target Ident "id"
+      Value Int "42"
+    VarDecl : Scores
+      Target Ident "scores"
+      Value 
+        List len=2
+          Item Ident "id"
+          Item Int "7"
+    Assign
+      Target Ident "p"
+      Value 
+        Call
+          Callee Ident "Point"
+          Arg name=x
+            Value 
+              Index
+                Obj Ident "scores"
+                At Int "0"
+          Arg name=y
+            Value 
+              Index
+                Obj Ident "scores"
+                At Int "1"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Member name="x"
+                Obj Ident "p"
+          Arg
+            Value Int "42"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value Ident "p"
+          Arg
+            Value 
+              Call
+                Callee Ident "Point"
+                Arg name=x
+                  Value Int "42"
+                Arg name=y
+                  Value Int "7"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value Str "types_ok"
+<ROOT>/examples/43_types.kn:3:6: error: expected ';', found 'UserId'
+<ROOT>/examples/43_types.kn:4:6: error: expected ';', found 'Scores'
+<ROOT>/examples/43_types.kn: 2 error(s) (0 lex, 2 parse)
+[exit 1]

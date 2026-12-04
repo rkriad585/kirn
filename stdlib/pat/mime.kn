@@ -1,27 +1,27 @@
 # stdlib/pat/mime.kn - small, dependency-free MIME table and multipart parser.
 
 pub fn type_for_extension(ext: Str) -> Str {
-    e = ext.lower();
-    if e.starts_with(".") { e = e[1..e.len()]; }
-    if e == "html" or e == "htm" { return "text/html"; }
-    if e == "css" { return "text/css"; }
-    if e == "csv" { return "text/csv"; }
-    if e == "txt" or e == "log" { return "text/plain"; }
-    if e == "xml" { return "application/xml"; }
-    if e == "json" or e == "map" { return "application/json"; }
-    if e == "js" or e == "mjs" { return "text/javascript"; }
-    if e == "wasm" { return "application/wasm"; }
-    if e == "pdf" { return "application/pdf"; }
-    if e == "zip" { return "application/zip"; }
-    if e == "gz" or e == "gzip" { return "application/gzip"; }
-    if e == "tar" { return "application/x-tar"; }
-    if e == "png" { return "image/png"; }
-    if e == "jpg" or e == "jpeg" { return "image/jpeg"; }
-    if e == "gif" { return "image/gif"; }
-    if e == "svg" { return "image/svg+xml"; }
-    if e == "webp" { return "image/webp"; }
-    if e == "mp3" { return "audio/mpeg"; }
-    if e == "mp4" { return "video/mp4"; }
+    normalized = ext.lower();
+    if normalized.starts_with(".") { normalized = normalized[1..normalized.len()]; }
+    if normalized == "html" or normalized == "htm" { return "text/html"; }
+    if normalized == "css" { return "text/css"; }
+    if normalized == "csv" { return "text/csv"; }
+    if normalized == "txt" or normalized == "log" { return "text/plain"; }
+    if normalized == "xml" { return "application/xml"; }
+    if normalized == "json" or normalized == "map" { return "application/json"; }
+    if normalized == "js" or normalized == "mjs" { return "text/javascript"; }
+    if normalized == "wasm" { return "application/wasm"; }
+    if normalized == "pdf" { return "application/pdf"; }
+    if normalized == "zip" { return "application/zip"; }
+    if normalized == "gz" or normalized == "gzip" { return "application/gzip"; }
+    if normalized == "tar" { return "application/x-tar"; }
+    if normalized == "png" { return "image/png"; }
+    if normalized == "jpg" or normalized == "jpeg" { return "image/jpeg"; }
+    if normalized == "gif" { return "image/gif"; }
+    if normalized == "svg" { return "image/svg+xml"; }
+    if normalized == "webp" { return "image/webp"; }
+    if normalized == "mp3" { return "audio/mpeg"; }
+    if normalized == "mp4" { return "video/mp4"; }
     return "application/octet-stream";
 }
 

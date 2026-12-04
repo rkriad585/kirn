@@ -1,0 +1,6 @@
+$ <ROOT>/build/kirncheck <ROOT>/tests/negative/n24_unsafe_call.kn
+<ROOT>/tests/negative/n24_unsafe_call.kn:6:11: error: call to unsafe function 'privileged' requires an unsafe { } context
+ 6 |     print(privileged());
+   |           ^^^^^^^^^^
+<ROOT>/tests/negative/n24_unsafe_call.kn: 1 error(s)
+[exit 1]

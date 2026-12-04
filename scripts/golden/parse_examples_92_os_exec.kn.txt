@@ -1,0 +1,82 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/92_os_exec.kn
+FuncDef "main"
+  Ret none
+  Body
+    VarDecl
+      Target Ident "r"
+      Value 
+        Call
+          Callee 
+            Member name="execv"
+              Obj Ident "os"
+          Arg
+            Value 
+              List len=3
+                Item Str "sh"
+                Item Str "-c"
+                Item Str "printf 42"
+          Arg
+            Value Ident "none"
+          Arg
+            Value Int "5"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Index
+                Obj Ident "r"
+                At Str "code"
+          Arg
+            Value Int "0"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Index
+                Obj Ident "r"
+                At Str "stdout"
+          Arg
+            Value Str "42"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value 
+              Index
+                Obj Ident "r"
+                At Str "stdout"
+    VarDecl
+      Target Ident "slow"
+      Value 
+        Call
+          Callee 
+            Member name="execv"
+              Obj Ident "os"
+          Arg
+            Value 
+              List len=3
+                Item Str "sh"
+                Item Str "-c"
+                Item Str "sleep 2"
+          Arg
+            Value Ident "none"
+          Arg
+            Value Int "1"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Index
+                Obj Ident "slow"
+                At Str "timed_out"
+          Arg
+            Value Ident "true"
+<ROOT>/examples/92_os_exec.kn: OK (1 top-level statements)
+[exit 0]

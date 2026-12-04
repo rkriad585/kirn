@@ -1,22 +1,64 @@
 $ <ROOT>/build/kirn test
+test ./stdlib/pat/args_test.kn ... args_test ok
+PASS
 test ./stdlib/pat/async_test.kn ... async_test ok
 PASS
 test ./stdlib/pat/attribute_runner_test.kn ... PASS
+test ./stdlib/pat/base64_test.kn ... base64_test ok
+PASS
+test ./stdlib/pat/benchmark_test.kn ... benchmark_test ok
+PASS
+test ./stdlib/pat/bigint_test.kn ... bigint_test ok
+PASS
 test ./stdlib/pat/bytes_sys_test.kn ... bytes_sys_test ok
 PASS
+test ./stdlib/pat/bytes_test.kn ... bytes_test ok
+PASS
 test ./stdlib/pat/cbor_test.kn ... cbor_test ok
+PASS
+test ./stdlib/pat/cgi_websocket_test.kn ... cgi_websocket_test ok
+PASS
+test ./stdlib/pat/characters_test.kn ... characters_test ok
 PASS
 test ./stdlib/pat/collections_test.kn ... collections_test ok
 PASS
 test ./stdlib/pat/compress_test.kn ... compress_test ok
 PASS
+test ./stdlib/pat/console_test.kn ... console_test ok
+PASS
 test ./stdlib/pat/contextlib_test.kn ... contextlib_test ok
+PASS
+test ./stdlib/pat/crypto_facade_test.kn ... crypto_facade_test ok
 PASS
 test ./stdlib/pat/crypto_test.kn ... crypto_test ok
 PASS
+test ./stdlib/pat/csv_test.kn ... csv_test ok
+PASS
+test ./stdlib/pat/datetime_test.kn ... datetime_test ok
+PASS
 test ./stdlib/pat/error_test.kn ... error_test ok
 PASS
+test ./stdlib/pat/errors_test.kn ... errors_test ok
+PASS
+test ./stdlib/pat/fileutils_test.kn ... fileutils_test ok
+PASS
+test ./stdlib/pat/gzip_test.kn ... gzip_test ok
+PASS
+test ./stdlib/pat/hashlib_test.kn ... hashlib_test ok
+PASS
+test ./stdlib/pat/hex_test.kn ... hex_test ok
+PASS
+test ./stdlib/pat/hmac_test.kn ... hmac_test ok
+PASS
+test ./stdlib/pat/html_test.kn ... html_test ok
+PASS
+test ./stdlib/pat/http_cookies_test.kn ... http_cookies_test ok
+PASS
+test ./stdlib/pat/http_test.kn ... http_test ok
+PASS
 test ./stdlib/pat/io_test.kn ... io_test ok
+PASS
+test ./stdlib/pat/itertools_test.kn ... itertools_test ok
 PASS
 test ./stdlib/pat/json_test.kn ... N1 kirn
 N2 42
@@ -26,7 +68,15 @@ N5 3
 N6 3
 json_test ok
 PASS
+test ./stdlib/pat/log_test.kn ... log_test ok
+PASS
 test ./stdlib/pat/math_test.kn ... math_test ok
+PASS
+test ./stdlib/pat/mem_smoke_test.kn ... mem_smoke_test ok
+PASS
+test ./stdlib/pat/mime_test.kn ... mime_test ok
+PASS
+test ./stdlib/pat/os_exec_test.kn ... os_exec_test ok
 PASS
 test ./stdlib/pat/os_test.kn ... os_test ok
 PASS
@@ -36,13 +86,31 @@ test ./stdlib/pat/path_test.kn ... path_test ok
 PASS
 test ./stdlib/pat/process_test.kn ... process_test ok
 PASS
+test ./stdlib/pat/profiler_test.kn ... profiler_test ok
+PASS
+test ./stdlib/pat/random_test.kn ... random_test ok
+PASS
 test ./stdlib/pat/regexp_test.kn ... regexp_test ok
+PASS
+test ./stdlib/pat/secrets_test.kn ... secrets_test ok
 PASS
 test ./stdlib/pat/serde_test.kn ... serde_test ok
 PASS
+test ./stdlib/pat/signal_test.kn ... signal_test ok
+PASS
 test ./stdlib/pat/socket_test.kn ... socket_test ok
 PASS
+test ./stdlib/pat/socket_wrapper_test.kn ... socket_wrapper_test ok
+PASS
+test ./stdlib/pat/sort_test.kn ... sort_test ok
+PASS
+test ./stdlib/pat/sql_orm_test.kn ... sql_orm_test ok
+PASS
+test ./stdlib/pat/sqlite_facade_test.kn ... sqlite_facade_test ok
+PASS
 test ./stdlib/pat/sqlite_test.kn ... sqlite_test ok
+PASS
+test ./stdlib/pat/statistics_test.kn ... statistics_test ok
 PASS
 test ./stdlib/pat/strings_test.kn ... strings_test ok
 PASS
@@ -71,11 +139,30 @@ mpsc unbounded: ok
 mpsc bounded: ok
 mpsc close: ok
 PASS
+test ./stdlib/pat/sys_test.kn ... sys_test ok
+PASS
+test ./stdlib/pat/tar_test.kn ... tar_test ok
+PASS
+test ./stdlib/pat/tempfile_test.kn ... tempfile_test ok
+PASS
+test ./stdlib/pat/template_test.kn ... template_test ok
+PASS
 test ./stdlib/pat/time_test.kn ... time_test ok
 PASS
 test ./stdlib/pat/toml_test.kn ... toml_test ok
 PASS
+test ./stdlib/pat/url_test.kn ... url_test ok
+PASS
+test ./stdlib/pat/wsgi_test.kn ... wsgi_test ok
+PASS
 test ./stdlib/pat/yaml_test.kn ... yaml_test ok
 PASS
-25 passed, 0 failed
+test ./stdlib/pat/zip_test.kn ... zip_test ok
+PASS
+test ./stdlib/pat/zlib_test.kn ... zlib_test ok
+PASS
+test ./tests/ffi/marshal_test.kn ... ffi marshal test ok
+PASS
+test ./tests/syntax/attrs_decorator_test.kn ... PASS
+69 passed, 0 failed
 [exit 0]

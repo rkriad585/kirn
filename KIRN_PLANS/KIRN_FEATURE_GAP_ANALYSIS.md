@@ -1,6 +1,7 @@
 # Kirn — Feature Gap Analysis vs Go & Rust
 
-**Status:** Living document · last updated with `kirn build` single-file mode, brace-syntax
+**Status:** Living document · updated for SP-17 tooling (`fmt --migrate`, diagnostic explanations,
+syntax docs, and manifest editions), plus `kirn build` single-file mode, brace-syntax
 migration (v1), pattern aliases, or-patterns, labeled loops, the CapCase type surface cut,
 `sizeof`/`alignof` builtins, broader `@comptime`/`const` evaluation, coded `W90xx`
 driver/tool warnings, and Rust-style binding modifiers (`mut`/`immut`/`signed`/

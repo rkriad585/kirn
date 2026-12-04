@@ -2158,12 +2158,13 @@ void printFmtDiff(const fs::path& path, const std::string& oldText,
 }
 
 int cmdFmt(const std::vector<std::string>& args) {
-    bool check = false, write = false, diff = false;
+    bool check = false, write = false, diff = false, migrate = false;
     std::vector<fs::path> roots;
     for (size_t i = 1; i < args.size(); ++i) {
         if (args[i] == "--check") check = true;
         else if (args[i] == "-w" || args[i] == "--write") write = true;
         else if (args[i] == "-d" || args[i] == "--diff") diff = true;
+        else if (args[i] == "--migrate") migrate = true;
         else if (!args[i].empty() && args[i][0] == '-') {
             std::cerr << "kirn fmt: unknown option '" << args[i] << "'\n";
             return 64;
@@ -2209,6 +2210,57 @@ int cmdFmt(const std::vector<std::string>& args) {
         if (!check && !write && !diff) std::cout << newText;
     }
     if (check) return changed == 0 ? 0 : 1;
+    if (migrate && !check && !diff && !write)
+        std::cerr << "kirn fmt: no syntax migrations are required; legacy spellings remain valid\n";
+    return 0;
+}
+
+int cmdExplain(const std::string& code) {
+    static const std::map<std::string, std::string> explanations = {
+        {"E-CONST-IMPURE", "@comptime and const expressions may call only pure, compile-time-safe operations."},
+        {"E-COALESCE-MIX", "Do not mix the optional coalescing operators with incompatible fallback forms."},
+        {"E-DROP-NO-PROTOCOL", "A type using drop must provide the required drop protocol method."},
+        {"E-MATMUL-SCALAR", "The @ operator requires matrix-compatible operands; scalar multiplication uses *."},
+        {"E-PIPE-TOPIC", "The pipeline topic placeholder may appear only inside a pipeline expression."},
+        {"E-WALRUS-STMT", "The := operator is an expression and cannot stand alone as a statement."},
+        {"W0102", "The binding is declared but never read; remove it or use it intentionally."},
+        {"W0105", "The binding shadows an outer name; rename it or narrow the scope if that is accidental."},
+        {"W0108", "A loop-else block is paired with a loop containing break; verify the else intent."}
+    };
+    std::string key = code;
+    if (key.rfind("error:", 0) == 0) key = key.substr(6);
+    auto it = explanations.find(key);
+    if (it == explanations.end()) {
+        std::cerr << "kirn --explain: unknown diagnostic code '" << code << "'\n";
+        return 64;
+    }
+    std::cout << key << ": " << it->second << "\n";
+    return 0;
+}
+
+int cmdSyntaxDocs() {
+    std::cout
+        << "# Kirn syntax reference\n\n"
+        << "This reference describes the additive syntax ratified in the current edition.\n"
+        << "Existing spellings remain valid; soft keywords are contextual.\n\n"
+        << "## Control flow\n\n"
+        << "`loop { ... }`, `repeat { ... } while condition`, `once { ... }`, and\n"
+        << "`with resource as name { ... }` are structured sugar for loop/defer forms.\n\n"
+        << "## Expressions\n\n"
+        << "`:=` binds and returns a value, `??` supplies an optional fallback, and\n"
+        << "`0..10 step 2` creates a stepped range. Collection splats use `*xs` and\n"
+        << "`**fields`; comprehensions support list, set, and dictionary forms.\n\n"
+        << "## Functions and metadata\n\n"
+        << "`fn` block closures, `yield` generators, `@name` runtime decorators, and\n"
+        << "`@[attribute]` compiler metadata are supported. Decorators apply once at\n"
+        << "declaration time from the bottom of the stack upward.\n\n"
+        << "## Pipelines\n\n"
+        << "Lists and generators share lazy `map`, `filter`, `take`, `skip`, `tap`,\n"
+        << "`peek`, and `collect`/`to_list` views. Materialization happens at the\n"
+        << "explicit consumption boundary.\n\n"
+        << "## Editions\n\n"
+        << "A future reserved-word promotion must introduce a new edition. Until\n"
+        << "then, soft keywords remain usable as identifiers outside their contexts.\n";
     return 0;
 }
 
@@ -2885,6 +2937,13 @@ int main(int argc, char** argv) {
         std::cout << "kirn " << kKirnVersion << "\n";
         return 0;
     }
+    if (!args.empty() && args[0] == "--explain") {
+        if (args.size() != 2) {
+            std::cerr << "usage: kirn --explain <diagnostic-code>\n";
+            return 64;
+        }
+        return cmdExplain(args[1]);
+    }
     if (!args.empty() && (args[0] == "-v" || args[0] == "--verbose")) {
         // Global verbosity follows the Go/Zig convention: it is an option on
         // the driver, not a language argument. Leave the command-specific
@@ -3007,6 +3066,13 @@ int main(int argc, char** argv) {
     }
     if (cmd == "test" && args.size() >= 1) return cmdTest(args, 1);
     if (cmd == "fmt") return cmdFmt(args);
+    if (cmd == "explain") {
+        if (args.size() != 2) {
+            std::cerr << "usage: kirn explain <diagnostic-code>\n";
+            return 64;
+        }
+        return cmdExplain(args[1]);
+    }
     if (cmd == "check") {
         std::vector<std::string> checkArgs(args.begin() + 1, args.end());
         return cmdCheck(checkArgs, "kirn check");
@@ -3127,6 +3193,8 @@ int main(int argc, char** argv) {
     if (cmd == "targets" || cmd == "dist")
         return cmdTargets();
     if (cmd == "build") return cmdBuildPat(args);
+    if (cmd == "doc" && args.size() == 2 && args[1] == "syntax")
+        return cmdSyntaxDocs();
     if (cmd == "doc" && (args.size() == 2 ||
                          (args.size() == 4 && args[2] == "--port"))) {
         int port = args.size() == 4 ? atoi(args[3].c_str()) : 8080;

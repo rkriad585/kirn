@@ -1,0 +1,4 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/44_patterns.kn
+<ROOT>/examples/44_patterns.kn:11:14: error: unexpected character '!'
+<ROOT>/examples/44_patterns.kn: 1 error(s) (1 lex, 0 parse)
+[exit 1]

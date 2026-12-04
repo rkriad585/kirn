@@ -1,0 +1,110 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/93_ergonomics.kn
+Import pat.error
+FuncDef "load"
+  Ret result[Str]
+  Body
+    Raise
+      Value 
+        Call
+          Callee 
+            Member name="msg"
+              Obj Ident "error"
+          Arg
+            Value Str "root"
+FuncDef "main"
+  Ret none
+  Body
+    Assign
+      Target Ident "nums"
+      Value 
+        List len=3
+          Item Int "1"
+          Item Int "2"
+          Item Int "3"
+    Assign
+      Target Ident "doubled"
+      Value 
+        Call
+          Callee 
+            Member name="map"
+              Obj Ident "nums"
+          Arg
+            Value 
+              Lambda params=(n: <inferred>)
+                Ret Int
+                Body
+                  Assign
+                    Target Ident "value"
+                    Value 
+                      Binary op="*"
+                        Lhs Ident "n"
+                        Rhs Int "2"
+                  Return
+                    Value Ident "value"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value Str "doubled:"
+          Arg
+            Value Ident "doubled"
+    Match
+      Subject 
+        Call
+          Callee 
+            Member name="context"
+              Obj 
+                Call
+                  Callee Ident "load"
+          Arg
+            Value Str "loading"
+      Arm
+        PatCtor err
+          Field
+            PatBind e
+        Body
+          ExprStmt
+            Value 
+              Call
+                Callee Ident "print"
+                Arg
+                  Value Str "chain:"
+                Arg
+                  Value 
+                    Call
+                      Callee 
+                        Member name="chain"
+                          Obj Ident "error"
+                      Arg
+                        Value Ident "e"
+          ExprStmt
+            Value 
+              Call
+                Callee Ident "print"
+                Arg
+                  Value Str "source:"
+                Arg
+                  Value 
+                    Binary op="!="
+                      Lhs 
+                        Call
+                          Callee 
+                            Member name="source"
+                              Obj Ident "error"
+                          Arg
+                            Value Ident "e"
+                      Rhs Ident "none"
+      Arm
+        PatCtor ok
+          Field
+            PatWild
+        Body
+          ExprStmt
+            Value 
+              Call
+                Callee Ident "print"
+                Arg
+                  Value Str "unexpected success"
+<ROOT>/examples/93_ergonomics.kn: OK (3 top-level statements)
+[exit 0]

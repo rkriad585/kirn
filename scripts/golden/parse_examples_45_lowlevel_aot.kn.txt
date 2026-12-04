@@ -1,0 +1,209 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/45_lowlevel_aot.kn
+Decorator "repr" bare
+  Arg Ident "C"
+StructDef "Header"
+  Field "magic" : u4
+  Field "flags" : u4
+  Field "size" : u32
+Decorator "bitfield" bracket
+StructDef "Flags"
+  Field "ready" : u1
+  Field "mode" : u3
+  Field "code" : u8
+Decorator "inline" bracket
+FuncDef "add_one"
+  Param "value" : Int
+  Ret Int
+  Body
+    Return
+      Value 
+        Binary op="+"
+          Lhs Ident "value"
+          Rhs Int "1"
+Decorator "noinline" bracket
+FuncDef "add_two"
+  Param "value" : Int
+  Ret Int
+  Body
+    Return
+      Value 
+        Binary op="+"
+          Lhs Ident "value"
+          Rhs Int "2"
+Decorator "const" bracket
+FuncDef "compile_value"
+  Ret Int
+  Body
+    Return
+      Value 
+        Binary op="+"
+          Lhs Int "40"
+          Rhs Int "2"
+Decorator "pure" bracket
+FuncDef "pure_value"
+  Param "value" : Int
+  Ret Int
+  Body
+    Return
+      Value 
+        Binary op="*"
+          Lhs Ident "value"
+          Rhs Int "2"
+FuncDef "main"
+  Ret none
+  Body
+    Assign
+      Target Ident "header"
+      Value 
+        Call
+          Callee Ident "Header"
+          Arg name=magic
+            Value Int "1"
+          Arg name=flags
+            Value Int "0"
+          Arg name=size
+            Value Int "64"
+    Assign
+      Target Ident "p"
+      Value 
+        Unary op="&"
+          Operand 
+            Call
+              Callee Ident "addr"
+              Arg
+                Value Ident "header"
+    Assign
+      Target Ident "q"
+      Value 
+        Cast as *Header
+          Operand Ident "p"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "type"
+                Arg
+                  Value Ident "q"
+          Arg
+            Value Str "Header"
+    Assign
+      Target Ident "n"
+      Value 
+        Call
+          Callee Ident "sizeof"
+          Arg
+            Value Ident "Header"
+    Assign
+      Target Ident "a"
+      Value 
+        Call
+          Callee Ident "alignof"
+          Arg
+            Value Ident "Header"
+    Assign
+      Target Ident "bits"
+      Value 
+        Call
+          Callee Ident "sizeof"
+          Arg
+            Value Ident "Flags"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op=">"
+                Lhs Ident "n"
+                Rhs Int "0"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op=">"
+                Lhs Ident "a"
+                Rhs Int "0"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value Ident "bits"
+          Arg
+            Value Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "add_one"
+                Arg
+                  Value Int "1"
+          Arg
+            Value Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "add_two"
+                Arg
+                  Value Int "1"
+          Arg
+            Value Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "compile_value"
+          Arg
+            Value Int "42"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "pure_value"
+                Arg
+                  Value Int "21"
+          Arg
+            Value Int "42"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value 
+              Binary op="+"
+                Lhs 
+                  Binary op="+"
+                    Lhs 
+                      Binary op="+"
+                        Lhs Str "lowlevel_ok:"
+                        Rhs 
+                          Call
+                            Callee Ident "Str"
+                            Arg
+                              Value Ident "n"
+                    Rhs Str ":"
+                Rhs 
+                  Call
+                    Callee Ident "Str"
+                    Arg
+                      Value Ident "a"
+<ROOT>/examples/45_lowlevel_aot.kn: OK (7 top-level statements)
+[exit 0]

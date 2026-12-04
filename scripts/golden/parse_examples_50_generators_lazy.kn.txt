@@ -1,0 +1,141 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/50_generators_lazy.kn
+VarDecl
+  Target Ident "steps"
+  Value Int "0"
+FuncDef "counted"
+  Ret gen[Int]
+  Body
+    Assign
+      Target Ident "steps"
+      Value 
+        Binary op="+"
+          Lhs Ident "steps"
+          Rhs Int "1"
+    Yield
+      Ident "steps"
+    Assign
+      Target Ident "steps"
+      Value 
+        Binary op="+"
+          Lhs Ident "steps"
+          Rhs Int "1"
+    Yield
+      Ident "steps"
+FuncDef "forever"
+  Ret gen[Int]
+  Body
+    Assign
+      Target Ident "i"
+      Value Int "0"
+    While
+      Cond Ident "true"
+      Body
+        Yield
+          Ident "i"
+        Assign
+          Target Ident "i"
+          Value 
+            Binary op="+"
+              Lhs Ident "i"
+              Rhs Int "1"
+FuncDef "main"
+  Ret none
+  Body
+    Assign
+      Target Ident "g"
+      Value 
+        Call
+          Callee Ident "counted"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs Ident "steps"
+                Rhs Int "0"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee 
+                      Member name="next"
+                        Obj Ident "g"
+                Rhs Int "1"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs Ident "steps"
+                Rhs Int "1"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee 
+                      Member name="next"
+                        Obj Ident "g"
+                Rhs Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs Ident "steps"
+                Rhs Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Call
+                Callee Ident "is_none"
+                Arg
+                  Value 
+                    Call
+                      Callee 
+                        Member name="next"
+                          Obj Ident "g"
+    Assign
+      Target Ident "live"
+      Value 
+        Call
+          Callee Ident "forever"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee 
+                      Member name="next"
+                        Obj Ident "live"
+                Rhs Int "0"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value Str "lazy_generators_ok"
+<ROOT>/examples/50_generators_lazy.kn: OK (4 top-level statements)
+[exit 0]

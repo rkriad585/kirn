@@ -1,0 +1,115 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/46_meta.kn
+Decorator "derive" bracket
+  Arg Ident "repr"
+  Arg Ident "eq"
+  Arg Ident "clone"
+StructDef "Point"
+  Field "x" : Int
+  Field "y" : Int
+FuncDef "factorial"
+  Param "n" : Int
+  Ret Int
+  Body
+    If
+      Cond 
+        Binary op="<="
+          Lhs Ident "n"
+          Rhs Int "1"
+      Then
+        Return
+          Value Int "1"
+    Return
+      Value 
+        Binary op="*"
+          Lhs Ident "n"
+          Rhs 
+            Call
+              Callee Ident "factorial"
+              Arg
+                Value 
+                  Binary op="-"
+                    Lhs Ident "n"
+                    Rhs Int "1"
+ConstDecl
+  Target Ident "FACT_6"
+  Value 
+    Comptime
+      Expr 
+        Call
+          Callee Ident "factorial"
+          Arg
+            Value Int "6"
+FuncDef "main"
+  Ret none
+  Body
+    Assign
+      Target Ident "p"
+      Value 
+        Call
+          Callee Ident "Point"
+          Arg name=x
+            Value Int "3"
+          Arg name=y
+            Value Int "4"
+    Assign
+      Target Ident "q"
+      Value 
+        Call
+          Callee 
+            Member name="clone"
+              Obj Ident "p"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Call
+                Callee 
+                  Member name="eq"
+                    Obj Ident "q"
+                Arg
+                  Value Ident "p"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee 
+                      Member name="repr"
+                        Obj Ident "p"
+                Rhs Str "Point(x: 3, y: 4)"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs Ident "FACT_6"
+                Rhs Int "720"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value 
+              Binary op="+"
+                Lhs Str "meta_ok:"
+                Rhs 
+                  Call
+                    Callee 
+                      Member name="repr"
+                        Obj Ident "p"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value Ident "FACT_6"
+<ROOT>/examples/46_meta.kn: OK (4 top-level statements)
+[exit 0]

@@ -1,0 +1,6 @@
+$ <ROOT>/build/kirncheck <ROOT>/tests/negative/n23_spawn_reference.kn
+<ROOT>/tests/negative/n23_spawn_reference.kn:8:19: error: cannot pass &Int64 to 'spawn': reference is not sendable
+ 8 |     spawn consume(&x);
+   |                   ^
+<ROOT>/tests/negative/n23_spawn_reference.kn: 1 error(s)
+[exit 1]

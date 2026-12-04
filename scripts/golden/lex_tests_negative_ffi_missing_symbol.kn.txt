@@ -1,0 +1,26 @@
+$ <ROOT>/build/kirnlex --dump <ROOT>/tests/negative/ffi_missing_symbol.kn
+Ident	1:1	use
+Ident	1:5	from
+Ident	1:10	c
+Punct	1:11	:
+Ident	1:12	ffi_missing_symbol
+Ident	1:31	import
+Ident	1:38	definitely_missing
+Punct	1:56	;
+Ident	3:1	fn
+Ident	3:4	main
+Punct	3:8	(
+Punct	3:9	)
+Op	3:11	->
+Ident	3:14	none
+Punct	3:19	{
+Ident	4:5	definitely_missing
+Punct	4:23	(
+Punct	4:24	)
+Punct	4:25	;
+Punct	5:1	}
+Eof	6:1	
+<ROOT>/tests/negative/ffi_missing_symbol.kn: OK (20 tokens)
+---
+1/1 files clean, 0 diagnostic(s)
+[exit 0]

@@ -1,0 +1,6 @@
+$ <ROOT>/build/kirncheck <ROOT>/tests/negative/builtins_breadth_arity.kn
+<ROOT>/tests/negative/builtins_breadth_arity.kn:3:9: error: function 'zip': missing argument 'b'
+ 3 |     zip([1, 2]);
+   |         ^
+<ROOT>/tests/negative/builtins_breadth_arity.kn: 1 error(s)
+[exit 1]

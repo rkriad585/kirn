@@ -50,8 +50,8 @@ fn main() -> none {
     assert(Str(nums["ninf"]) == "-inf");
 
     # Empty containers.
-    e = yaml.loads("m: {}\nl: []\n");
-    assert(e["m"].len() == 0 and e["l"].len() == 0);
+    empty_tree = yaml.loads("m: {}\nl: []\n");
+    assert(empty_tree["m"].len() == 0 and empty_tree["l"].len() == 0);
 
     # # inside quotes is not a comment; plain commas survive.
     c = yaml.loads("note: a \"b# c\" d\nmsg: Kirn, the lang\n");

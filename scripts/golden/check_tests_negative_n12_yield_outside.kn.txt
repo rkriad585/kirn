@@ -1,5 +1,5 @@
 $ <ROOT>/build/kirncheck <ROOT>/tests/negative/n12_yield_outside.kn
-<ROOT>/tests/negative/n12_yield_outside.kn:2:1: error: 'yield' outside of a generator function
+<ROOT>/tests/negative/n12_yield_outside.kn:2:1: error: E0121: yield outside match expression
  2 | yield 5;
    | ^^^^^
 <ROOT>/tests/negative/n12_yield_outside.kn: 1 error(s)

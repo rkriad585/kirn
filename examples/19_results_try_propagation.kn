@@ -32,7 +32,7 @@ fn main() -> none {
 }
     r = parse_port("not-a-number");
     if r.is_err() {
-        e = r.unwrap_err();
-        print(f"rejected '{e.bad}'");
+        parse_error = r.unwrap_err();
+        print(f"rejected '{parse_error.bad}'");
 }
 }

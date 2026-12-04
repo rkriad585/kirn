@@ -1,0 +1,3 @@
+$ <ROOT>/build/kirncheck <ROOT>/examples/93_ergonomics.kn
+<ROOT>/examples/93_ergonomics.kn: OK
+[exit 0]

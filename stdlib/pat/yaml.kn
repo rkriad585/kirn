@@ -647,7 +647,7 @@ fn render_doc(tree: any) -> Str {
 
 fn render_map(d: dict, indent: Int) -> Str {
     var out = "";
-    pad = spaces(indent);
+    var pad = spaces(indent);
     for k in d {
         v = d[k];
         if v == none { continue; }
@@ -675,7 +675,7 @@ fn render_map(d: dict, indent: Int) -> Str {
 
 fn render_seq(l: list, indent: Int) -> Str {
     var out = "";
-    pad = spaces(indent);
+    var pad = spaces(indent);
     for e in l {
         ek = reflect.kind_of(e);
         if ek == "dict" {
@@ -703,7 +703,7 @@ fn render_seq(l: list, indent: Int) -> Str {
 # align two columns in.
 fn render_seq_item_map(e: dict, indent: Int) -> Str {
     var out = "";
-    pad = spaces(indent);
+    var pad = spaces(indent);
     var first = true;
     for k in e {
         v = e[k];

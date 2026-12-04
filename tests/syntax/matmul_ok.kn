@@ -32,6 +32,6 @@ fn main() -> none {
     d @= Scale(s: 7);
     print(d.s);                             # 42
 
-    e = Vec2(x: 1, y: 1) @ Vec2(x: 2, y: 2);
-    print(e.x, e.y);                        # 2 2
+    product = Vec2(x: 1, y: 1) @ Vec2(x: 2, y: 2);
+    print(product.x, product.y);            # 2 2
 }

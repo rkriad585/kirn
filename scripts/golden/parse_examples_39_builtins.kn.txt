@@ -1,0 +1,747 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/examples/39_builtins.kn
+FuncDef "twice"
+  Param "x" : Int
+  Ret Int
+  Body
+    Return
+      Value 
+        Binary op="*"
+          Lhs Ident "x"
+          Rhs Int "2"
+FuncDef "main"
+  Ret none
+  Body
+    Assign
+      Target Ident "xs"
+      Value 
+        List len=3
+          Item Int "3"
+          Item Int "1"
+          Item Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Map"
+                Arg
+                  Value Ident "twice"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value 
+              List len=3
+                Item Int "6"
+                Item Int "2"
+                Item Int "4"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Filter"
+                Arg
+                  Value 
+                    Lambda params=(x: <inferred>)
+                      Body
+                        Return
+                          Value 
+                            Binary op=">"
+                              Lhs Ident "x"
+                              Rhs Int "1"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value 
+              List len=2
+                Item Int "3"
+                Item Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Reduce"
+                Arg
+                  Value 
+                    Lambda params=(a: <inferred>, b: <inferred>)
+                      Body
+                        Return
+                          Value 
+                            Binary op="+"
+                              Lhs Ident "a"
+                              Rhs Ident "b"
+                Arg
+                  Value Ident "xs"
+                Arg
+                  Value Int "0"
+          Arg
+            Value Int "6"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Call
+                Callee Ident "Any"
+                Arg
+                  Value 
+                    List len=2
+                      Item Ident "false"
+                      Item Ident "true"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Call
+                Callee Ident "All"
+                Arg
+                  Value 
+                    List len=2
+                      Item Ident "true"
+                      Item Ident "true"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Call
+                Callee Ident "Any"
+                Arg
+                  Value 
+                    Lambda params=(x: <inferred>)
+                      Body
+                        Return
+                          Value 
+                            Binary op=">"
+                              Lhs Ident "x"
+                              Rhs Int "1"
+                Arg
+                  Value Ident "xs"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Call
+                Callee Ident "All"
+                Arg
+                  Value 
+                    Lambda params=(x: <inferred>)
+                      Body
+                        Return
+                          Value 
+                            Binary op=">"
+                              Lhs Ident "x"
+                              Rhs Int "0"
+                Arg
+                  Value Ident "xs"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Sum"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value Int "6"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Index
+                Obj 
+                  Index
+                    Obj 
+                      Call
+                        Callee Ident "Zip"
+                        Arg
+                          Value Ident "xs"
+                        Arg
+                          Value 
+                            List len=2
+                              Item Str "a"
+                              Item Str "b"
+                    At Int "1"
+                At Int "0"
+          Arg
+            Value Int "1"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Index
+                Obj 
+                  Index
+                    Obj 
+                      Call
+                        Callee Ident "Enumerate"
+                        Arg
+                          Value 
+                            List len=1
+                              Item Str "a"
+                    At Int "0"
+                At Int "0"
+          Arg
+            Value Int "0"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Reversed"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value 
+              List len=3
+                Item Int "2"
+                Item Int "1"
+                Item Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Sorted"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value 
+              List len=3
+                Item Int "1"
+                Item Int "2"
+                Item Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Flatten"
+                Arg
+                  Value 
+                    List len=2
+                      Item 
+                        List len=1
+                          Item Int "1"
+                      Item 
+                        List len=2
+                          Item Int "2"
+                          Item Int "3"
+          Arg
+            Value 
+              List len=3
+                Item Int "1"
+                Item Int "2"
+                Item Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Take"
+                Arg
+                  Value Int "2"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value 
+              List len=2
+                Item Int "3"
+                Item Int "1"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Skip"
+                Arg
+                  Value Int "1"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value 
+              List len=2
+                Item Int "1"
+                Item Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "First"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Last"
+                Arg
+                  Value Ident "xs"
+          Arg
+            Value Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Count"
+                Arg
+                  Value 
+                    List len=3
+                      Item Int "1"
+                      Item Int "2"
+                      Item Int "1"
+                Arg
+                  Value Int "1"
+          Arg
+            Value Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Abs"
+                Arg
+                  Value 
+                    Unary op="-"
+                      Operand Int "4"
+          Arg
+            Value Int "4"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Floor"
+                Arg
+                  Value Float "2.9"
+          Arg
+            Value Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Ceil"
+                Arg
+                  Value Float "2.1"
+          Arg
+            Value Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Round"
+                Arg
+                  Value Float "2.6"
+          Arg
+            Value Int "3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Clamp"
+                Arg
+                  Value Int "10"
+                Arg
+                  Value Int "0"
+                Arg
+                  Value Int "5"
+          Arg
+            Value Float "5.0"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="and"
+                Lhs 
+                  Binary op="and"
+                    Lhs 
+                      Call
+                        Callee Ident "IsEven"
+                        Arg
+                          Value Int "4"
+                    Rhs 
+                      Call
+                        Callee Ident "IsOdd"
+                        Arg
+                          Value Int "5"
+                Rhs 
+                  Call
+                    Callee Ident "IsPrime"
+                    Arg
+                      Value Int "13"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="and"
+                Lhs 
+                  Binary op=">="
+                    Lhs 
+                      Call
+                        Callee Ident "Rand"
+                    Rhs Float "0.0"
+                Rhs 
+                  Binary op="<"
+                    Lhs 
+                      Call
+                        Callee Ident "Rand"
+                    Rhs Float "1.0"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Upper"
+                Arg
+                  Value Str "kirn"
+          Arg
+            Value Str "KIRN"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "Lower"
+                Arg
+                  Value Str "KIRN"
+          Arg
+            Value Str "kirn"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "strip"
+                Arg
+                  Value Str "  kirn  "
+          Arg
+            Value Str "kirn"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="and"
+                Lhs 
+                  Call
+                    Callee Ident "startswith"
+                    Arg
+                      Value Str "kirn"
+                    Arg
+                      Value Str "ki"
+                Rhs 
+                  Call
+                    Callee Ident "endswith"
+                    Arg
+                      Value Str "kirn"
+                    Arg
+                      Value Str "rn"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "repeat"
+                Arg
+                  Value Str "ab"
+                Arg
+                  Value Int "3"
+          Arg
+            Value Str "ababab"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "pad"
+                Arg
+                  Value Str "x"
+                Arg
+                  Value Int "3"
+                Arg
+                  Value Str "."
+          Arg
+            Value Str "x.."
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "format"
+                Arg
+                  Value Str "{}-{}"
+                Arg
+                  Value Str "kirn"
+                Arg
+                  Value Int "8"
+          Arg
+            Value Str "kirn-8"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="and"
+                Lhs 
+                  Binary op="and"
+                    Lhs 
+                      Call
+                        Callee Ident "is_none"
+                        Arg
+                          Value Ident "none"
+                    Rhs 
+                      Call
+                        Callee Ident "is_list"
+                        Arg
+                          Value Ident "xs"
+                Rhs 
+                  Call
+                    Callee Ident "is_dict"
+                    Arg
+                      Value 
+                        Dict len=1
+                          Pair
+                            Key Str "x"
+                            Val Int "1"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee Ident "type_name"
+                    Arg
+                      Value Ident "xs"
+                Rhs 
+                  Call
+                    Callee Ident "typeof"
+                    Arg
+                      Value Ident "xs"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee Ident "Char"
+                    Arg
+                      Value Int "65"
+                Rhs Char "A"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee Ident "list"
+                    Arg
+                      Value 
+                        Tuple len=2
+                          Item Int "1"
+                          Item Int "2"
+                Rhs 
+                  List len=2
+                    Item Int "1"
+                    Item Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee Ident "dict"
+                    Arg
+                      Value 
+                        List len=1
+                          Item 
+                            Tuple len=2
+                              Item Str "a"
+                              Item Int "1"
+                Rhs 
+                  Dict len=1
+                    Pair
+                      Key Str "a"
+                      Val Int "1"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee Ident "set"
+                    Arg
+                      Value 
+                        List len=3
+                          Item Int "1"
+                          Item Int "1"
+                          Item Int "2"
+                Rhs 
+                  Set len=2
+                    Item Int "1"
+                    Item Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee Ident "len"
+                    Arg
+                      Value 
+                        Call
+                          Callee Ident "tuple"
+                          Arg
+                            Value 
+                              List len=2
+                                Item Int "1"
+                                Item Int "2"
+                Rhs Int "2"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="=="
+                Lhs 
+                  Call
+                    Callee Ident "Bytes"
+                    Arg
+                      Value Str "ok"
+                Rhs 
+                  Call
+                    Callee Ident "bytes"
+                    Arg
+                      Value Str "ok"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert"
+          Arg
+            Value 
+              Binary op="and"
+                Lhs 
+                  Binary op=">"
+                    Lhs Ident "pi"
+                    Rhs Float "3.14"
+                Rhs 
+                  Binary op=">"
+                    Lhs Ident "e"
+                    Rhs Float "2.71"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "WriteFile"
+          Arg
+            Value Str "/tmp/kirn_sp8_builtins.txt"
+          Arg
+            Value Str "kirn"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "ReadFile"
+                Arg
+                  Value Str "/tmp/kirn_sp8_builtins.txt"
+          Arg
+            Value Str "kirn"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value Str "builtins_ok"
+<ROOT>/examples/39_builtins.kn: OK (2 top-level statements)
+[exit 0]

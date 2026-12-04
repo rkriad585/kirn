@@ -1,0 +1,15 @@
+$ <ROOT>/build/kirnparse --ast <ROOT>/tests/negative/builtins_breadth_arity.kn
+FuncDef "main"
+  Ret none
+  Body
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "zip"
+          Arg
+            Value 
+              List len=2
+                Item Int "1"
+                Item Int "2"
+<ROOT>/tests/negative/builtins_breadth_arity.kn: OK (1 top-level statements)
+[exit 0]

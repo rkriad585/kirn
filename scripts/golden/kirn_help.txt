@@ -3,22 +3,28 @@ kirn - the Kirn language driver
 
 usage:
   kirn run .|<file.kn>|<dir>       run a project (requires kirn.toml) or a single .kn file
+      FFI: --ffi-sandbox disables in-process native/embed loading
   kirn new <name>                  scaffold an application
   kirn new pat <name>              scaffold a package (pat)
   kirn test [.|file|dir ...]       run *_test.kn files
   kirn fmt [--check|-d|-w] [path] format .kn files deterministically
+      --migrate accepts future syntax-migration workflows (legacy forms stay valid)
+  kirn explain <diagnostic-code>  explain a compiler/lint diagnostic
   kirn check [flags] <file.kn>     lex, parse, and type-check one file
+  kirn bench <file.kn> [runs]      measure repeated program/FFI runs
   kirn lint [flags] <file.kn>      type-check and report lint diagnostics
   kirn repl                        evaluate snippats interactively
   kirn env                         print effective toolchain and cache settings
+  kirn doctor | ffi --doctor       probe Kirn and foreign-language toolchains
   kirn get|install [-g] <pkg>      install a package
   kirn lsp                        serve diagnostics, completion, hover, and formatting over JSON-RPC stdio
   kirn sync|update|remove <name>   manage project dependencies
   kirn clone <repo>                clone a repository
   kirn build [file.kn|pat]         compile or package a project
-      flags: --debug --release --target <triple> --native --asan -S -O -o <path>
+      flags: --debug --release --target <triple> --native --asan --static --install --result <dir> -S -O -o <path>
   kirn publish                     package, cache, and checksum a pat
   kirn targets                     list supported target triples
   kirn doc <pat|dir>               serve generated API docs
+  kirn doc syntax                  print the language syntax reference
   kirn list [online]               list installed or registry pats
 [exit 0]

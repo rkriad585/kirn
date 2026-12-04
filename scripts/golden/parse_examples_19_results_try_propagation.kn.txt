@@ -112,7 +112,7 @@ FuncDef "main"
               Obj Ident "r"
       Then
         Assign
-          Target Ident "e"
+          Target Ident "parse_error"
           Value 
             Call
               Callee 
@@ -129,7 +129,7 @@ FuncDef "main"
                     Interp
                       Value 
                         Member name="bad"
-                          Obj Ident "e"
+                          Obj Ident "parse_error"
                     Text "'"
 <ROOT>/examples/19_results_try_propagation.kn: OK (4 top-level statements)
 [exit 0]

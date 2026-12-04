@@ -60,6 +60,9 @@ using Deps = std::map<std::string, std::map<std::string, std::string>>;
 struct Manifest {
     std::string name;
     std::string version = "0.0.1-b3";
+    // Language edition metadata is deliberately explicit and inert until a
+    // future edition promotes a soft keyword to a reserved one.
+    std::string edition = "2026";
     std::string type = "app";
     std::string main;
     std::string description;

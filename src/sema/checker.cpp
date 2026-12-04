@@ -416,8 +416,14 @@ SymP Checker::declareLocal(SymK kind, const std::string& name, TyP t, bool mut,
     if (kind == SymK::Var || kind == SymK::Param) {
         if (Symbol* shadowed = scope_->parent ? scope_->parent->find(name)
                                               : nullptr) {
-            if (shadowed->kind == SymK::Var || shadowed->kind == SymK::Param ||
+            // `_` is the conventional discard binding. `e` is likewise the
+            // conventional short-lived exception/result-pattern binding; it
+            // is frequently reused in sibling catch/match arms and warning
+            // on that reuse obscures the actual shadowing cases.
+            if (name != "_" && name != "e" &&
+                (shadowed->kind == SymK::Var || shadowed->kind == SymK::Param ||
                 shadowed->kind == SymK::Const || shadowed->kind == SymK::ImportRoot)
+            )
                 warning(SpanRange::point(line, col), "W0105",
                         "variable '" + name + "' shadows an outer binding");
         }
@@ -5023,9 +5029,20 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                     if (!lm && !rm) return floatTy();
                     return lm && rm ? listTy(listTy(floatTy())) : listTy(floatTy());
                 }
-                // A Matrix/vector type implements `MatMul`. The checker does
-                // not track impl-method return types, so the product type is
-                // left dynamic and resolved by the interpreter (`binop`).
+                // A Matrix/vector type implements `MatMul`. Prefer the
+                // declared method return type when available so a subsequent
+                // field access remains statically typed (e.g. `(a @ b).x`).
+                for (const auto& candidate : {std::string("matmul"),
+                                              std::string("__matmul__")}) {
+                    if (lt->is(TyK::Struct)) {
+                        if (auto sig = methodLookup(lt, candidate); sig && sig->ret)
+                            return sig->ret;
+                    }
+                    if (rt->is(TyK::Struct)) {
+                        if (auto sig = methodLookup(rt, candidate); sig && sig->ret)
+                            return sig->ret;
+                    }
+                }
                 if (lt->is(TyK::Struct) || rt->is(TyK::Struct)) return unkTy();
                 error(e.span, "invalid operands to '@' (" + toString(*lt) +
                                   " and " + toString(*rt) +

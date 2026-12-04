@@ -44,7 +44,7 @@ pub fn extname(p: Str) -> Str {
 # Filename without its extension.
 pub fn stem(p: Str) -> Str {
     base = basename(p);
-    e = extname(base);
-    if e == "" { return base; }
-    return base[0..base.len() - e.len()];
+    ext = extname(base);
+    if ext == "" { return base; }
+    return base[0..base.len() - ext.len()];
 }

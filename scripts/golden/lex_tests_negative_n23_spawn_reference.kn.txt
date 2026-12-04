@@ -1,0 +1,43 @@
+$ <ROOT>/build/kirnlex --dump <ROOT>/tests/negative/n23_spawn_reference.kn
+Ident	2:1	fn
+Ident	2:4	consume
+Punct	2:11	(
+Ident	2:12	p
+Punct	2:13	:
+Op	2:15	&
+Ident	2:16	Int
+Punct	2:19	)
+Op	2:21	->
+Ident	2:24	none
+Punct	2:29	{
+Ident	3:5	print
+Punct	3:10	(
+Op	3:11	*
+Ident	3:12	p
+Punct	3:13	)
+Punct	3:14	;
+Punct	4:1	}
+Ident	6:1	fn
+Ident	6:4	main
+Punct	6:8	(
+Punct	6:9	)
+Op	6:11	->
+Ident	6:14	none
+Punct	6:19	{
+Ident	7:5	x
+Op	7:7	=
+Int	7:9	7
+Punct	7:10	;
+Ident	8:5	spawn
+Ident	8:11	consume
+Punct	8:18	(
+Op	8:19	&
+Ident	8:20	x
+Punct	8:21	)
+Punct	8:22	;
+Punct	9:1	}
+Eof	10:1	
+<ROOT>/tests/negative/n23_spawn_reference.kn: OK (37 tokens)
+---
+1/1 files clean, 0 diagnostic(s)
+[exit 0]

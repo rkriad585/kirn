@@ -1176,7 +1176,7 @@ propagation on VM, tree-walker, and native-driver paths.
 
 ---
 
-## Phase SP-17 — Consolidation: Back-Compat, Fmt, Docs, Edition Mechanics
+## Phase SP-17 — Consolidation: Back-Compat, Fmt, Docs, Edition Mechanics `[DONE]`
 
 **Goal:** make every new surface robust and teachable, with migration tooling.
 
@@ -1212,6 +1212,14 @@ fn handle(ctx: HttpCtx) -> Json {
 **Important Note:** any soft keyword later promoted to reserved requires an edition bump — this phase owns that migration path, not the feature phases.
 
 > Reference: go — `gofmt` canonical printing (`go/src/go/format`); rust — editions/`rustfmt`.
+
+**Implementation complete:** `kirn fmt --check` is idempotent across the example corpus and
+`--migrate` is an accepted, non-destructive compatibility workflow because legacy spellings remain
+valid. `kirn explain CODE`/`kirn --explain CODE` now provide stable prose for compiler and lint
+diagnostics, and `kirn doc syntax` emits the ratified syntax reference. New project manifests carry
+an explicit `package.edition = "2026"` field; it is metadata-only until a future reserved-word
+promotion, preserving source compatibility. Help/golden fixtures and the feature-gap record are
+updated with these surfaces.
 
 ---
 

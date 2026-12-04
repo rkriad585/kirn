@@ -899,8 +899,9 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > the native `net` substrate.
 > **7d cookies/mime = `[DONE]`** as the flat-import `pat.http_cookies` module, covering
 > cookie parsing/serialization and common extension-to-MIME lookup.
-> **7c `http` = `[PARTIAL]`** with native-socket HTTP/1.1 GET/POST/request and response
-> parsing; server routing, connection reuse, TLS, and network journey tests remain.
+> **7c `http` = `[DONE]`** with native-socket HTTP/1.1 GET/POST/request and response
+> parsing, a reusable keep-alive client, routed `HttpServer`, CRLF-safe framing, and a
+> local two-request network journey test. TLS remains the separate 7e phase.
 > **7g `wsgi` = `[DONE]`** for the portable application/environment contract and a
 > blocking minimal socket server loop; production routing and hardened HTTP parsing remain outside it.
 > **8a `bigint` = `[DONE]`** as a thin stdlib facade over the existing native arbitrary

@@ -1,0 +1,33 @@
+import pat.http as http;
+
+fn hello(req: any) -> any {
+    return http.Response(status: 200, reason: "OK", body: "hello", headers: {});
+}
+
+fn echo(req: any) -> any {
+    return http.Response(status: 201, reason: "Created", body: req.body, headers: {});
+}
+
+fn main() -> none {
+    server = http.server("127.0.0.1", 0);
+    server.route("GET", "/hello", hello);
+    server.route("POST", "/echo", echo);
+    var worker = spawn fn () -> none {
+        peer = server.accept();
+        server.handle_request(peer);
+        server.handle_request(peer);
+        peer.close();
+    };
+
+    client = http.client("http://" + server.local_addr());
+    first = client.get("/hello");
+    assert(first.status == 200);
+    assert(first.body == "hello");
+    second = client.post("/echo", "payload");
+    assert(second.status == 201);
+    assert(second.body == "payload");
+    client.close();
+    worker.join();
+    server.close();
+    print("http_network_test ok");
+}

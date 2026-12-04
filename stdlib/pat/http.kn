@@ -2,6 +2,7 @@
 import net;
 import bytes as byte_ops;
 import pat.url as uri;
+import pat.socket as sock;
 
 pub struct Request {
     var method: Str;
@@ -16,6 +17,76 @@ pub struct Response {
     var reason: Str;
     var body: Str;
     var headers: dict;
+}
+
+pub struct HttpClient {
+    var host: Str;
+    var port: Int;
+    var fd: Int;
+    var peer: Str;
+
+    fn request(self, method: Str, path: Str="/", body: Str="", headers: dict={}) -> Response {
+        if self.fd < 0 {
+            connected = sock.tcp_connect(self.host + ":" + Str(self.port));
+            self.fd = connected.fd;
+            self.peer = connected.peer;
+        }
+        connection = sock.Socket(fd: self.fd, peer: self.peer);
+        target = path;
+        if target == "" { target = "/"; }
+        if target == "" or target[0..1] != "/" { target = "/" + target; }
+        var wire = method + " " + target + " HTTP/1.1\r\nHost: " + self.host +
+                   "\r\nConnection: keep-alive\r\n";
+        if body != "" { wire = wire + "Content-Length: " + Str(body.len()) + "\r\n"; }
+        for key in headers { wire = wire + Str(key) + ": " + Str(headers[key]) + "\r\n"; }
+        connection.send(wire + "\r\n" + body);
+        return _read_response(connection);
+    }
+
+    fn get(self, path: Str="/") -> Response { return self.request("GET", path); }
+    fn post(self, path: Str="/", body: Str="") -> Response {
+        return self.request("POST", path, body);
+    }
+    fn close(self) -> none {
+        if self.fd >= 0 { net.close(self.fd); self.fd = -1; }
+    }
+}
+
+pub struct HttpServer {
+    var fd: Int;
+    var routes: dict;
+    var addr: Str;
+
+    fn route(self, method: Str, path: Str, handler: any) -> none {
+        self.routes[method.upper() + " " + path] = handler;
+    }
+
+    fn handle_request(self, peer: any) -> none {
+        req = _read_request(peer);
+        key = req.method.upper() + " " + req.path;
+        if key in self.routes {
+            result = self.routes[key](req);
+            if typeof(result) == "Response" { _write_response(peer, result); }
+            else { _write_response(peer, Response(status: 200, reason: "OK", body: Str(result), headers: {})); }
+        } else {
+            _write_response(peer, Response(status: 404, reason: "Not Found", body: "not found", headers: {}));
+        }
+    }
+
+    fn listen(self) -> none {
+        while true {
+            peer = self.accept();
+            self.handle_request(peer);
+            peer.close();
+        }
+    }
+
+    fn accept(self) -> any {
+        d = net.tcp_accept(self.fd);
+        return sock.Socket(fd: d["fd"], peer: d["peer"]);
+    }
+    fn close(self) -> none { net.close(self.fd); }
+    fn local_addr(self) -> Str { return self.addr; }
 }
 
 fn header_block(raw: Str) -> list {
@@ -58,25 +129,77 @@ pub fn request(method: Str, target: Str, body: Str="", headers: dict={}) -> Resp
     u = uri.parse(target);
     port = u.port;
     if port == 0 { port = 80; }
-    address = u.host + ":" + Str(port);
-    d = net.tcp_connect(address);
     path = u.path;
     if path == "" { path = "/"; }
     if u.query != "" { path = path + "?" + u.query; }
-    var wire = method + " " + path + " HTTP/1.1\r\nHost: " + u.host + "\r\nConnection: close\r\n";
-    if body != "" { wire = wire + "Content-Length: " + Str(body.len()) + "\r\n"; }
-    for key in headers { wire = wire + Str(key) + ": " + Str(headers[key]) + "\r\n"; }
-    wire = wire + "\r\n" + body;
-    net.tcp_write(d["fd"], wire);
-    var raw = "";
-    while true {
-        chunk = net.tcp_read(d["fd"], 65536);
-        if byte_ops.len(chunk) == 0 { break; }
-        raw = raw + byte_ops.to_str(chunk);
-    }
-    net.close(d["fd"]);
-    return parse_response(raw);
+    connection = client(target);
+    response = connection.request(method, path, body, headers);
+    connection.close();
+    return response;
 }
 
 pub fn get(target: Str) -> Response { return request("GET", target, "", {}); }
 pub fn post(target: Str, body: Str) -> Response { return request("POST", target, body, {}); }
+
+pub fn client(target: Str) -> HttpClient {
+    u = uri.parse(target);
+    port = u.port;
+    if port == 0 { port = 80; }
+    return HttpClient(host: u.host, port: port, fd: -1, peer: "");
+}
+
+pub fn server(host: Str="127.0.0.1", port: Int=0) -> HttpServer {
+    listener = sock.tcp_server(host + ":" + Str(port));
+    return HttpServer(fd: listener.fd, routes: {}, addr: listener.local_addr());
+}
+
+fn _read_response(connection: any) -> Response {
+    status_line = connection.recv_line().trim();
+    pieces = status_line.split(" ");
+    status = pieces.len() > 1 ? Int(pieces[1]) : 0;
+    reason = pieces.len() > 2 ? pieces[2..pieces.len()].join(" ") : "";
+    headers = {};
+    line = connection.recv_line().trim();
+    while line != "" {
+        at = colon_at(line);
+        if at > 0 { headers[line[0..at].trim().lower()] = line[at + 1..line.len()].trim(); }
+        line = connection.recv_line().trim();
+    }
+    length = 0;
+    if "content-length" in headers { length = Int(headers["content-length"]); }
+    body = "";
+    while body.len() < length {
+        chunk = connection.recv(length - body.len());
+        if byte_ops.len(chunk) == 0 { break; }
+        body = body + byte_ops.to_str(chunk);
+    }
+    return Response(status: status, reason: reason, body: body, headers: headers);
+}
+
+fn _read_request(connection: any) -> Request {
+    request_line = connection.recv_line().trim().split(" ");
+    headers = {};
+    line = connection.recv_line().trim();
+    while line != "" {
+        at = colon_at(line);
+        if at > 0 { headers[line[0..at].trim().lower()] = line[at + 1..line.len()].trim(); }
+        line = connection.recv_line().trim();
+    }
+    length = 0;
+    if "content-length" in headers { length = Int(headers["content-length"]); }
+    body = "";
+    while body.len() < length {
+        chunk = connection.recv(length - body.len());
+        if byte_ops.len(chunk) == 0 { break; }
+        body = body + byte_ops.to_str(chunk);
+    }
+    return Request(method: request_line[0], url: request_line[1], path: request_line[1],
+                   body: body, headers: headers);
+}
+
+fn _write_response(connection: any, response: Response) -> none {
+    var wire = "HTTP/1.1 " + Str(response.status) + " " + response.reason +
+               "\r\nConnection: keep-alive\r\nContent-Length: " + Str(response.body.len()) + "\r\n";
+    for key in response.headers { wire = wire + Str(key) + ": " + Str(response.headers[key]) + "\r\n"; }
+    connection.send(wire + "\r\n" + response.body);
+}

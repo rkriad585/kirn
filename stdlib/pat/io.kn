@@ -10,6 +10,12 @@
 # it for the module body).
 
 priv_open = io.open;
+priv_read_file = os.read_file;
+priv_read_bytes = os.read_bytes;
+priv_write_file = os.write_file;
+priv_exists = os.exists;
+priv_is_dir = os.is_dir;
+priv_copy_file = os.copy_file;
 
 # Open a runtime file value for structural reader/writer APIs.
 pub fn open(path: Str) -> any {
@@ -32,3 +38,24 @@ pub fn append_file(path: Str, data: Str) -> none {
     f.write(data);
     f.close();
 }
+
+pub fn read(path: Str) -> Str { return priv_read_file(path); }
+pub fn read_text(path: Str) -> Str { return read(path); }
+pub fn read_bytes(path: Str) -> bytes { return priv_read_bytes(path); }
+pub fn write(path: Str, data: any) -> none { priv_write_file(path, data); }
+pub fn append(path: Str, data: Str) -> none { return append_file(path, data); }
+pub fn read_lines(path: Str) -> list { return read(path).split("\n"); }
+pub fn write_lines(path: Str, lines: list) -> none {
+    var out = "";
+    var i = 0;
+    for line in lines {
+        if i > 0 { out = out + "\n"; }
+        out = out + Str(line);
+        i = i + 1;
+    }
+    if lines.len() > 0 { out = out + "\n"; }
+    write(path, out);
+}
+pub fn exists(path: Str) -> Bool { return priv_exists(path); }
+pub fn is_dir(path: Str) -> Bool { return priv_is_dir(path); }
+pub fn copy(src: Str, dst: Str) -> Int { return priv_copy_file(src, dst); }

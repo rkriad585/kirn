@@ -1,5 +1,6 @@
 # stdlib/pat/io_test.kn - tests for pat.io.
 import pat.io;
+import os;
 
 fn main() -> none {
     path = ".io_tmp_test.txt";
@@ -23,6 +24,14 @@ fn main() -> none {
     f.write_w("fresh");
     f.close();
     assert(io.read_file(path) == "fresh");
+    io.write(path, "one\ntwo\n");
+    assert(io.read_lines(path)[1] == "two");
+    io.write_lines(path, ["a", "b"]);
+    assert(io.read(path) == "a\nb\n");
+    assert(io.exists(path));
+    io.copy(path, path + ".copy");
+    assert(io.read_text(path + ".copy") == "a\nb\n");
+    os.remove(path + ".copy");
 
     print("io_test ok");
 }

@@ -672,6 +672,7 @@ ast::StmtP Parser::parseTypeAlias(bool pub) {
     s->span = spanHere();
     advance();                                      // type
     s->name = expect(Tok::Ident, "type alias name").text;
+    if (atPunct("[")) s->typeParams = parseTypeParams();
     expectOp("=");
     s->aliasType = parseType();
     expectPunct(";");

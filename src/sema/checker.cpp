@@ -916,7 +916,12 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
         if (st->kind == StKind::TypeAlias) typeAliases_[st->name] = unkTy();
     for (const auto& st : prog)
         if (st->kind == StKind::TypeAlias)
-            typeAliases_[st->name] = resolveType(st->aliasType);
+            {
+                auto& names = typeAliasParams_[st->name];
+                for (const auto& tp : st->typeParams) names.push_back(tp.name);
+                TvGuard tv(typeVars_, st->typeParams);
+                typeAliases_[st->name] = resolveType(st->aliasType);
+            }
 
     for (const auto& st : prog) {
         switch (st->kind) {
@@ -1365,8 +1370,20 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             if (tvIt != typeVars_.end()) return tvIt->second;
             auto aliasIt = typeAliases_.find(n);
             if (aliasIt != typeAliases_.end() && aliasIt->second &&
-                !aliasIt->second->isUnknown())
+                !aliasIt->second->isUnknown()) {
+                auto paramsIt = typeAliasParams_.find(n);
+                if (paramsIt != typeAliasParams_.end() &&
+                    !paramsIt->second.empty() && !t->generics.empty()) {
+                    std::map<std::string, TyP> activ;
+                    for (size_t i = 0; i < paramsIt->second.size() &&
+                                       i < t->generics.size(); ++i)
+                        activ[paramsIt->second[i]] =
+                            resolveType(t->generics[i]);
+                    return substGeneric(aliasIt->second, activ, t->span.line,
+                                        t->span.col);
+                }
                 return aliasIt->second;
+            }
 
             // scalar spellings: canonical capitalized primitives plus the numeric
             // width families in both the classic lowercase micro forms and

@@ -3,13 +3,13 @@
 # callbacks are intentionally not invoked from an async-signal context.
 import os as native_os;
 
+var traps = {};
+
 pub fn install() -> none { native_os.install_ctrl_c(); }
 pub fn pending() -> Bool { return native_os.ctrl_c_pending(); }
 pub fn clear() -> none { native_os.reset_ctrl_c(); }
 pub fn kill(pid: Int, sig: Str="TERM") -> none {
-    # The native process bridge currently provides process termination; signal
-    # names are accepted for API compatibility and mapped to its safe kill path.
-    native_os.kill(pid);
+    native_os.kill_signal(pid, sig);
 }
 pub fn list_signals() -> dict {
     return {"SIGINT": 2, "SIGTERM": 15, "SIGKILL": 9, "SIGHUP": 1, "SIGUSR1": 10, "SIGUSR2": 12};
@@ -17,4 +17,20 @@ pub fn list_signals() -> dict {
 pub fn trap(sig: Str, handler) -> none {
     if sig != "SIGINT" and sig != "INT" { raise("signal.trap: only SIGINT is supported safely"); }
     install();
+    traps["SIGINT"] = handler;
+}
+
+# Dispatch registered callbacks only at a cooperative safe point. The native
+# handler never enters Kirn code from the asynchronous signal context.
+pub fn poll() -> Int {
+    if not pending() { return 0; }
+    clear();
+    if not ("SIGINT" in traps) { return 0; }
+    traps["SIGINT"]("SIGINT");
+    return 1;
+}
+
+pub fn untrap(sig: Str="SIGINT") -> none {
+    if sig != "SIGINT" and sig != "INT" { return; }
+    if "SIGINT" in traps { traps.remove("SIGINT"); }
 }

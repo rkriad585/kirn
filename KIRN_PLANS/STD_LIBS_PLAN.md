@@ -927,10 +927,10 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > raw-mode toggling, key decoding, password input, and terminal-size queries.
 > **13a–13c = `[DONE]`** with recursive file utilities, secure temporary files/directories,
 > and shell-free process run/spawn/output/wait facades.
-> **14 random/time = `[DONE]`** with secure random bytes, normal/exponential distributions,
-> performance/process clocks, and deterministic monotonic timing. **14 signal = `[PARTIAL]`**:
-> safe SIGINT install/poll/clear, kill, and signal listing are available; arbitrary callbacks
-> remain deferred because signal handlers cannot safely invoke Kirn code asynchronously.
+> **14 random/time/signal = `[DONE]`** with secure random bytes, normal/exponential
+> distributions, performance/process clocks, deterministic monotonic timing, safe SIGINT
+> install/poll/clear, signal-aware kill/listing, and cooperative `trap`/`poll` callbacks.
+> Raw signal handlers only record state; Kirn callbacks run at explicit safe points.
 
 **Goal:** parsing/serialization modules (Python `re/csv/tomllib/json`, Go
 `regexp/encoding/csv`, Ruby `Regexp/CSV`, `encoding/…`).

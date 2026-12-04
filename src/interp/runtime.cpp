@@ -8707,6 +8707,30 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
 #endif
                 return Value::none();
             });
+        if (name == "kill_signal")
+            return biFn({"pid", "sig"}, [](std::vector<Value>& a) -> Value {
+                if (a.empty() || a[0].k != VK::Int) return Value::none();
+#ifndef _WIN32
+                int signal = SIGTERM;
+                std::string name = a.size() > 1 ? toStr(a[1]) : "TERM";
+                for (char& c : name) c = (char)std::toupper((unsigned char)c);
+                if (name.rfind("SIG", 0) == 0) name.erase(0, 3);
+                if (name == "HUP") signal = SIGHUP;
+                else if (name == "INT") signal = SIGINT;
+                else if (name == "TERM") signal = SIGTERM;
+                else if (name == "KILL") signal = SIGKILL;
+                else if (name == "USR1") signal = SIGUSR1;
+                else if (name == "USR2") signal = SIGUSR2;
+                else if (name == "QUIT") signal = SIGQUIT;
+                else if (a.size() > 1 && a[1].k == VK::Int) signal = (int)a[1].i;
+                ::kill((pid_t)a[0].i, signal);
+#else
+                int pid = static_cast<int>(a[0].i);
+                HANDLE process = processHandleFor(pid);
+                if (process) TerminateProcess(process, 1);
+#endif
+                return Value::none();
+            });
         // ---- signal primitives (POWER_PLAN §2.9) ---------------------------
         // `install_ctrl_c` arms a SIGINT handler that only raises a flag;
         // `ctrl_c_pending` polls it, so `pat.async.signal.ctrl_c` can wait

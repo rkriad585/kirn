@@ -1,9 +1,17 @@
 import pat.signal;
+import os;
 
 fn main() -> none {
     signals = signal.list_signals();
     assert_eq(signals["SIGINT"], 2);
     signal.install();
     assert(not signal.pending());
+    assert(signal.poll() == 0);
+    var seen = [false];
+    signal.trap("SIGINT", fn (sig: Str) -> none { seen[0] = true; });
+    signal.kill(os.getpid(), "SIGINT");
+    assert(signal.poll() == 1);
+    assert(seen[0]);
+    signal.untrap();
     print("signal_test ok");
 }

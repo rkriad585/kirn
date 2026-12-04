@@ -8,9 +8,14 @@
 //   - `new T(...)` produces a refcounted heap handle (VK::Heap); a field
 //     declared `weak` stores VK::Weak so cycles can break (examples 27/28).
 #include <cstdint>
+#include <condition_variable>
+#include <deque>
+#include <exception>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -36,6 +41,7 @@ struct ChanImpl;
 struct HeapObj;
 struct ThreadImpl;
 struct SyncImpl;
+struct GeneratorState;
 
 struct FileImpl {
     std::string path;
@@ -58,7 +64,7 @@ enum class VK {
     Result,                                   // ok(v) / err(e)
     Fn,                                       // named function or lambda
     Builtin,                                  // builtin global fn / method impl
-    Gen,                                      // generator (yield) — eager list
+    Gen,                                      // generator (yield) — eager or lazy frame
     Chan, ThreadH, Timer, Module, File, Sqlite, Arena, Ptr,
     Mutex, RwMutex, WaitGroup, Once, Cond, Atomic, FfiHandle,
 };
@@ -114,6 +120,9 @@ struct Value {
     // containers (aliased)
     std::shared_ptr<std::vector<Value>> vec;                    // List/Set/Tuple
     std::shared_ptr<std::vector<std::pair<Value, Value>>> map;  // Dict, insertion order
+    // A generator function owns a pull-driven frame. `vec` remains populated
+    // for legacy eager generator expressions and materialized adapters.
+    std::shared_ptr<GeneratorState> genState;
 
     // Arena accounting is shared across copied arena handles.  The current
     // Phase-0 arena remains an identity allocator, but retaining usage makes
@@ -263,8 +272,85 @@ struct Value {
         trackValueVec(x.vec);
         return x;
     }
+    static Value lazyGen(std::shared_ptr<GeneratorState> state) {
+        Value x; x.k = VK::Gen; x.genState = std::move(state); return x;
+    }
 
     bool isNone() const { return k == VK::None; }
+};
+
+// Pull-driven generator frame. A producer executes the ordinary Kirn body on
+// its own suspended stack; each yield hands one value to the consumer and
+// blocks until the next() request. This gives generator functions real
+// resumable locals/loop state without making the tree-walker duplicate its
+// statement semantics in a second state-machine interpreter.
+struct GeneratorState {
+    std::mutex mutex;
+    std::condition_variable cv;
+    std::deque<Value> values;
+    std::thread worker;
+    std::exception_ptr error;
+    bool demand = false;
+    bool done = false;
+    bool closed = false;
+
+    ~GeneratorState() { close(); }
+
+    void yield(Value value) {
+        std::unique_lock<std::mutex> lock(mutex);
+        cv.wait(lock, [this] { return demand || closed; });
+        if (closed) return;
+        demand = false;
+        values.push_back(std::move(value));
+        cv.notify_all();
+        cv.wait(lock, [this] { return demand || closed; });
+    }
+
+    void finish() {
+        std::lock_guard<std::mutex> lock(mutex);
+        done = true;
+        cv.notify_all();
+    }
+
+    void fail(std::exception_ptr ep) {
+        std::lock_guard<std::mutex> lock(mutex);
+        error = std::move(ep);
+        done = true;
+        cv.notify_all();
+    }
+
+    bool next(Value& out) {
+        std::unique_lock<std::mutex> lock(mutex);
+        if (values.empty() && !done) {
+            demand = true;
+            cv.notify_all();
+            cv.wait(lock, [this] { return !values.empty() || done; });
+        }
+        if (!values.empty()) {
+            out = std::move(values.front());
+            values.pop_front();
+            lock.unlock();
+            cv.notify_all();
+            return true;
+        }
+        auto ep = error;
+        lock.unlock();
+        if (ep) std::rethrow_exception(ep);
+        if (worker.joinable() && worker.get_id() != std::this_thread::get_id())
+            worker.join();
+        return false;
+    }
+
+    void close() {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            closed = true;
+            done = true;
+        }
+        cv.notify_all();
+        if (worker.joinable() && worker.get_id() != std::this_thread::get_id())
+            worker.join();
+    }
 };
 
 // ---- rendering ---------------------------------------------------------------

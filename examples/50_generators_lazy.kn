@@ -1,0 +1,34 @@
+# 50 — SP-11 resumable generator frames
+
+var steps = 0;
+
+fn counted() -> gen[Int] {
+    steps = steps + 1;
+    yield steps;
+    steps = steps + 1;
+    yield steps;
+}
+
+fn forever() -> gen[Int] {
+    i = 0;
+    while true {
+        yield i;
+        i = i + 1;
+    }
+}
+
+fn main() -> none {
+    g = counted();
+    assert(steps == 0);
+    assert(g.next() == 1);
+    assert(steps == 1);
+    assert(g.next() == 2);
+    assert(steps == 2);
+    assert(is_none(g.next()));
+
+    # Dropping a live frame closes its producer rather than leaving a thread
+    # blocked forever at the suspension point.
+    live = forever();
+    assert(live.next() == 0);
+    print("lazy_generators_ok");
+}

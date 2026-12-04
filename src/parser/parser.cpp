@@ -1392,7 +1392,7 @@ ast::StmtP Parser::parseCompound() {
     if (atIdent("for")) {
         advance();
         s->kind = ast::StKind::For;
-        s->pat = parsePattern();
+        s->pat = parseForPattern();
         if (!atIdent("in")) {
             diags_.report(cur().line, cur().col, "expected 'in' in for loop");
             throw Abort("forin");
@@ -1412,7 +1412,7 @@ ast::StmtP Parser::parseCompound() {
     if (atIdent("each")) {
         advance();
         s->kind = ast::StKind::For;
-        s->pat = parsePattern();
+        s->pat = parseForPattern();
         if (!atIdent("in")) {
             diags_.report(cur().line, cur().col, "expected 'in' in each loop");
             throw Abort("eachin");
@@ -1799,6 +1799,21 @@ ast::PatP Parser::parsePattern() {
         orp->alts.push_back(parseCtorOrBind());
     }
     return orp;
+}
+
+ast::PatP Parser::parseForPattern() {
+    // `parsePattern` also accepts the Rust-style `name in subpattern` alias.
+    // In a loop/comprehension the first `in` is the iteration delimiter.
+    if (cur().kind == Tok::Ident && cur(1).kind == Tok::Ident &&
+        cur(1).text == "in") {
+        auto pat = std::make_unique<ast::Pat>();
+        pat->kind = ast::PatKind::Bind;
+        pat->span = ast::Span{cur().line, cur().col,
+                              cur().endLine, cur().endCol};
+        pat->bindName = advance().text;
+        return pat;
+    }
+    return parsePattern();
 }
 
 static ast::PatP mkPat(ast::PatKind k, ast::Span s) {
@@ -2256,7 +2271,7 @@ ast::ExprP Parser::parseExpr() {
         g->clauses.emplace_back();
         g->clauses.back().isFor = true;
         advance();
-        g->clauses.back().pat = parsePattern();
+        g->clauses.back().pat = parseForPattern();
         if (!atIdent("in")) {
             diags_.report(cur().line, cur().col, "expected 'in' in generator");
             throw Abort("genin");
@@ -2268,7 +2283,7 @@ ast::ExprP Parser::parseExpr() {
                 g->clauses.emplace_back();
                 g->clauses.back().isFor = true;
                 advance();
-                g->clauses.back().pat = parsePattern();
+                g->clauses.back().pat = parseForPattern();
                 if (!atIdent("in")) {
                     diags_.report(cur().line, cur().col, "expected 'in'");
                     throw Abort("genin");
@@ -2444,22 +2459,7 @@ ast::ExprP Parser::parseCompExpr(ast::ExprP first) {
             e->clauses.emplace_back();
             e->clauses.back().isFor = true;
             advance();
-            // `parsePattern` also accepts the Rust-style `name in
-            // subpattern` alias form.  In a comprehension, however, the
-            // first `in` is the clause delimiter (`for x in iterable`).
-            // Recognize the unambiguous binding spelling here so it is not
-            // swallowed as an alias before the comprehension parser sees it.
-            if (cur().kind == Tok::Ident && cur(1).kind == Tok::Ident &&
-                cur(1).text == "in") {
-                auto pat = std::make_unique<ast::Pat>();
-                pat->kind = ast::PatKind::Bind;
-                pat->span = ast::Span{cur().line, cur().col,
-                                      cur().endLine, cur().endCol};
-                pat->bindName = advance().text;
-                e->clauses.back().pat = std::move(pat);
-            } else {
-                e->clauses.back().pat = parsePattern();
-            }
+            e->clauses.back().pat = parseForPattern();
             if (!atIdent("in")) {
                 diags_.report(cur().line, cur().col, "expected 'in' in comprehension");
                 throw Abort("compin");

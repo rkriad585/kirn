@@ -1,6 +1,7 @@
 // Tree-walking interpreter implementation (plan §10.4).
 // Divergences from the eventual compiled semantics, all unobservable in the
-// corpus: generator views and filter/map chains materialize eagerly; channels
+// corpus: generator expressions and filter/map chains may materialize eagerly;
+// generator functions use pull-driven resumable frames; channels
 // declared without capacity queue unboundedly instead of rendezvous-syncing;
 // weak fields keep their target alive while any strong handle exists.
 #include "interp/runtime.h"
@@ -215,6 +216,7 @@ const char* envGet(const char* name) {
 
 thread_local std::vector<std::string> g_panicFrames;
 thread_local ThreadImpl* g_currentTask = nullptr;
+thread_local GeneratorState* g_generatorProducer = nullptr;
 
 thread_local TaskScheduler* TaskScheduler::current_ = nullptr;
 thread_local size_t TaskScheduler::currentIndex_ = 0;
@@ -1601,6 +1603,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active,
                        ? "ok(" + reprImpl(v.payload[0], active, depth + 1) + ")"
                        : "err(" + reprImpl(v.payload[0], active, depth + 1) + ")";
         case VK::Gen: {
+            if (v.genState) return "gen(<lazy>)";
             if (!v.vec) return "gen()";
             if (!active.insert(v.vec.get()).second) return "gen(...)";
             std::string o = "gen(";
@@ -9153,6 +9156,11 @@ void Interpreter::exec(const Stmt& s, Env env) {
         }
 
         case ast::StKind::Yield:
+            if (g_generatorProducer) {
+                g_generatorProducer->yield(
+                    !s.exprs.empty() ? eval(*s.exprs[0], env) : Value::none());
+                return;
+            }
             if (yieldSinks_.empty())
                 panicHere("'yield' outside of a generator function");
             yieldSinks_.back()->push_back(
@@ -10843,6 +10851,25 @@ Value Interpreter::callValue(Value callee, std::vector<Value> args, int line,
 
 Value Interpreter::runFunc(const Stmt* fn, std::vector<Value> pos,
                            NamedArgs named, Env closure, Value* selfOut) {
+    // Generator calls are lazy: the first consumer request starts the body on
+    // a dedicated producer stack, and each `yield` rendezvous with that
+    // consumer through GeneratorState. A producer re-entering runFunc is
+    // identified by the thread-local frame and executes the ordinary body.
+    if (fn->isGenerator && !g_generatorProducer) {
+        auto state = std::make_shared<GeneratorState>();
+        state->worker = std::thread([this, fn, pos = std::move(pos),
+                                     named = std::move(named), closure, state]() mutable {
+            g_generatorProducer = state.get();
+            try {
+                (void)runFunc(fn, std::move(pos), std::move(named), closure);
+                state->finish();
+            } catch (...) {
+                state->fail(std::current_exception());
+            }
+            g_generatorProducer = nullptr;
+        });
+        return Value::lazyGen(std::move(state));
+    }
     Env fenv = makeChild(closure ? closure : globals_);
     const auto& ps = fn->params;
 
@@ -10926,7 +10953,8 @@ Value Interpreter::runFunc(const Stmt* fn, std::vector<Value> pos,
     Value ret = Value::none();
     std::vector<Value> genOut;
     const bool isGen = fn->isGenerator;
-    if (isGen) yieldSinks_.push_back(&genOut);
+    const bool collectGen = isGen && !g_generatorProducer;
+    if (collectGen) yieldSinks_.push_back(&genOut);
     try {
         // `async fn` bodies may contain `await`, which only the tree-walker
         // understands; never lower them to the VM/native fast paths.
@@ -10943,7 +10971,7 @@ Value Interpreter::runFunc(const Stmt* fn, std::vector<Value> pos,
         runDefers();
     } catch (SignalRaise& sraise) {
         runDefers();
-        if (isGen) yieldSinks_.pop_back();
+        if (collectGen) yieldSinks_.pop_back();
         if (isResultRet(*fn)) {
             // POWER_PLAN §5.4: convert a propagated value into the payload
             // variant marked @[from] or @[source], mirroring thiserror's
@@ -11007,10 +11035,10 @@ Value Interpreter::runFunc(const Stmt* fn, std::vector<Value> pos,
         throw;
     } catch (...) {
         runDefers();
-        if (isGen) yieldSinks_.pop_back();
+        if (collectGen) yieldSinks_.pop_back();
         throw;
     }
-    if (isGen) yieldSinks_.pop_back();
+    if (collectGen) yieldSinks_.pop_back();
 
     if (selfOut) {
         for (const auto& p : ps)
@@ -12500,10 +12528,29 @@ return Value::none();
         }
 
         case VK::Gen: {
+            if (name == "next")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    if (a[0].genState) {
+                        Value out;
+                        return a[0].genState->next(out) ? out : Value::none();
+                    }
+                    if (a[0].vec && !a[0].vec->empty()) {
+                        Value out = (*a[0].vec)[0];
+                        a[0].vec->erase(a[0].vec->begin());
+                        return out;
+                    }
+                    return Value::none();
+                });
             if (name == "map")
                 return bind({"f"}, [this](std::vector<Value>& a) -> Value {
                     std::vector<Value> out;
-                    std::vector<Value> snap = *a[0].vec;
+                    std::vector<Value> snap;
+                    if (a[0].genState) {
+                        Value item;
+                        while (a[0].genState->next(item)) snap.push_back(item);
+                    } else if (a[0].vec) {
+                        snap = *a[0].vec;
+                    }
                     for (auto& el : snap)
                         out.push_back(callValue(a[1], {el}, 0, 0));
                     return Value::gen(std::move(out));
@@ -12511,20 +12558,38 @@ return Value::none();
             if (name == "filter")
                 return bind({"pred"}, [this](std::vector<Value>& a) -> Value {
                     std::vector<Value> out;
-                    std::vector<Value> snap = *a[0].vec;
+                    std::vector<Value> snap;
+                    if (a[0].genState) {
+                        Value item;
+                        while (a[0].genState->next(item)) snap.push_back(item);
+                    } else if (a[0].vec) {
+                        snap = *a[0].vec;
+                    }
                     for (auto& el : snap)
                         if (truthy(callValue(a[1], {el}, 0, 0)))
                             out.push_back(el);
                     return Value::gen(std::move(out));
                 });
             if (name == "collect" || name == "to_list")
-                return bind({}, [](std::vector<Value>& a) -> Value {
-                    std::vector<Value> c = *a[0].vec;
+                return bind({}, [this](std::vector<Value>& a) -> Value {
+                    std::vector<Value> c;
+                    if (a[0].genState) {
+                        Value item;
+                        while (a[0].genState->next(item)) c.push_back(item);
+                    } else if (a[0].vec) {
+                        c = *a[0].vec;
+                    }
                     return Value::list(std::move(c));
                 });
             if (name == "len")
                 return bind({}, [](std::vector<Value>& a) -> Value {
-                    return Value::integer((int64_t)a[0].vec->size());
+                    if (a[0].genState) {
+                        int64_t count = 0;
+                        Value item;
+                        while (a[0].genState->next(item)) ++count;
+                        return Value::integer(count);
+                    }
+                    return Value::integer(a[0].vec ? (int64_t)a[0].vec->size() : 0);
                 });
             break;
         }
@@ -14698,6 +14763,14 @@ Value Interpreter::makeEnumV(const std::string& enumName,
 void Interpreter::iterateSeq(const Value& seq,
                              const std::function<bool(Value&, Env&)>& body,
                              Env env, bool dictPairs) {
+    if (seq.k == VK::Gen && seq.genState) {
+        Value item;
+        while (seq.genState->next(item)) {
+            Env child = makeChild(env);
+            if (!body(item, child)) return;
+        }
+        return;
+    }
     switch (seq.k) {
         case VK::None:
             // Go/Python-style none iteration is an empty sequence.

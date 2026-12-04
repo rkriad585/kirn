@@ -75,6 +75,7 @@ private:
 
     // ---- patterns ----
     ast::PatP parsePattern();
+    ast::PatP parseForPattern();
     ast::PatP parseCtorOrBind();
 
     // ---- types ----

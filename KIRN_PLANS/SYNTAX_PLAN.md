@@ -802,13 +802,15 @@ for x in 1..=3 {
 
 ---
 
-## Phase SP-11 — `fn` Alias, Multi-Statement Closures & `yield`-Lambdas (TS/Rust sugar) — **[core IMPLEMENTED]**
+## Phase SP-11 — `fn` Alias, Multi-Statement Closures & `yield`-Lambdas (TS/Rust sugar) — **[DONE]**
 
 > **Status:** the **`fn` alias for `fn`** (`parser.cpp:252` `fn == fn`), **multi-statement block
 > closures** `map(xs, fn (v) { stmts })` (example 44), and **`yield`-based generator functions**
 > (example 41) are implemented end-to-end (VM ≡ tree-walker). See `DO_FIRST_PLAN.md` Phases 2 &
-> 3.5 & 4. **Still new:** only the _resumable-frame_ generator design (the current generators
-> materialize eagerly) and any further closure ergonomics.
+> 3.5 & 4. Resumable generator frames are now implemented and covered by
+> `examples/50_generators_lazy.kn`; checker, VM, tree-walker/native, and driver
+> paths agree. `tests/negative/n12_yield_outside.kn` retains the invalid-yield
+> diagnostic.
 
 **Goal:** friendlier function forms for programmers coming from Go/Rust/TS (extends PLAN.md Phase
 11.1).
@@ -831,9 +833,9 @@ for x in 1..=3 {
 
 - `fn` block-lambdas need a `Closure` value that captures env (exists for nested `fn`s) but with
   an inline `{ }` body — new `ExKind::FnExpr` or reuse `Lambda` with a body.
-- Generator functions need a resumable frame or desugar to a state machine; **desugar approach**:
-  rewrite generator `fn` into a `struct`/iteration protocol (SP-10) holding the current PC —
-  composes with the VM cleanly.
+- Generator functions use a pull-driven frame that suspends the existing
+  function body at each `yield`, preserving locals and loop state without a
+  second statement interpreter.
 
 **Exit criteria:** `fn` alias, block-lambdas, generator `yield`-functions in `examples/
 42_functions_co`; corpus green; negatives for `yield` outside generator.
@@ -854,7 +856,15 @@ fn gen() {
 
 **Goal:** accept `fn` as `fn` sugar, add multi-statement `{ }` block-lambdas, and `yield`-based generator functions.
 **Must Follow:** `fn` is a soft contextual keyword in declaration position (no reserve); block-lambdas are first-class values reusing closure capture.
-**Important Note:** the core (`fn` alias, block closures, generators) already ships; the only open item is a resumable generator frame — do not regress examples 41/44.
+**Implementation note (2026-12-04):** Generator functions now return a
+pull-driven `GeneratorState` frame. The producer runs the existing function
+body on its own stack and rendezvous-suspends at each `yield`; `next()`,
+`collect()`, `len()`, iteration, `map()`, and `filter()` consume the frame
+without eagerly materializing the generator. Abandoned frames close and join
+their producer, so suspended infinite generators do not leak a thread.
+
+**Important Note:** full macro languages and key-only parameters remain out of
+scope; the `fn`/closure/generator surface is complete for this phase.
 
 > Reference: rust — block closures `|x| { }`; cpython — generator `yield`; go — functions.
 

@@ -2547,6 +2547,14 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.ret = genTy(unkTy());
             return s;
         }
+        if (name == "next" && recv->is(TyK::Gen)) {
+            FuncSig s;
+            // End-of-stream is represented by `none` in the v1 dynamic
+            // generator API, so the checker exposes the yielded element as
+            // unknown to permit the normal none check at the call site.
+            s.ret = unkTy();
+            return s;
+        }
         if ((name == "collect" || name == "to_list") && recv->is(TyK::Gen)) {
             FuncSig s;
             s.ret = listTy(elem);

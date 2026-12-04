@@ -274,9 +274,8 @@ private:
                     bool dictPairs = false);
     bool matchPat(const ast::Pat& p, const Value& v, Env env);
 
-    // active generator collection stacks: each entry collects the values
-    // produced by `yield` while a generator function's body runs (eager
-    // materialization, per the plan's allowed-divergence note).
+    // Legacy eager generator-expression sinks. Generator functions use the
+    // pull-driven GeneratorState frame in value.h instead.
     std::vector<std::vector<Value>*> yieldSinks_;
     // `gather { ... }` worklist cap (prevents runaway infinite worklists).
     size_t gatherBudget_ = 1 << 20;

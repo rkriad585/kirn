@@ -985,6 +985,13 @@ match p {
 
 ## Phase SP-14 — Interop- & AOT-Ready Syntax (faster like C/C++, plus FFI ergonomics)
 
+**Status: COMPLETE (2026-12-04).** The low-level surface is covered end to end:
+`sizeof`/`alignof`, `as` casts, `&addr` handles, validated `repr(C)` and AOT
+attributes, explicit-width `@[bitfield]` packing, existing comptime/const
+evaluation, and loop-scope defer behavior. `examples/45_lowlevel_aot.kn`
+passes checker, VM, native, and driver; `examples/24_ffi_unsafe.kn` and
+`examples/20_defer_panic.kn` pass VM and native regression checks.
+
 **Goal:** syntax that makes Kirn _fast_ and _low-level-approachable_ without leaving the friendly
 surface.
 

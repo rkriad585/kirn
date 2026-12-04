@@ -245,7 +245,8 @@ fn main() {
 ## Phase 1 — Fix `json`, add `errors` + `io` + `os` + `path` real versions
 
 > **Status/dedup:** `lib.json`, `lib.io`, `lib.os`, `lib.path` **already exist** (§0 table).
-> **1a `json` = `[NEEDS-ENHANCE]`** (the `loads` recursion bug is real and open). **1b `errors` = `[DONE]`**
+> **1a `json` = `[DONE]`** with nested-container round trips and an explicit
+> `json: nested too deep` recursion guard. **1b `errors` = `[DONE]`**
 > (`stdlib/pat/errors.kn` + `errors_test.kn`; `new` is reserved, so the constructor is `make`). **1c `io`, 1d
 > `os`, 1e `path` = `[NEEDS-ENHANCE]`** (extend the existing modules' function set; the pure-Kirn
 > `path`/`collections` helpers already cover much of 1e).

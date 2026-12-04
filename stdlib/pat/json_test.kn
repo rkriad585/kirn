@@ -11,6 +11,10 @@ fn main() -> none {
     o["list"] = arr;
     txt = json.dumps(o);
     back = json.loads(txt);
+    nested = json.loads("{\"a\":[1]}");
+    assert(nested["a"][0] == 1);
+    matrix = json.loads("[[1],[2]]");
+    assert(matrix[1][0] == 2);
     print("N1", back["name"]);
     print("N2", back["n"]);
     print("N3", back["ok"]);
@@ -25,5 +29,17 @@ fn main() -> none {
     from_file = json.loads_from_file(path);
     assert_eq(from_file["nested"]["k"], "v");
     json.dumps_pretty_to_file(path, o);
+    var deep = "";
+    var i = 0;
+    while i < 129 { deep = deep + "["; i = i + 1; }
+    deep = deep + "0";
+    i = 0;
+    while i < 129 { deep = deep + "]"; i = i + 1; }
+    try {
+        json.loads(deep);
+        assert(false);
+    } catch e {
+        assert(Str(e).contains("nested too deep"));
+    }
     print("json_test ok");
 }

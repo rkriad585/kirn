@@ -19,6 +19,8 @@ fn main() -> none {
     assert_eq(path.commonpath(["a/b/c", "a/b/d"]), "a/b");
     assert_eq(path.expanduser("~/x")[0..1], os.home()[0..1]);
     assert(path.glob("stdlib/pat/*.kn").len() > 0);
+    assert(path.glob("stdlib/pat/**/*.kn").len() >= path.glob("stdlib/pat/*.kn").len());
+    assert(path.glob("stdlib/pat/[jp]*.kn").len() > 0);
 
     print("path_test ok");
 }

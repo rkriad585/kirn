@@ -885,7 +885,8 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > here** (better dogfooding; amend `PLAN.md`). **5b `csv` = `[DONE]`**, **5c `toml` = `[DONE]`**
 > (existing parser/tests cover tables, dotted keys, arrays-of-tables, inline tables, scalar
 > types, date/time tokens, round trips, and struct/enum coercion), and **5d `json` = `[DONE]`**;
-> 5e glob remains open.
+> 5e glob = `[DONE]`; it now performs pure-Kirn segment traversal with `*`, `?`, `[]`,
+> and recursive `**`, while preserving path normalization and relative/absolute results.
 > The regexp public `Pattern`/`Match` compatibility layer is complete, including compiled
 > search spans, capture groups, unmatched captures, zero-length progress, replacement,
 > splitting, and find-all behavior. The native compiled engine is the supported execution backend.

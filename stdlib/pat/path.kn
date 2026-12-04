@@ -113,31 +113,55 @@ pub fn commonpath(paths: list) -> Str {
     return join(parts);
 }
 
-fn glob_regex(pattern: Str) -> Str {
+fn glob_component_regex(pattern: Str) -> Str {
     out = "^";
     var i = 0;
     while i < pattern.len() {
         c = pattern[i..i + 1];
         if c == "*" { out = out + ".*"; }
         else if c == "?" { out = out + "."; }
-        else if c == "[" { out = out + "["; }
-        else if c == "]" { out = out + "]"; }
-        else if c == "." { out = out + "\\."; }
+        else if c == "[" {
+            end = i + 1;
+            while end < pattern.len() and pattern[end..end + 1] != "]" { end = end + 1; }
+            if end < pattern.len() {
+                out = out + pattern[i..end + 1];
+                i = end;
+            } else { out = out + "\\["; }
+        }
+        else if c == "." or c == "+" or c == "(" or c == ")" or c == "{" or c == "}" or c == "|" or c == "^" or c == "$" or c == "\\" { out = out + "\\" + c; }
         else { out = out + c; }
         i = i + 1;
     }
     return out + "$";
 }
 
-pub fn glob(pattern: Str) -> list {
-    root = is_abs(pattern) ? sep : ".";
-    wanted = is_abs(pattern) ? pattern : norm(pattern);
-    matcher = glob_regex(wanted);
-    out = [];
-    for entry in os.walk(root) {
-        dir = Str(entry[0]);
-        for name in entry[1] { candidate = norm(dir + sep + Str(name)); if regex.match(matcher, candidate) { out.append(candidate); } }
-        for name in entry[2] { candidate = norm(dir + sep + Str(name)); if regex.match(matcher, candidate) { out.append(candidate); } }
+fn glob_expand(current: Str, segments: list, index: Int, out: list) -> none {
+    if index >= segments.len() { out.append(norm(current)); return; }
+    segment = Str(segments[index]);
+    if segment == "**" {
+        glob_expand(current, segments, index + 1, out);
+        for name in os.listdir(current) {
+            child = norm(current + sep + Str(name));
+            if os.is_dir(child) { glob_expand(child, segments, index, out); }
+        }
+        return;
     }
+    matcher = glob_component_regex(segment);
+    for name in os.listdir(current) {
+        child = norm(current + sep + Str(name));
+        if regex.match(matcher, Str(name)) {
+            if index + 1 == segments.len() { out.append(child); }
+            else if os.is_dir(child) { glob_expand(child, segments, index + 1, out); }
+        }
+    }
+}
+
+pub fn glob(pattern: Str) -> list {
+    if pattern == "" { return []; }
+    absolute = is_abs(pattern);
+    wanted = absolute ? pattern[1..pattern.len()] : pattern;
+    segments = wanted.split(sep);
+    out = [];
+    glob_expand(absolute ? sep : ".", segments, 0, out);
     return out;
 }

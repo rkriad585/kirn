@@ -734,8 +734,8 @@ green. **Consumes:** Phase 0 (time breakdown), Phase 2 (collections), `math` cor
 > encode/decode over native bytes. 4c–4f remain open and will be completed separately.
 > **4c `hex` = `[DONE]`** with native-backed lowercase encode/decode and string
 > convenience helpers.
-> **4d `hashlib` = `[DONE]`** with native-backed MD5/SHA-1/SHA-256/SHA-512 update,
-> digest, hexdigest, and copy APIs. SHA-224/SHA-384 remain substrate follow-up work.
+> **4d `hashlib` = `[DONE]`** with native-backed MD5/SHA-1/SHA-224/SHA-256/SHA-384/
+> SHA-512 update, digest, hexdigest, and copy APIs.
 > **4e `hmac`/`secrets` = `[DONE]`** with native HMAC, OS entropy, token bytes/hex/URL-safe
 > helpers, and constant-time comparison.
 > **4f `crypto` = `[PARTIAL]`** with native-backed digest/HMAC/randomness, AES-GCM,

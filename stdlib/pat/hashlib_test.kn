@@ -8,6 +8,10 @@ fn main() -> none {
     copy = h.copy();
     h.update("!");
     assert_eq(copy.hexdigest(), hashlib.sha256("abc").hexdigest());
+    assert_eq(hashlib.sha224("abc").hexdigest(), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7");
+    assert_eq(hashlib.sha224("abc").digest().len(), 28);
+    assert_eq(hashlib.sha384("abc").hexdigest(), "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7");
+    assert_eq(hashlib.sha384("abc").digest().len(), 48);
     assert_eq(hashlib.sha512("abc").digest().len(), 64);
     print("hashlib_test ok");
 }

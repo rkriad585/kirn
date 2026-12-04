@@ -29,5 +29,7 @@ pub fn make(name: Str, data: Str="") -> DigestHash {
 
 pub fn md5(data: Str="") -> DigestHash { return make("md5", data); }
 pub fn sha1(data: Str="") -> DigestHash { return make("sha1", data); }
+pub fn sha224(data: Str="") -> DigestHash { return make("sha224", data); }
 pub fn sha256(data: Str="") -> DigestHash { return make("sha256", data); }
+pub fn sha384(data: Str="") -> DigestHash { return make("sha384", data); }
 pub fn sha512(data: Str="") -> DigestHash { return make("sha512", data); }

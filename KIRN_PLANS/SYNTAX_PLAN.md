@@ -858,12 +858,14 @@ fn gen() {
 
 ## Phase SP-12 — Type-System Surface Expansion (TS/Rust/Java modern)
 
-**Status: IN PROGRESS (2026-12-04).** Shipped increments now include module-level
-`type` aliases and tagged-result combinators (`map`, `and_then`, `unwrap_or`,
-`ok`, `err`) and generic aliases with checker/tree/VM/native coverage. Optional
-`map`, `and_then`, `unwrap_or`, and `ok_or` now use the raw none-or-value
-representation safely. Generic alias defaults and `is` bounds now resolve and
-validate during checking; record syntax remains tracked for exit-criteria coverage.
+**Status: COMPLETE (2026-12-04).** SP-12 is implemented end to end: module-level
+`type` aliases, generic aliases with defaults and `is` bounds, tagged-result
+combinators (`map`, `and_then`, `unwrap_or`, `ok`, `err`), optional combinators
+(`map`, `and_then`, `unwrap_or`, `ok_or`), and record syntax all have checker,
+tree/VM, native, and driver coverage. The phase fixture is
+`examples/43_types.kn`; focused execution passes on all four paths. Existing
+unrelated syntax-gate diagnostics remain documented by that gate and are not
+reclassified as SP-12 failures.
 
 **Goal:** widen _type_ syntax (not just value syntax), all gradual/opt-in, keeping existing checks.
 

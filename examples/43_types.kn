@@ -1,0 +1,15 @@
+# 43 — SP-12 type-surface coverage
+
+type UserId = Int;
+type Scores[T = Int] = list[T];
+
+record Point(x: Int, y: Int) { }
+
+fn main() -> none {
+    id: UserId = 42;
+    scores: Scores = [id, 7];
+    p = Point(x: scores[0], y: scores[1]);
+    assert_eq(p.x, 42);
+    assert_eq(p, Point(x: 42, y: 7));
+    print("types_ok");
+}

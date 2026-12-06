@@ -1,7 +1,11 @@
-struct Box[T] { value: T; }
+struct Box[T] {
+    value: T;
+    fn get(self) -> T { return self.value; }
+}
 
 fn take(value: Box[Int]) -> Int { return value.value; }
 
 fn main() -> none {
     assert_eq(take(Box(value: 42)), 42);
+    assert_eq(Box(value: "hi").get().len(), 2);
 }

@@ -232,6 +232,15 @@ TyP substGeneric(const TyP& t, const std::map<std::string, TyP>& activ,
     return out;
 }
 
+FuncSig substGenericSig(const FuncSig& in,
+                        const std::map<std::string, TyP>& activ) {
+    FuncSig out = in;
+    for (auto& p : out.params) p = substGeneric(p, activ, 0, 0);
+    out.ret = substGeneric(out.ret, activ, 0, 0);
+    out.guardType = substGeneric(out.guardType, activ, 0, 0);
+    return out;
+}
+
 // Collect the enum variants covered by a single arm pattern (PLAN 5.4).
 void collectPatCoverage(const ast::Pat& p, std::set<std::string>& covered,
                         bool& wild, const std::string& enumName, Scope* scope) {
@@ -2072,9 +2081,14 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
     if (recv->is(TyK::Struct)) {
         auto it = structs_.find(recv->name);
         if (it != structs_.end()) {
+            std::map<std::string, TyP> activ;
+            for (size_t i = 0; i < it->second->typeParams.size() &&
+                               i < recv->args.size(); ++i)
+                activ[it->second->typeParams[i]] = recv->args[i];
             for (const auto& candidate : magicMethodCandidates(name)) {
                 auto mit = it->second->methods.find(candidate);
-                if (mit != it->second->methods.end()) return mit->second;
+                if (mit != it->second->methods.end())
+                    return substGenericSig(mit->second, activ);
             }
         }
         // Concrete values also expose methods supplied by a matching trait
@@ -5747,11 +5761,19 @@ TyP Checker::memberAccess(const TyP& obj, const std::string& name,
     if (obj->is(TyK::Struct)) {
         auto it = structs_.find(obj->name);
         if (it != structs_.end()) {
+            std::map<std::string, TyP> activ;
+            for (size_t i = 0; i < it->second->typeParams.size() &&
+                               i < obj->args.size(); ++i)
+                activ[it->second->typeParams[i]] = obj->args[i];
             for (const auto& f : it->second->fields)
-                if (f.first == name) return f.second;
+                if (f.first == name)
+                    return substGeneric(f.second, activ, line, col);
             auto mit = it->second->methods.find(name);
             if (mit != it->second->methods.end())
-                return fnTy(mit->second.params, mit->second.ret);
+            {
+                FuncSig sig = substGenericSig(mit->second, activ);
+                return fnTy(sig.params, sig.ret);
+            }
         }
         for (const auto& imp : impls_) {
             if (imp.second != obj->name) continue;

@@ -137,7 +137,8 @@ structs now infers type arguments from field expressions and applies the same bo
 validation; generic struct parameters may also supply defaults, matching the
 existing function/alias behavior. Positional constructor inference, associated
 types, and a full obligation solver remain intentionally outside this incremental
-implementation.
+implementation; instantiated struct fields and method signatures now substitute
+their concrete arguments at member use sites.
 
 ### 3.4 Ownership / memory model
 

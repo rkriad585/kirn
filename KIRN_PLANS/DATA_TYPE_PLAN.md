@@ -997,6 +997,12 @@ operations while preserving single-use generator semantics.
 field)`, using the same natural C-style alignment and padding model as
 `sizeof`/`alignof`; unknown types, fields, and bitfield layouts fail clearly.
 
+**Status update:** UTF-8 string iteration now decodes Unicode scalar values
+for `chars()` and `code_points()`, provides negative-index-aware `char_at()`,
+and exposes the original encoded bytes through `bytes()`. Malformed sequences
+use U+FFFD and consume one byte, matching the reviewed Go/Rust lossless-
+iteration contract.
+
 ---
 
 ### Beyond Phase 15

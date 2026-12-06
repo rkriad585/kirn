@@ -1,0 +1,11 @@
+# Unicode string helpers operate on UTF-8 code points, while bytes() preserves
+# the original encoded representation.
+fn main() -> none {
+    s = "hé🌍";
+    assert_eq(s.chars(), ['h', 'é', chr(127757)]);
+    assert_eq(s.code_points(), [104, 233, 127757]);
+    assert_eq(s.char_at(1), 'é');
+    assert_eq(s.char_at(-1), chr(127757));
+    assert_eq(s.char_at(99), none);
+    assert_eq(s.bytes().len(), 7);
+}

@@ -1410,6 +1410,55 @@ static Value errorWithContext(const Value& r, const std::string& ctx) {
     return Value::resultErr(mkError(ctx, inner, payload));
 }
 
+// Decode UTF-8 one scalar at a time. Malformed input consumes one byte and
+// yields U+FFFD, matching Go's utf8.DecodeRune and Rust's lossy string path.
+static std::vector<char32_t> decodeUtf8Lossy(const std::string& s) {
+    std::vector<char32_t> out;
+    for (size_t i = 0; i < s.size();) {
+        const uint8_t b0 = static_cast<uint8_t>(s[i]);
+        char32_t cp = 0;
+        size_t n = 1;
+        bool valid = true;
+        if (b0 < 0x80) {
+            cp = b0;
+        } else if (b0 >= 0xC2 && b0 <= 0xDF) {
+            n = 2;
+            if (i + n <= s.size()) {
+                const uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+                valid = (b1 & 0xC0) == 0x80;
+                cp = ((b0 & 0x1F) << 6) | (b1 & 0x3F);
+            } else valid = false;
+        } else if (b0 >= 0xE0 && b0 <= 0xEF) {
+            n = 3;
+            if (i + n <= s.size()) {
+                const uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+                const uint8_t b2 = static_cast<uint8_t>(s[i + 2]);
+                valid = (b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 &&
+                        !(b0 == 0xE0 && b1 < 0xA0) &&
+                        !(b0 == 0xED && b1 >= 0xA0);
+                cp = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) |
+                     (b2 & 0x3F);
+            } else valid = false;
+        } else if (b0 >= 0xF0 && b0 <= 0xF4) {
+            n = 4;
+            if (i + n <= s.size()) {
+                const uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+                const uint8_t b2 = static_cast<uint8_t>(s[i + 2]);
+                const uint8_t b3 = static_cast<uint8_t>(s[i + 3]);
+                valid = (b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 &&
+                        (b3 & 0xC0) == 0x80 &&
+                        !(b0 == 0xF0 && b1 < 0x90) &&
+                        !(b0 == 0xF4 && b1 > 0x8F);
+                cp = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) |
+                     ((b2 & 0x3F) << 6) | (b3 & 0x3F);
+            } else valid = false;
+        } else valid = false;
+        out.push_back(valid ? cp : 0xFFFD);
+        i += valid ? n : 1;
+    }
+    return out;
+}
+
 std::string toStr(const Value& v) {
     switch (v.k) {
         case VK::None:   return "none";
@@ -14046,9 +14095,32 @@ return Value::none();
             if (name == "chars")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     std::vector<Value> cs;
-                    for (char c : a[0].s)
-                        cs.push_back(Value::chr((char32_t)(unsigned char)c));
+                    for (char32_t cp : decodeUtf8Lossy(a[0].s))
+                        cs.push_back(Value::chr(cp));
                     return Value::list(std::move(cs));
+                });
+            if (name == "code_points")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    std::vector<Value> cps;
+                    for (char32_t cp : decodeUtf8Lossy(a[0].s))
+                        cps.push_back(Value::integer(static_cast<int64_t>(cp)));
+                    return Value::list(std::move(cps));
+                });
+            if (name == "char_at")
+                return bind({"index"}, [](std::vector<Value>& a) -> Value {
+                    if (a.size() < 2 || a[1].k != VK::Int) return Value::none();
+                    auto cps = decodeUtf8Lossy(a[0].s);
+                    int64_t i = a[1].i;
+                    if (i < 0) i += static_cast<int64_t>(cps.size());
+                    if (i < 0 || static_cast<size_t>(i) >= cps.size())
+                        return Value::none();
+                    return Value::chr(cps[static_cast<size_t>(i)]);
+                });
+            if (name == "bytes")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    Value out = Value::str(a[0].s);
+                    out.k = VK::Bytes;
+                    return out;
                 });
             if (name == "len")
                 return bind({}, [](std::vector<Value>& a) -> Value {

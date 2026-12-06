@@ -2984,6 +2984,20 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
         if (name == "upper" || name == "to_upper") {
             FuncSig s; s.ret = strTy(); return s;
         }
+        if (name == "chars") {
+            FuncSig s; s.ret = listTy(charTy()); return s;
+        }
+        if (name == "code_points") {
+            FuncSig s; s.ret = listTy(intTy()); return s;
+        }
+        if (name == "char_at") {
+            FuncSig s;
+            s.params.push_back(intTy()); s.names.push_back("index");
+            s.ret = optTy(charTy()); s.required = 1; return s;
+        }
+        if (name == "bytes") {
+            FuncSig s; s.ret = bytesTy(); return s;
+        }
         if (name == "trim" || name == "strip") {
             FuncSig s; s.ret = strTy(); return s;
         }

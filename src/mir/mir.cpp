@@ -123,6 +123,8 @@ Ty mapTy(sema::TyK k) {
         case sema::TyK::Tuple:    return Ty::Tuple;
         case sema::TyK::Chan:     return Ty::Chan;
         case sema::TyK::Range:    return Ty::Range;
+        case sema::TyK::Slice:
+        case sema::TyK::Ellipsis: return Ty::Any;  // interpreter-only sentinels
         case sema::TyK::Gen:      return Ty::Gen;
         case sema::TyK::Opt:      return Ty::Opt;
         case sema::TyK::Ptr:      return Ty::Ptr;

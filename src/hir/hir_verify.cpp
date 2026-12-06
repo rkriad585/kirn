@@ -596,6 +596,8 @@ std::string tyName(const sema::TyP& t) {
         case sema::TyK::Set:      return t->args.empty() ? "set" : "set<" + tyName(t->args[0]) + ">";
         case sema::TyK::Chan:     return "chan";
         case sema::TyK::Range:    return "range";
+        case sema::TyK::Slice:    return "slice";
+        case sema::TyK::Ellipsis: return "ellipsis";
         case sema::TyK::EnumVal:  return t->name + "::" + t->variant;
         default: return t->name.empty() ? "?" : t->name;
     }

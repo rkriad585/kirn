@@ -983,6 +983,11 @@ _Dependencies:_ Phase 7 (string intern), Phase 9 (indexing).
 thread-safe process-local intern table, identity equality, stable `identity()`,
 `to_str()` conversion, `symbol` type/reflection names, and dictionary-key support.
 
+**Status update:** `slice` and `make_slice` now construct first-class slice
+descriptors with open bounds and positive steps. They work for sequence
+indexing, expose stable `slice` type and repr metadata, and the `ellipsis`
+singleton has stable equality, type, repr, and sequence-indexing behavior.
+
 ---
 
 ### Beyond Phase 15

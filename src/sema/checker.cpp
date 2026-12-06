@@ -107,6 +107,8 @@ std::string toString(const Ty& t) {
         case TyK::Counter: return t.args.empty() ? "Counter" : "Counter[" + toString(*t.args[0]) + "]";
         case TyK::Chan:    return t.args.empty() ? "chan" : "chan[" + toString(*t.args[0]) + "]";
         case TyK::Range:   return "range";
+        case TyK::Slice:   return "slice";
+        case TyK::Ellipsis:return "ellipsis";
         case TyK::Gen:     return t.args.empty() ? "generator" : "generator[" + toString(*t.args[0]) + "]";
         case TyK::Tuple: {
             std::string s = "(";
@@ -609,6 +611,17 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("range", {intTy(), intTy(), intTy()},
                     {"start", "end", "step"}, rangeTy(intTy()),
                     /*variadic*/ true, 1);
+    makeBuiltinFunc("slice", {unkTy(), unkTy(), unkTy()},
+                    {"start", "stop", "step"}, sliceTy(), false, 0);
+    makeBuiltinFunc("make_slice", {unkTy(), unkTy(), unkTy()},
+                    {"start", "stop", "step"}, sliceTy(), false, 0);
+    auto ellipsisSym = std::make_shared<Symbol>();
+    ellipsisSym->kind = SymK::Const;
+    ellipsisSym->name = "ellipsis";
+    ellipsisSym->type = ellipsisTy();
+    ellipsisSym->used = true;
+    ellipsisSym->builtin = true;
+    scope_->declare(ellipsisSym);
     makeBuiltinFunc("panic", {unkTy()}, {"msg"}, unkTy(),
                     /*variadic*/ true, 0);
     makeBuiltinFunc("catch_panic", {unkTy()}, {"thunk"},
@@ -834,6 +847,10 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("typeof", {unkTy()}, {"x"}, strTy(), false, 1);
     makeBuiltinFunc("Typeof", {unkTy()}, {"x"}, strTy(), false, 1);
     makeBuiltinFunc("type_name", {unkTy()}, {"x"}, strTy(), false, 1);
+    makeBuiltinFunc("slice", {unkTy(), unkTy(), unkTy()},
+                    {"start", "stop", "step"}, sliceTy(), false, 0);
+    makeBuiltinFunc("make_slice", {unkTy(), unkTy(), unkTy()},
+                    {"start", "stop", "step"}, sliceTy(), false, 0);
     makeBuiltinFunc("is_none", {unkTy()}, {"x"}, boolTy(), false, 1);
     makeBuiltinFunc("is_list", {unkTy()}, {"x"}, boolTy(), false, 1);
     makeBuiltinFunc("is_dict", {unkTy()}, {"x"}, boolTy(), false, 1);
@@ -5211,6 +5228,8 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                 if (idx->is(TyK::Range) &&
                     equal(argAt(idx, 0), intTy()))
                     return listTy(argAt(obj, 0));
+                if (idx->is(TyK::Slice) || idx->is(TyK::Ellipsis))
+                    return listTy(argAt(obj, 0));
                 error(e.span, "list index must be an integer");
                 return errTy();
             }
@@ -5225,6 +5244,8 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                 if (idx->is(TyK::Int)) return argAt(obj, 0);
                 if (idx->is(TyK::Range) && equal(argAt(idx, 0), intTy()))
                     return listTy(argAt(obj, 0));
+                if (idx->is(TyK::Slice) || idx->is(TyK::Ellipsis))
+                    return listTy(argAt(obj, 0));
                 error(e.span, "deque index must be an integer");
                 return errTy();
             }
@@ -5238,6 +5259,8 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
             if (obj->is(TyK::Str)) {
                 if (idx->is(TyK::Int)) return charTy();
                 if (idx->is(TyK::Range)) return strTy();
+                if (idx->is(TyK::Slice) || idx->is(TyK::Ellipsis))
+                    return strTy();
                 error(e.span, "string index must be an integer");
                 return errTy();
             }
@@ -5245,6 +5268,8 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                 obj->is(TyK::MemoryView)) {
                 if (idx->is(TyK::Int)) return intTy("UInt8");
                 if (idx->is(TyK::Range))
+                    return obj->is(TyK::Bytes) ? bytesTy() : byteArrayTy();
+                if (idx->is(TyK::Slice) || idx->is(TyK::Ellipsis))
                     return obj->is(TyK::Bytes) ? bytesTy() : byteArrayTy();
                 error(e.span, "bytes index must be an integer");
                 return errTy();

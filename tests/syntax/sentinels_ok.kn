@@ -1,0 +1,13 @@
+fn main() -> none {
+    xs = [0, 1, 2, 3, 4, 5, 6];
+    sl = make_slice(1, 6, 2);
+    assert_eq(xs[sl], [1, 3, 5]);
+    assert_eq(xs[slice(none, 4)], [0, 1, 2, 3]);
+    assert_eq("abcdef"[make_slice(1, 4)], "bcd");
+    assert_eq(type(sl), "slice");
+    assert_eq(repr(sl), "slice(1, 6, 2)");
+    assert(ellipsis == ellipsis);
+    assert_eq(type(ellipsis), "ellipsis");
+    assert_eq(repr(ellipsis), "...");
+    assert_eq([1, 2][ellipsis], [1, 2]);
+}

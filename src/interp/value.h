@@ -57,7 +57,7 @@ struct SqliteImpl {
 
 enum class VK {
     None, Bool, Int, Float, Rational, BigInt, Complex, Decimal, Str, Symbol, Bytes, ByteArray, View, Char,
-    List, Dict, Set, Tuple, Range, Deque, Counter,
+    List, Dict, Set, Tuple, Range, Slice, Ellipsis, Deque, Counter,
     Struct,                                   // by-value instance
     Heap, Weak,                               // `new` handles
     EnumV,                                    // enum variant w/ payload
@@ -133,6 +133,7 @@ struct Value {
     // range
     int64_t lo = 0, hi = 0, step = 1;
     bool inclusive = false;
+    bool sliceHasLo = false, sliceHasHi = false, sliceHasStep = false;
 
     // struct instance (copied by value)
     std::vector<std::pair<std::string, Value>> fields;
@@ -249,6 +250,13 @@ struct Value {
         Value x; x.k = VK::Range; x.lo = lo; x.hi = hi; x.inclusive = incl;
         return x;
     }
+    static Value sliceV(int64_t lo, bool hasLo, int64_t hi, bool hasHi,
+                        int64_t step, bool hasStep) {
+        Value x; x.k = VK::Slice; x.lo = lo; x.hi = hi; x.step = step;
+        x.sliceHasLo = hasLo; x.sliceHasHi = hasHi; x.sliceHasStep = hasStep;
+        return x;
+    }
+    static Value ellipsisV() { Value x; x.k = VK::Ellipsis; return x; }
     static Value structV(std::string name) {
         Value x; x.k = VK::Struct; x.typeName = std::move(name);
         return x;

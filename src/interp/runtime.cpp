@@ -387,6 +387,7 @@ static Value lockHeap(const Value& v);
 static size_t normIndex(int64_t len, int64_t idx);
 static Value sliceOf(const Value& obj, int64_t lo, int64_t hi, bool incl,
                      int64_t step);
+static Value sliceOfDescriptor(const Value& obj, const Value& descriptor);
 static bool valEq(const Value& a, const Value& b);
 static bool valLess(const Value& a, const Value& b);
 
@@ -1451,6 +1452,11 @@ std::string toStr(const Value& v) {
         case VK::Decimal: return decToString(v);
         case VK::Str:    return v.s;
         case VK::Symbol: return v.s;
+        case VK::Slice:
+            return "slice(" + (v.sliceHasLo ? std::to_string(v.lo) : "none") +
+                   ", " + (v.sliceHasHi ? std::to_string(v.hi) : "none") +
+                   ", " + (v.sliceHasStep ? std::to_string(v.step) : "none") + ")";
+        case VK::Ellipsis: return "ellipsis";
         case VK::Module: {
             // A module / type-reference value. `toStr` and `repr` would call
             // each other forever on this kind, so name it here (POWER_PLAN §3
@@ -1540,6 +1546,8 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active,
     switch (v.k) {
         case VK::Str: return "'" + escapeStr(v.s) + "'";
         case VK::Symbol: return ":" + v.s;
+        case VK::Slice: return toStr(v);
+        case VK::Ellipsis: return "...";
         case VK::Bytes: return escBytes(v.s);
         case VK::ByteArray: return "bytearray(" + escBytes(v.bstr ? *v.bstr : std::string()) + ")";
         case VK::View: return "memoryview(" + escBytes(bytesData(v)) + ")";
@@ -1675,6 +1683,8 @@ bool truthy(const Value& v) {
         case VK::Decimal: return v.mant != "0";
         case VK::Bytes:  return !v.s.empty();
         case VK::Symbol: return true;
+        case VK::Slice:
+        case VK::Ellipsis: return true;
         case VK::ByteArray: return v.bstr && !v.bstr->empty();
         case VK::View:   return v.vlen != 0;
         case VK::Deque:  return v.vec && !v.vec->empty();
@@ -1710,6 +1720,8 @@ static std::string typeName(const Value& v) {
         case VK::Decimal: return "decimal";
         case VK::Str:    return "string";
         case VK::Symbol: return "symbol";
+        case VK::Slice: return "slice";
+        case VK::Ellipsis: return "ellipsis";
         case VK::Bytes:  return "bytes";
         case VK::ByteArray: return "bytearray";
         case VK::View:   return "memoryview";
@@ -1756,6 +1768,8 @@ static std::string kindName(const Value& v) {
         case VK::Complex: return "complex";
         case VK::Str:    return "string";
         case VK::Symbol: return "symbol";
+        case VK::Slice: return "slice";
+        case VK::Ellipsis: return "ellipsis";
         case VK::Char:   return "char";
         case VK::Bytes:  return "bytes";
         case VK::ByteArray: return "bytearray";
@@ -3592,6 +3606,29 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
                                            return Value::rangeV(0, a[0].i, false);
                                        return Value::rangeV(a[0].i, a[1].i, false);
                                    });
+
+    auto makeSlice = [](std::vector<Value>& a) -> Value {
+        auto has = [](const Value& v) { return v.k != VK::None; };
+        auto asInt = [](const Value& v, const char* what) -> int64_t {
+            if (v.k != VK::Int) panicHere(std::string("slice ") + what + " must be an integer or none");
+            return v.i;
+        };
+        if (a.size() == 1)
+            return Value::sliceV(0, false, asInt(a[0], "stop"), true, 1, false);
+        if (a.size() == 2)
+            return Value::sliceV(has(a[0]) ? asInt(a[0], "start") : 0,
+                                 has(a[0]), has(a[1]) ? asInt(a[1], "stop") : 0,
+                                 has(a[1]), 1, false);
+        return Value::sliceV(a.size() > 0 && has(a[0]) ? asInt(a[0], "start") : 0,
+                             a.size() > 0 && has(a[0]),
+                             a.size() > 1 && has(a[1]) ? asInt(a[1], "stop") : 0,
+                             a.size() > 1 && has(a[1]),
+                             a.size() > 2 && has(a[2]) ? asInt(a[2], "step") : 1,
+                             a.size() > 2 && has(a[2]));
+    };
+    globals_->vars["slice"] = biFn({"start", "stop", "step"}, makeSlice);
+    globals_->vars["make_slice"] = biFn({"start", "stop", "step"}, makeSlice);
+    globals_->vars["ellipsis"] = Value::ellipsisV();
 
     globals_->vars["panic"] = biFn({"msg"}, [](std::vector<Value>& a) -> Value {
         panicHere(toStr(a[0]));
@@ -10814,6 +10851,8 @@ Value cv = eval(*e.lhs, env);
                 return sliceOf(obj, lo, hi, e.rhs->op == "..=", 1);
             }
             Value idx = eval(*e.rhs, env);
+            if (idx.k == VK::Slice) return sliceOfDescriptor(obj, idx);
+            if (idx.k == VK::Ellipsis) return obj;
             switch (obj.k) {
                 case VK::List:
                 case VK::Tuple:
@@ -10872,6 +10911,8 @@ Value cv = eval(*e.lhs, env);
                 return sliceOf(obj, lo, hi, e.rhs->op == "..=", 1);
             }
             Value idx = eval(*e.rhs, env);
+            if (idx.k == VK::Slice) return sliceOfDescriptor(obj, idx);
+            if (idx.k == VK::Ellipsis) return obj;
             switch (obj.k) {
                 case VK::List:
                 case VK::Tuple:
@@ -11369,6 +11410,14 @@ static size_t normIndex(int64_t len, int64_t idx) {
     if (idx < 0) idx += len;
     if (idx < 0 || idx >= len) panicHere("index out of range");
     return (size_t)idx;
+}
+
+static Value sliceOfDescriptor(const Value& obj, const Value& descriptor) {
+    if (descriptor.k != VK::Slice)
+        panicHere("expected a slice descriptor");
+    return sliceOf(obj, descriptor.sliceHasLo ? descriptor.lo : 0,
+                   descriptor.sliceHasHi ? descriptor.hi : -1, false,
+                   descriptor.sliceHasStep ? descriptor.step : 1);
 }
 
 static Value sliceOf(const Value& obj, int64_t lo, int64_t hi, bool incl,
@@ -14742,6 +14791,14 @@ static bool valEq(const Value& a, const Value& b) {
         case VK::Str:
         case VK::Bytes: return a.s == b.s;
         case VK::Symbol: return a.symbolId == b.symbolId;
+        case VK::Slice:
+            return a.sliceHasLo == b.sliceHasLo &&
+                   a.sliceHasHi == b.sliceHasHi &&
+                   a.sliceHasStep == b.sliceHasStep &&
+                   (!a.sliceHasLo || a.lo == b.lo) &&
+                   (!a.sliceHasHi || a.hi == b.hi) &&
+                   (!a.sliceHasStep || a.step == b.step);
+        case VK::Ellipsis: return true;
         case VK::List:
         case VK::Tuple:
         case VK::Set:

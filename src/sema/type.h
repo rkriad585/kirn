@@ -32,6 +32,8 @@ enum class TyK {
     Counter,    // args[0]=K (multiset)
     Chan,       // args[0]
     Range,      // args[0] elem
+    Slice,      // Python-style slice(start, stop, step) descriptor
+    Ellipsis,   // singleton multi-dimensional indexing sentinel
     Gen,        // generator/view: args[0] elem
     Tuple,      // args = items
     Fn,         // args = params, ret
@@ -117,6 +119,8 @@ inline TyP counterTy(TyP e = nullptr) {
 }
 inline TyP chanTy(TyP e)  { return Ty::one(TyK::Chan, std::move(e)); }
 inline TyP rangeTy(TyP e) { return Ty::one(TyK::Range, std::move(e)); }
+inline TyP sliceTy() { return Ty::named(TyK::Slice, "slice"); }
+inline TyP ellipsisTy() { return Ty::named(TyK::Ellipsis, "ellipsis"); }
 inline TyP genTy(TyP e)   { return Ty::one(TyK::Gen, std::move(e)); }
 inline TyP optTy(TyP i)   { return Ty::one(TyK::Opt, std::move(i)); }
 

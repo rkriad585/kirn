@@ -8399,6 +8399,81 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                 unsigned n = std::thread::hardware_concurrency();
                 return Value::integer(n ? (int64_t)n : 1);
             });
+        if (name == "disk_usage")
+            return biFn({"path"}, [](std::vector<Value>& a) -> Value {
+                std::error_code ec;
+                auto info = std::filesystem::space(toStr(a[0]), ec);
+                if (ec) panicHere("disk_usage '" + toStr(a[0]) + "': " + ec.message());
+                Value out = Value::dict();
+                dictPutInPlace(out, Value::str("total"), Value::integer((int64_t)info.capacity));
+                dictPutInPlace(out, Value::str("free"), Value::integer((int64_t)info.free));
+                dictPutInPlace(out, Value::str("available"), Value::integer((int64_t)info.available));
+                dictPutInPlace(out, Value::str("used"), Value::integer((int64_t)(info.capacity - info.free)));
+                return out;
+            });
+        if (name == "memory_info")
+            return biFn({}, [](std::vector<Value>&) -> Value {
+                uint64_t total = 0, available = 0, freeMem = 0;
+#ifdef _WIN32
+                MEMORYSTATUSEX status{};
+                status.dwLength = sizeof(status);
+                if (GlobalMemoryStatusEx(&status)) {
+                    total = status.ullTotalPhys;
+                    available = status.ullAvailPhys;
+                    freeMem = available;
+                }
+#else
+                std::ifstream mem("/proc/meminfo");
+                std::string key;
+                uint64_t value = 0;
+                std::string unit;
+                while (mem >> key >> value >> unit) {
+                    if (key == "MemTotal:") total = value * 1024;
+                    else if (key == "MemAvailable:") available = value * 1024;
+                    else if (key == "MemFree:") freeMem = value * 1024;
+                }
+                if (!available) available = freeMem;
+#endif
+                Value out = Value::dict();
+                dictPutInPlace(out, Value::str("total"), Value::integer((int64_t)total));
+                dictPutInPlace(out, Value::str("available"), Value::integer((int64_t)available));
+                dictPutInPlace(out, Value::str("free"), Value::integer((int64_t)freeMem));
+                dictPutInPlace(out, Value::str("used"), Value::integer((int64_t)(total > available ? total - available : 0)));
+                return out;
+            });
+        if (name == "uptime")
+            return biFn({}, [](std::vector<Value>&) -> Value {
+                double seconds = 0.0;
+#ifdef _WIN32
+                seconds = static_cast<double>(GetTickCount64()) / 1000.0;
+#else
+                std::ifstream up("/proc/uptime");
+                up >> seconds;
+#endif
+                return Value::floating(seconds);
+            });
+        if (name == "cpu_percent")
+            return biFn({"interval_ms"}, [](std::vector<Value>& a) -> Value {
+#ifndef _WIN32
+                auto sample = []() -> std::pair<uint64_t, uint64_t> {
+                    std::ifstream stat("/proc/stat");
+                    std::string cpu;
+                    uint64_t user = 0, nice = 0, system = 0, idle = 0, wait = 0;
+                    stat >> cpu >> user >> nice >> system >> idle >> wait;
+                    return {user + nice + system + idle + wait, idle + wait};
+                };
+                auto first = sample();
+                int64_t ms = a.empty() ? 0 : static_cast<int64_t>(a[0].k == VK::Float ? a[0].d : a[0].i);
+                if (ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+                auto second = sample();
+                uint64_t total = second.first - first.first;
+                uint64_t idle = second.second - first.second;
+                return Value::floating(total ? 100.0 * static_cast<double>(total - idle) / static_cast<double>(total) : 0.0);
+#else
+                (void)a;
+                return Value::floating(0.0);
+#endif
+            });
         if (name == "hostname")
             return biFn({}, [](std::vector<Value>&) -> Value {
                 char buf[256] = {};

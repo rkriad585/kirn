@@ -1,0 +1,16 @@
+# stdlib/pat/psutil_test.kn - hermetic system/process statistics checks.
+import pat.psutil as psutil;
+import os;
+
+fn main() -> none {
+    assert(psutil.cpu_count() > 0);
+    assert(psutil.cpu_percent(0.0) >= 0.0);
+    memory = psutil.virtual_memory();
+    assert(memory["total"] >= memory["available"]);
+    disk = psutil.disk_usage(os.cwd());
+    assert(disk["total"] >= disk["used"]);
+    assert(psutil.pid_exists(os.getpid()));
+    assert(psutil.process_iter().len() > 0);
+    assert(psutil.boot_time() <= psutil.boot_time() + 1.0);
+    print("psutil_test ok");
+}

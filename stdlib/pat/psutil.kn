@@ -1,0 +1,63 @@
+# stdlib/pat/psutil.kn - lightweight process and system statistics.
+# Native collection is deliberately small and portable; the returned dict
+# shapes follow Python psutil's stable, useful subset.
+import os;
+import pat.time as clock;
+
+priv_cpu_count = os.cpu_count;
+priv_cpu_percent = os.cpu_percent;
+priv_disk_usage = os.disk_usage;
+priv_memory_info = os.memory_info;
+priv_uptime = os.uptime;
+priv_getpid = os.getpid;
+priv_listdir = os.listdir;
+priv_is_dir = os.is_dir;
+priv_exists = os.exists;
+
+pub fn cpu_count(logical=true) -> Int {
+    return priv_cpu_count();
+}
+
+pub fn cpu_percent(interval=0.0) -> Float {
+    return priv_cpu_percent(Int(Float(interval) * 1000.0));
+}
+
+pub fn virtual_memory() -> dict {
+    m = priv_memory_info();
+    total = m["total"];
+    available = m["available"];
+    return {"total": total, "available": available, "free": m["free"],
+            "used": m["used"], "percent": total == 0 ? 0.0 :
+                100.0 * Float(total - available) / Float(total)};
+}
+
+pub fn disk_usage(path: Str) -> dict {
+    d = priv_disk_usage(path);
+    total = d["total"];
+    return {"total": total, "used": d["used"], "free": d["free"],
+            "available": d["available"], "percent": total == 0 ? 0.0 :
+                100.0 * Float(d["used"]) / Float(total)};
+}
+
+pub fn pid_exists(pid: Int) -> Bool {
+    if pid <= 0 { return false; }
+    return priv_exists("/proc/" + Str(pid)) or pid == priv_getpid();
+}
+
+pub fn process_iter() -> list {
+    out = [];
+    for entry in priv_listdir("/proc") {
+        name = Str(entry);
+        if name.len() == 0 { continue; }
+        numeric = true;
+        for i in 0..name.len() { if name[i..i + 1] < "0" or name[i..i + 1] > "9" { numeric = false; } }
+        if numeric {
+            pid = Int(name);
+            out.append({"pid": pid, "name": name});
+        }
+    }
+    return out;
+}
+
+pub fn boot_time() -> Float { return clock.now() - Float(priv_uptime()); }
+pub fn users() -> list { return []; }

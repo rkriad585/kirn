@@ -895,6 +895,9 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > prefixes, filtering, and default module-level helpers.
 > **6a `args` = `[DONE]`** with declarative specs, short/long options, inline values,
 > typed conversion, defaults, positional capture, and help text.
+> **6f `psutil` = `[DONE]`** with portable CPU count/sampling, memory and disk usage,
+> uptime/boot time, PID existence, and Linux process enumeration; unavailable platform
+> metrics return stable zero/empty values rather than failing module load.
 > **6g `sys` = `[DONE]`** with capture-safe argv, stream writes, exit, platform, version,
 > and max-int helpers over the native pseudo-module.
 > **7b `url` = `[DONE]`** with structured URL parsing, reconstruction, percent

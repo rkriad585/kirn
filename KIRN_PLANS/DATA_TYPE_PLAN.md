@@ -18,7 +18,8 @@ Existing structure to preserve: §3 unified target type model, §3.2 `bytes` uni
 
 **Status:** Comprehensive plan (research + phased implementation); generic struct
 constructor inference is now shipped for named field arguments, with bounds checked
-at the inferred call site.
+at the inferred call site. Generic struct type parameters also accept defaults in
+explicit type spellings and when constructor inference leaves a parameter unused.
 **Scope:** Add / enhance builtin _data types_ for Kirn by combining the best ideas from the four reference standard libraries: **Python** (`cpython-main`), **Go** (`go-master`), **Rust** (`rust-main`), and **Ruby** (`ruby-master`).
 **Deliverable:** 15+ phases, each with concrete Kirn code examples, native-substrate work where the current C++ runtime must grow, cross-type dependency reasoning, a test strategy, and an appendix catalogue of the reference-type research.
 

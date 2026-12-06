@@ -134,8 +134,10 @@ the inferred concrete argument at each call site using the existing
 `impl Trait for Type` conformance table. Generic aliases and explicit generic
 struct type spellings perform the same check. Named-field construction of generic
 structs now infers type arguments from field expressions and applies the same bound
-validation. Positional constructor inference, associated types, and a full
-obligation solver remain intentionally outside this incremental implementation.
+validation; generic struct parameters may also supply defaults, matching the
+existing function/alias behavior. Positional constructor inference, associated
+types, and a full obligation solver remain intentionally outside this incremental
+implementation.
 
 ### 3.4 Ownership / memory model
 

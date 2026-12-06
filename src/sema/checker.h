@@ -357,6 +357,7 @@ private:
     std::map<std::string, std::vector<std::string>> typeAliasParams_;
     std::map<std::string, std::vector<TyP>> typeAliasDefaults_;
     std::map<std::string, std::vector<TyP>> typeAliasBounds_;
+    std::map<std::string, std::vector<TyP>> structTypeDefaults_;
     std::map<std::string, std::vector<TyP>> structTypeBounds_;
     std::set<const ast::Type*> invalidBoundTypes_;
     std::set<std::pair<std::string, std::string>> impls_;   // trait -> struct

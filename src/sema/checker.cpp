@@ -1048,9 +1048,14 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
                     structFields_[st.get()] = std::move(fts);
                     auto& bounds = structTypeBounds_[st->name];
                     bounds.clear();
-                    for (const auto& tp : st->typeParams)
+                    auto& defaults = structTypeDefaults_[st->name];
+                    defaults.clear();
+                    for (const auto& tp : st->typeParams) {
+                        defaults.push_back(tp.def ? resolveType(tp.def)
+                                                  : nullptr);
                         bounds.push_back(tp.bound ? resolveType(tp.bound)
                                                   : nullptr);
+                    }
                 }
                 if (scope_->declare(sym))
                     error(st->span.line, st->span.col,
@@ -1591,7 +1596,19 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             // nominal user types
             if (structs_.count(n)) {
                 std::vector<TyP> args;
-                for (const auto& g : t->generics) args.push_back(resolveType(g));
+                const size_t paramCount = structDecls_.count(n)
+                    ? structDecls_.at(n)->typeParams.size() : t->generics.size();
+                auto defaultsIt = structTypeDefaults_.find(n);
+                for (size_t i = 0; i < paramCount; ++i) {
+                    if (i < t->generics.size())
+                        args.push_back(resolveType(t->generics[i]));
+                    else if (defaultsIt != structTypeDefaults_.end() &&
+                             i < defaultsIt->second.size() &&
+                             defaultsIt->second[i])
+                        args.push_back(defaultsIt->second[i]);
+                    else
+                        args.push_back(unkTy());
+                }
                 auto boundsIt = structTypeBounds_.find(n);
                 if (boundsIt != structTypeBounds_.end()) {
                     for (size_t i = 0; i < args.size() && i < boundsIt->second.size(); ++i)
@@ -6321,9 +6338,19 @@ TyP Checker::checkCall(const ast::Expr& e) {
             }
             std::vector<TyP> args;
             args.reserve(sym->typeParams.size());
-            for (const auto& name : sym->typeParams) {
+            for (size_t index = 0; index < sym->typeParams.size(); ++index) {
+                const auto& name = sym->typeParams[index];
                 auto it = inferred.find(name);
-                args.push_back(it == inferred.end() ? unkTy() : it->second);
+                if (it != inferred.end()) {
+                    args.push_back(it->second);
+                    continue;
+                }
+                auto defaults = structTypeDefaults_.find(sym->name);
+                if (defaults != structTypeDefaults_.end() &&
+                    index < defaults->second.size() && defaults->second[index])
+                    args.push_back(defaults->second[index]);
+                else
+                    args.push_back(unkTy());
             }
             if (args.empty()) return lookupNominal(TyK::Struct, sym->name);
             for (size_t i = 0; i < args.size(); ++i) {

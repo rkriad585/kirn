@@ -1,0 +1,10 @@
+struct Pair[A, B = Str] {
+    first: A;
+    second: B = "default";
+}
+
+fn accept(value: Pair[Int]) -> none { print(value.second); }
+
+fn main() -> none {
+    accept(Pair(first: 7));
+}

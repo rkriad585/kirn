@@ -895,6 +895,11 @@ variants`, protocol dispatch) is new.
 **Must Follow:** The reflect output must be machine-consumable (AI-first — LSP/tooling reads the same tables this plan documents).
 **Important Note:** Dispatch stays structural (`__len__`/`__iter__`/`__eq__`), not a nominal class graph; `any`/`dynamic` method lookup is formalized here.
 
+**Status update:** `reflect.type_info(value)` now returns a machine-readable dictionary
+containing `kind`, `name`, `generic_params`, `generic_args`, `fields`, `methods`, and
+`variants` for struct and enum values, while retaining stable empty collections for
+other value kinds.
+
 > Reference: go — `reflect`; ruby — `object.c` meta; rust — `Any`/`type_name`.
 
 _Goal:_ Powerful introspection and protocol-based dispatch (Python `type`/`__dunder__`, Go `reflect`, Rust trait objects/`Any`, Ruby `Object`/`Module` meta).

@@ -6907,6 +6907,109 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
             return biFn({"x"}, [](std::vector<Value>& a) -> Value {
                 return Value::str(a.empty() ? "none" : kindName(a[0]));
             });
+        if (name == "type_info")
+            return biFn({"x"}, [this](std::vector<Value>& a) -> Value {
+                Value out = Value::dict();
+                if (a.empty()) return out;
+                const Value& x = a[0];
+                const std::string tn = typeRefName(x);
+                auto put = [&](const std::string& key, Value value) {
+                    out.map->push_back({Value::str(key), std::move(value)});
+                };
+                auto strings = [](const std::vector<std::string>& xs) {
+                    std::vector<Value> out;
+                    for (const auto& s : xs) out.push_back(Value::str(s));
+                    return Value::list(std::move(out));
+                };
+                put("kind", Value::str(kindName(x)));
+                put("name", Value::str(tn));
+                put("generic_params", Value::list());
+                put("generic_args", Value::list());
+                put("fields", Value::dict());
+                put("methods", Value::list());
+                put("variants", Value::list());
+
+                auto setAt = [&](const std::string& key, Value value) {
+                    for (auto& kv : *out.map)
+                        if (kv.first.k == VK::Str && kv.first.s == key) {
+                            kv.second = std::move(value);
+                            return;
+                        }
+                };
+                if (auto si = structs_.find(tn); si != structs_.end()) {
+                    const ast::Stmt& st = *si->second;
+                    std::vector<std::string> params;
+                    for (const auto& tp : st.typeParams) params.push_back(tp.name);
+                    setAt("generic_params", strings(params));
+
+                    Value fields = Value::dict();
+                    const std::vector<std::pair<std::string, Value>>* actual = nullptr;
+                    if (x.k == VK::Struct) actual = &x.fields;
+                    else if (x.k == VK::Heap && x.heap) actual = &x.heap->fields;
+                    for (const auto& fd : st.fields) {
+                        std::string ft = fd.type ? typeBaseName(*fd.type) : "";
+                        if (actual)
+                            for (const auto& f : *actual)
+                                if (f.first == fd.name) { ft = typeName(f.second); break; }
+                        fields.map->push_back({Value::str(fd.name), Value::str(ft)});
+                    }
+                    setAt("fields", std::move(fields));
+                    std::vector<std::string> methods;
+                    for (const auto& body : st.body)
+                        if (body->kind == ast::StKind::FuncDef)
+                            methods.push_back(body->name);
+                    setAt("methods", strings(methods));
+                    std::vector<std::string> actualArgs;
+                    for (const auto& tp : st.typeParams) {
+                        std::string arg = "";
+                        for (const auto& fd : st.fields)
+                            if (fd.type && fd.type->kind == ast::TyKind::Name &&
+                                fd.type->name == tp.name && actual)
+                                for (const auto& f : *actual)
+                                    if (f.first == fd.name) arg = typeName(f.second);
+                        actualArgs.push_back(arg.empty() ? "unknown" : arg);
+                    }
+                    setAt("generic_args", strings(actualArgs));
+                }
+                if (auto ei = enums_.find(tn); ei != enums_.end()) {
+                    const ast::Stmt& st = *ei->second;
+                    std::vector<std::string> params;
+                    for (const auto& tp : st.typeParams) params.push_back(tp.name);
+                    setAt("generic_params", strings(params));
+                    std::vector<std::string> variants;
+                    for (const auto& v : st.variants) variants.push_back(v.name);
+                    setAt("variants", strings(variants));
+                    std::vector<std::string> actualArgs;
+                    for (const auto& tp : st.typeParams) {
+                        std::string arg;
+                        if (x.k == VK::EnumV)
+                            for (const auto& v : st.variants) if (v.name == x.variant)
+                                for (size_t i = 0; i < v.payload.size(); ++i)
+                                    if (v.payload[i].type &&
+                                        v.payload[i].type->kind == ast::TyKind::Name &&
+                                        v.payload[i].type->name == tp.name &&
+                                        i < x.payload.size())
+                                        arg = typeName(x.payload[i]);
+                        actualArgs.push_back(arg.empty() ? "unknown" : arg);
+                    }
+                    setAt("generic_args", strings(actualArgs));
+                    if (x.k == VK::EnumV) {
+                        for (const auto& v : st.variants) if (v.name == x.variant) {
+                            Value fields = Value::dict();
+                            for (size_t i = 0; i < v.payload.size(); ++i) {
+                                std::string ft = v.payload[i].type
+                                    ? typeBaseName(*v.payload[i].type) : "";
+                                if (i < x.payload.size()) ft = typeName(x.payload[i]);
+                                fields.map->push_back({Value::str(v.payload[i].name),
+                                                       Value::str(ft)});
+                            }
+                            setAt("fields", std::move(fields));
+                            break;
+                        }
+                    }
+                }
+                return out;
+            });
         if (name == "fields")
             return biFn({"x"}, [](std::vector<Value>& a) -> Value {
                 Value out = Value::dict();

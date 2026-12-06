@@ -1,0 +1,19 @@
+import reflect;
+
+struct Box[T] { value: T; }
+enum Maybe[T] { Some(value: T); None; }
+
+fn main() -> none {
+    box_info = reflect.type_info(Box(value: 7));
+    assert_eq(box_info["kind"], "struct");
+    assert_eq(box_info["name"], "Box");
+    assert_eq(box_info["generic_params"][0], "T");
+    assert_eq(box_info["generic_args"][0], "int");
+    assert_eq(box_info["fields"]["value"], "int");
+
+    enum_info = reflect.type_info(Maybe.Some(value: "ok"));
+    assert_eq(enum_info["kind"], "enum");
+    assert_eq(enum_info["variants"][0], "Some");
+    assert_eq(enum_info["generic_args"][0], "string");
+    assert_eq(enum_info["fields"]["value"], "string");
+}

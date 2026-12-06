@@ -140,6 +140,8 @@ types, and a full obligation solver remain intentionally outside this incrementa
 implementation; instantiated struct fields and method signatures now substitute
 their concrete arguments at member use sites. Generic enum defaults, constructor
 inference, bounds, and variant payload substitution now follow the same model.
+Reflection also exposes a structured `reflect.type_info` descriptor for nominal
+values, including generic metadata and enum variants.
 
 ### 3.4 Ownership / memory model
 

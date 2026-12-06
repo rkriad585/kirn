@@ -1,0 +1,7 @@
+# expect: duplicate rest pattern
+fn main() -> none {
+    match [1, 2, 3] {
+        case [head, ..middle, ..tail] { print(head, middle, tail); }
+        otherwise { print("no"); }
+    }
+}

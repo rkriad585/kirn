@@ -950,8 +950,10 @@ Character range bindings now accept the planned `name in 'a'..='z'` spelling,
 covered by `tests/syntax/pattern_char_range_ok.kn`.
 The dereference spelling `*pattern` is accepted alongside transparent `&pattern`
 reference patterns, covered by `tests/syntax/pattern_deref_ok.kn`.
-The complete phase matrix is `examples/44_patterns.kn`; the malformed named
-field case is covered by `tests/syntax/pattern_struct_bad_err.kn`.
+The complete phase matrix is `examples/44_patterns.kn`; malformed named fields
+and duplicate slice/tuple rest markers are covered by
+`tests/syntax/pattern_struct_bad_err.kn` and
+`tests/syntax/pattern_duplicate_rest_err.kn`.
 
 **Goal:** close the pattern gaps from `docs/FEATURE_GAP_ANALYSIS.md §3.2`, making `match`/`when`
 comprehensive.

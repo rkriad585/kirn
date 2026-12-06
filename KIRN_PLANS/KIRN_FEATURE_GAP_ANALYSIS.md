@@ -89,8 +89,8 @@ also compiled ahead-of-time to a self-contained native binary (GNU toolchain,
 | labeled `break`/`continue`         | ✅                 | `'label: loop`          | **NEW** ✅                           | done        |
 | pattern bindings `@`               | ✗                  | ✅                      | **NEW** ✅                           | done        |
 | or-patterns `a                     | b`                 | ✗                       | ✅                                   | **NEW** ✅  | done |
-| slice patterns `[a,b,..]`          | ✗                  | ✅                      | ✗                                    | medium      |
-| `..` rest in patterns              | ✗                  | ✅                      | ✗                                    | medium      |
+| slice patterns `[a,b,..]`          | ✗                  | ✅                      | ✅                                    | done        |
+| `..` rest in patterns              | ✗                  | ✅                      | ✅                                    | done        |
 | range/`..=` patterns               | ✗                  | ✅                      | ✅                                   | done        |
 | `@`-combined ranges `n @ 1..=5`    | ✗                  | ✅                      | **NEW** ✅                           | done        |
 | closures / lambdas                 | ✅                 | ✅                      | ✅ `(x) => e`                        | done        |
@@ -114,13 +114,10 @@ also compiled ahead-of-time to a self-contained native binary (GNU toolchain,
 Rust `PatKind`: `Wild, Ident, Struct, TupleStruct, Or, Path, Tuple, Box, Deref,
 Ref, Expr, Range, Slice, Rest, Never, Guard, Paren`.
 
-Kirn now covers: Wild, Ident(bind), Ctor(struct/enum), Or, Tuple, Range,
-Literal(expr-path), Guard(always via `if`), Paren(group). Remaining gaps:
-
-- **Slice patterns** `[a, b, ..rest]` — for `case [x, y]` destructuring lists.
-- **Rest `..`** inside tuples/lists.
-- **`Ref` / `&` patterns** — borrow a matched value.
-- Nested `@` on any sub-pattern (only binding-first supported today).
+Kirn now covers: Wild, Ident(bind), Ctor(struct/enum), Or, Tuple, Slice/Rest,
+Range, Literal(expr-path), Ref/Deref, Guard, Never, and Paren/group patterns.
+The slice implementation supports leading, middle, and trailing rest captures;
+the parser rejects duplicate rest markers. No gaps remain in this pattern subset.
 
 ### 3.3 Type-system roadmap
 

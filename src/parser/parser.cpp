@@ -1878,6 +1878,11 @@ ast::PatP Parser::parseCtorOrBind() {
             if (atPunct(",")) { advance(); continue; }
 // rest: `..` [name]
             if (atOp("..")) {
+                if (sl->hasRest) {
+                    diags_.report(cur().line, cur().col,
+                                  "duplicate rest pattern");
+                    throw Abort("pattern");
+                }
                 advance();
                 sl->hasRest = true;                       // even unnamed `..`
                 sl->restIndex = sl->elems.size();
@@ -1929,6 +1934,11 @@ ast::PatP Parser::parseCtorOrBind() {
                 advance();
                 if (atPunct(")")) break;
                 if (atOp("..")) {                       // rest in tuple
+                    if (tup->hasRest) {
+                        diags_.report(cur().line, cur().col,
+                                      "duplicate rest pattern");
+                        throw Abort("pattern");
+                    }
                     advance();
                     tup->hasRest = true;
                     tup->restIndex = tup->elems.size();

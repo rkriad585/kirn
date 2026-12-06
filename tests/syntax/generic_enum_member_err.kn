@@ -1,0 +1,8 @@
+# expect: expects Int64, got Str
+enum Maybe[T] { Some(value: T); }
+
+fn needs_int(value: Int) -> Int { return value; }
+
+fn main() -> none {
+    needs_int(Maybe.Some(value: "wrong").value);
+}

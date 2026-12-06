@@ -138,7 +138,8 @@ validation; generic struct parameters may also supply defaults, matching the
 existing function/alias behavior. Positional constructor inference, associated
 types, and a full obligation solver remain intentionally outside this incremental
 implementation; instantiated struct fields and method signatures now substitute
-their concrete arguments at member use sites.
+their concrete arguments at member use sites. Generic enum defaults, constructor
+inference, bounds, and variant payload substitution now follow the same model.
 
 ### 3.4 Ownership / memory model
 

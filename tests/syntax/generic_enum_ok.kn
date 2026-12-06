@@ -1,0 +1,8 @@
+enum Maybe[T = Str] {
+    Some(value: T);
+    None;
+}
+
+fn main() -> none {
+    assert_eq(Maybe.Some(value: "ok").value.len(), 2);
+}

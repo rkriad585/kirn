@@ -1,0 +1,7 @@
+# expect: type argument for enum 'Maybe' does not satisfy its bound
+trait Hashable { fn hash(self) -> Int; }
+enum Maybe[T is Hashable] { Some(value: T); }
+
+fn main() -> none {
+    Maybe.Some(value: 42);
+}

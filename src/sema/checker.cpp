@@ -1090,8 +1090,23 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
                 auto sym = std::make_shared<Symbol>();
                 sym->kind = SymK::EnumName;
                 sym->name = st->name;
+                for (const auto& tp : st->typeParams)
+                    sym->typeParams.push_back(tp.name);
                 enums_[st->name] = sym;
                 enumDecls_[st->name] = st.get();
+                {
+                    TvGuard tv(typeVars_, st->typeParams);
+                    auto& defaults = enumTypeDefaults_[st->name];
+                    auto& bounds = enumTypeBounds_[st->name];
+                    defaults.clear();
+                    bounds.clear();
+                    for (const auto& tp : st->typeParams) {
+                        defaults.push_back(tp.def ? resolveType(tp.def)
+                                                  : nullptr);
+                        bounds.push_back(tp.bound ? resolveType(tp.bound)
+                                                  : nullptr);
+                    }
+                }
                 if (scope_->declare(sym))
                     error(st->span.line, st->span.col,
                           "duplicate definition of '" + st->name + "'");
@@ -1633,7 +1648,29 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             }
             if (enums_.count(n)) {
                 std::vector<TyP> args;
-                for (const auto& g : t->generics) args.push_back(resolveType(g));
+                const size_t paramCount = enumDecls_.count(n)
+                    ? enumDecls_.at(n)->typeParams.size() : t->generics.size();
+                auto defaultsIt = enumTypeDefaults_.find(n);
+                for (size_t i = 0; i < paramCount; ++i) {
+                    if (i < t->generics.size())
+                        args.push_back(resolveType(t->generics[i]));
+                    else if (defaultsIt != enumTypeDefaults_.end() &&
+                             i < defaultsIt->second.size() &&
+                             defaultsIt->second[i])
+                        args.push_back(defaultsIt->second[i]);
+                    else
+                        args.push_back(unkTy());
+                }
+                auto boundsIt = enumTypeBounds_.find(n);
+                for (size_t i = 0; i < args.size() &&
+                                   boundsIt != enumTypeBounds_.end() &&
+                                   i < boundsIt->second.size(); ++i)
+                    if (boundsIt->second[i] && !dynish(args[i]) &&
+                        !assignable(args[i], boundsIt->second[i]) &&
+                        invalidBoundTypes_.insert(t.get()).second)
+                        error(t->span.line, t->span.col,
+                              "type argument for enum '" + n +
+                                  "' does not satisfy its bound");
                 return nominalWithArgs(TyK::EnumName, n, std::move(args));
             }
             if (traits_.count(n)) {
@@ -5796,6 +5833,12 @@ TyP Checker::memberAccess(const TyP& obj, const std::string& name,
 
     if (obj->is(TyK::EnumVal)) {
         if (name == "source" || name == "backtrace") return unkTy();
+        std::map<std::string, TyP> activ;
+        auto eit = enums_.find(obj->name);
+        if (eit != enums_.end())
+            for (size_t i = 0; i < eit->second->typeParams.size() &&
+                               i < obj->args.size(); ++i)
+                activ[eit->second->typeParams[i]] = obj->args[i];
         for (const auto& imp : impls_) {
             if (imp.second != obj->name) continue;
             auto ti = traits_.find(imp.first);
@@ -5807,7 +5850,8 @@ TyP Checker::memberAccess(const TyP& obj, const std::string& name,
         Symbol* es = scope_->find(obj->variant);
         if (es && es->kind == SymK::EnumVariant)
             for (const auto& p : es->payloads)
-                if (p.first == name) return p.second;
+                if (p.first == name)
+                    return substGeneric(p.second, activ, line, col);
         if (!nilSafe)
             error(line, col, "enum value has no field '" + name + "'");
         return miss();
@@ -5827,6 +5871,7 @@ TyP Checker::memberAccess(const TyP& obj, const std::string& name,
             et->k = TyK::EnumVal;
             et->name = obj->name;
             et->variant = name;
+            et->args = obj->args;
             return et;
         }
         if (!nilSafe)
@@ -6036,19 +6081,82 @@ TyP Checker::checkEnumCtorCall(const Symbol* vs,
                                const std::vector<ast::CallArg>& args) {
     std::map<std::string, TyP> payloads;
     for (const auto& p : vs->payloads) payloads[p.first] = p.second;
+    std::map<std::string, TyP> inferred;
+    const Symbol* es = nullptr;
+    auto eit = enums_.find(vs->enumOf);
+    if (eit != enums_.end()) es = eit->second.get();
+    auto infer = [&](const auto& self, const TyP& formal,
+                     const TyP& actual) -> void {
+        if (!formal || !actual || dynish(actual)) return;
+        if (formal->is(TyK::TypeVar)) {
+            auto it = inferred.find(formal->name);
+            if (it == inferred.end()) inferred[formal->name] = actual;
+            else if (!assignable(actual, it->second) &&
+                     !assignable(it->second, actual))
+                inferred[formal->name] = unkTy();
+            return;
+        }
+        if (formal->k != actual->k) return;
+        for (size_t i = 0; i < formal->args.size() &&
+                            i < actual->args.size(); ++i)
+            self(self, formal->args[i], actual->args[i]);
+        if (formal->inner && actual->inner)
+            self(self, formal->inner, actual->inner);
+    };
     for (const auto& a : args) {
         TyP at = checkExpr(*a.value);
         if (!a.name.empty()) {
             auto pit = payloads.find(a.name);
-            if (pit != payloads.end() && !assignable(at, pit->second))
-                error(a.value->span.line, a.value->span.col,
-                      "payload '" + a.name + "' mismatch");
+            if (pit != payloads.end()) {
+                infer(infer, pit->second, at);
+                TyP expected = substGeneric(pit->second, inferred,
+                                            a.value->span.line,
+                                            a.value->span.col);
+                if (!assignable(at, expected))
+                    error(a.value->span.line, a.value->span.col,
+                          "payload '" + a.name + "' expects " +
+                              toString(*expected) + ", got " +
+                              toString(*at));
+            }
         }
     }
     auto vt = std::shared_ptr<Ty>(new Ty());
     vt->k = TyK::EnumVal;
     vt->name = vs->enumOf;
     vt->variant = vs->name;
+    if (es) {
+        for (size_t i = 0; i < es->typeParams.size(); ++i) {
+            auto it = inferred.find(es->typeParams[i]);
+            if (it != inferred.end()) {
+                vt->args.push_back(it->second);
+                continue;
+            }
+            auto defaults = enumTypeDefaults_.find(es->name);
+            if (defaults != enumTypeDefaults_.end() &&
+                i < defaults->second.size() && defaults->second[i])
+                vt->args.push_back(defaults->second[i]);
+            else
+                vt->args.push_back(unkTy());
+        }
+        auto bounds = enumTypeBounds_.find(es->name);
+        uint32_t boundLine = args.empty() ? vs->declLine :
+            args.front().value->span.line;
+        uint32_t boundCol = args.empty() ? vs->declCol :
+            args.front().value->span.col;
+        auto decl = enumDecls_.find(es->name);
+        if (boundLine == 0 && decl != enumDecls_.end()) {
+            boundLine = decl->second->span.line;
+            boundCol = decl->second->span.col;
+        }
+        for (size_t i = 0; i < vt->args.size() &&
+                           bounds != enumTypeBounds_.end() &&
+                           i < bounds->second.size(); ++i)
+            if (bounds->second[i] && !dynish(vt->args[i]) &&
+                !assignable(vt->args[i], bounds->second[i]))
+                error(boundLine, boundCol,
+                      "type argument for enum '" + es->name +
+                          "' does not satisfy its bound");
+    }
     return vt;
 }
 

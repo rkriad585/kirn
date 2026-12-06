@@ -22,6 +22,8 @@ at the inferred call site. Generic struct type parameters also accept defaults i
 explicit type spellings and when constructor inference leaves a parameter unused.
 Instantiated generic struct fields and inherent method signatures substitute those
 arguments on member access and calls.
+Generic enum declarations now retain defaults and bounds; variant constructors infer
+their payload type arguments and substitute them when reading variant payloads.
 **Scope:** Add / enhance builtin _data types_ for Kirn by combining the best ideas from the four reference standard libraries: **Python** (`cpython-main`), **Go** (`go-master`), **Rust** (`rust-main`), and **Ruby** (`ruby-master`).
 **Deliverable:** 15+ phases, each with concrete Kirn code examples, native-substrate work where the current C++ runtime must grow, cross-type dependency reasoning, a test strategy, and an appendix catalogue of the reference-type research.
 

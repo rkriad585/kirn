@@ -765,7 +765,7 @@ Deviations / not shipped (documented):
 
 - **`Error` is the type-erased top type, not a nominal struct** — a nominal would make every `.chain()`/`.context()` call a _"struct has no field"_ error (member access only sees registered structs). Dynamic errors are still identified at runtime by `isErrorStruct`.
 - **The prelude namespace `async` (`Task`, `oneshot`, `broadcast`, `watch`) is not implemented**: `async` is a hard keyword and cannot name a namespace (Phase 2 precedent). The equivalents are reachable as plain names (`chan`, `spawn`, …) instead.
-- **`pat.sync`, `toml`, `yaml`, `cbor` are not shipped** (only `pat.json` plus the native sync primitives); §6's stdlib-breadth row remains open. The `sync`/`reflect` roots are registered but their module files do not exist yet — a reference now fails with a normal module-not-found instead of a runtime panic.
+- **Historical note superseded:** `pat.sync`, `pat.toml`, `pat.yaml`, and `pat.cbor` are now shipped as Kirn modules with focused tests. The authoritative implementations are `stdlib/pat/sync.kn`, `toml.kn`, `yaml.kn`, and `cbor.kn`; the corresponding tests pass in the stdlib gate. Native `sync` primitives remain available underneath the facade.
 - **`Result` without type args carries no payload type** — `Result[T]` is the form to use.
 - **`ok(x)`/`err(x)` _are_ expressions now** — this supersedes the Phase 5 front-end note above.
 - **`kirn run` on a library still exits through the runtime's `panic: no main() defined`** rather than a tailored _"this project has no `fn main`"_ fix-it.

@@ -1,0 +1,5 @@
+# expect: slice assignment requires a list target
+fn main() -> none {
+    var text: Str = "abc";
+    text[0:1] = ["x"];
+}

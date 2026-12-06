@@ -3244,6 +3244,33 @@ void Checker::assignTarget(const ast::Expr& tgt, const TyP& vt, bool multi) {
             }
             break;
         }
+        case ExKind::Slice: {
+            TyP bt = tgt.lhs ? checkExpr(*tgt.lhs) : unkTy();
+            for (const auto& bound : tgt.elems)
+                if (bound) {
+                    TyP boundTy = checkExpr(*bound);
+                    requireIntish(boundTy, "slice bound", bound->span.line,
+                                  bound->span.col);
+                }
+            if (bt && !bt->is(TyK::List) && !dynish(bt))
+                error(tgt.span, "slice assignment requires a list target");
+            if (vt && !vt->is(TyK::List) && !dynish(vt))
+                error(tgt.span, "slice assignment requires a list value");
+            if (bt && bt->is(TyK::List) && vt && vt->is(TyK::List) &&
+                !assignable(argAt(vt, 0), argAt(bt, 0)))
+                error(tgt.span,
+                      "slice value element type " + toString(*argAt(vt, 0)) +
+                          " is not assignable to " + toString(*argAt(bt, 0)));
+            if (tgt.elems.size() > 2 && tgt.elems[2]) {
+                TyP step = checkExpr(*tgt.elems[2]);
+                requireIntish(step, "slice step", tgt.elems[2]->span.line,
+                              tgt.elems[2]->span.col);
+                if (tgt.elems[2]->kind == ExKind::Int &&
+                    tgt.elems[2]->text != "1")
+                    error(tgt.span, "slice assignment requires step 1");
+            }
+            break;
+        }
         case ExKind::Unary: {
             if (tgt.op != "*" || !tgt.rhs) {
                 checkExpr(tgt);

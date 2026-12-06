@@ -16040,6 +16040,42 @@ void Interpreter::assignTo(const Expr& target, Value v, Env env) {
             }
         }
 
+        case ast::ExKind::Slice: {
+            if (!target.lhs) panicHere("invalid slice assignment target");
+            if (target.elems.size() > 2 && target.elems[2]) {
+                Value step = eval(*target.elems[2], env);
+                if (step.i != 1) panicHere("slice assignment requires step 1");
+            }
+            if (v.k != VK::List)
+                panicHere("slice assignment requires a list value");
+
+            Value* base = lvaluePtr(*target.lhs, env);
+            if (!base) panicHere("slice assignment target is not mutable");
+            if (base->k == VK::Weak) *base = lockHeap(*base);
+            if (base->k != VK::List)
+                panicHere("slice assignment requires a list target");
+
+            const int64_t len = static_cast<int64_t>(base->vec->size());
+            int64_t lo = 0;
+            int64_t hi = len;
+            if (!target.elems.empty() && target.elems[0])
+                lo = eval(*target.elems[0], env).i;
+            if (target.elems.size() > 1 && target.elems[1])
+                hi = eval(*target.elems[1], env).i;
+            if (lo < 0) lo += len;
+            if (hi < 0) hi += len;
+            lo = std::clamp<int64_t>(lo, 0, len);
+            hi = std::clamp<int64_t>(hi, 0, len);
+            if (hi < lo) hi = lo;
+            auto first = base->vec->begin() + lo;
+            auto last = base->vec->begin() + hi;
+            std::vector<Value> replacement = *v.vec;
+            base->vec->erase(first, last);
+            base->vec->insert(base->vec->begin() + lo, replacement.begin(),
+                              replacement.end());
+            return;
+        }
+
         case ast::ExKind::Member: {
             // resolve the BASE as an lvalue so mutations land in the stored
             // struct/heap object itself (value semantics preserved)

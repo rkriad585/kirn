@@ -1,0 +1,12 @@
+# SP-9: list slice assignment replaces a range in place, including resizing.
+fn main() -> none {
+    var xs = [1, 2, 3, 4, 5];
+    xs[1:4] = [8, 9];
+    xs[:1] = [0, -1];
+    xs[4:] = [7, 6, 5];
+    assert_eq(xs, [0, -1, 8, 9, 7, 6, 5]);
+    var same = [1, 2, 3];
+    same[1:2] = same;
+    assert_eq(same, [1, 1, 2, 3, 3]);
+    print("slice_assignment_ok");
+}

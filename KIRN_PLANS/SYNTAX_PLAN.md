@@ -683,9 +683,10 @@ print(Str(doubled), BigInt(big[0]));
 
 ## Phase SP-9 — Collection & Comprehension Power-Up (Python/Go ergonomics)
 
-**Status: COMPLETE (2026-12-04).** Splat/unpacking, dict/set comprehensions,
-generator forms, collection method views, negative indexing, and stepped ranges
-are implemented and covered by syntax/runtime parity tests. The final increment
+**Status: COMPLETE (2026-12-06).** Splat/unpacking, dict/set comprehensions,
+generator forms, collection method views, negative indexing, list slice
+assignment, and stepped ranges are implemented and covered by syntax/runtime
+parity tests. The final increment
 adds the canonical `start..end step stride` spelling through the checker, tree
 interpreter, VM iterator, membership, and length paths.
 

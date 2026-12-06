@@ -3070,7 +3070,7 @@ std::string ensureRunner() {
     // The runtime library is also used by the cold runner.  CMake carries
     // these imported targets for kirn_interp, but the lazy standalone build
     // has its own command line and must carry the same transitive contract.
-    r << " -lcrypto -lz -lsqlite3 -ldl";
+    r << " -lssl -lcrypto -lz -lsqlite3 -ldl";
     writeFile((fs::path(binDir) / "kirnrt.rsp").generic_string(), r.str());
     cmd = "cd . && \"" + cxx + "\" @\"" +
           (fs::path(binDir) / "kirnrt.rsp").generic_string() + "\"";
@@ -4091,7 +4091,7 @@ int buildProgram(const std::string& name, const std::string& version,
                 fast << " -L\"" << fs::absolute(binRoot).generic_string() << "\""
                      << " -lkirn_interp -lkirn_vm -lkirn_sema -lkirn_parser"
                      << " -lkirn_ast -lkirn_lex -lkirn_prepro -lkirn_ffi"
-                     << " -pthread -lcrypto -lz -lsqlite3 -ldl";
+                     << " -pthread -lssl -lcrypto -lz -lsqlite3 -ldl";
             }
             appendForeignGnu(fast);
         }
@@ -4259,7 +4259,7 @@ int buildProgram(const std::string& name, const std::string& version,
             if (ti && ti->isWindows)
                 r << " -lws2_32";
             else
-                r << " -pthread -lcrypto -lz -lsqlite3 -ldl";
+                r << " -pthread -lssl -lcrypto -lz -lsqlite3 -ldl";
             appendForeignGnu(r);
             writeFile(rsp, r.str());
         }

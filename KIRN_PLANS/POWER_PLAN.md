@@ -1653,13 +1653,15 @@ The authoritative shipped surface now includes:
   backtraces/source accessors/conversions, and the canonical `kirn.toml` /
   `kirn.lock` project names.
 
-The remaining active queue is intentionally narrower: a work-stealing async
-scheduler, nominal `Instant`/`Duration` and `Elapsed` values, cancellation of
-blocking I/O/process operations, formal async I/O traits and owned split
-halves, full serde trait/derive code generation, true in-place parallel
-mutation, and the still-limited `@[par]` decorator forms. Subsequent phases
-must address those items or document a verified language-model constraint;
-superseded historical bullets are not pending tasks.
+The historical queue above is now closed. Later implementation updates in this
+file verify the work-stealing scheduler, nominal `Instant`/`Duration` and
+`Elapsed` values, cancellation-aware filesystem/process/network operations,
+formal async I/O traits and owned halves, serde dispatch and derive behavior,
+in-place parallel mutation, and the supported `@[par]` decorator forms.
+Those updates supersede the older queue rather than leaving duplicate pending
+tasks. Remaining differences are documented language-model constraints in the
+authoritative completion audit below; external hosted-platform and ecosystem
+adoption evidence is tracked by the release/adoption plans, not this queue.
 
 ### Update (2026-10-28) — Cancellation-safe interval ticks (shipped)
 

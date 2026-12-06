@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** PAUSED after post-phase correctness hardening work unit 47; Phases 0-9 are implemented, gates 12-47 pass, and the full-corpus audit is green. Resume from the checkpoint recorded at the end of this file.
+- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 49. Gates 12-49 pass, and the full-corpus audit remains green.
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -2038,13 +2038,13 @@ Each addition is minimal, well-scoped, and justified by the feature it enables.
 
 ---
 
-## 8. Pause checkpoint — 2026-11-04
+## 8. Post-phase correctness checkpoint — 2026-12-06
 
-The plan is intentionally paused here at the user's request. The implementation
-is stopped after the direct-import symbol-identity hardening work unit:
+The implementation has completed the next navigation-hardening work unit:
 
-- Completed through post-phase gate 47. Gates `12_lsp.sh` through
-  `47_lsp_from_import_identity.sh` all pass.
+- Completed through post-phase gate 49. Gates `12_lsp.sh` through
+  `49_lsp_alias_dotted_identity.sh` pass; gates 46 and 47 were rerun as
+  regressions.
 - The corpus rosetta gate reports 165 files matching `kirncheck` diagnostics.
 - The latest work unit preserves symbol identity for `from alpha import ping`:
   definition, references, and rename resolve to `alpha.kn` and do not alter an
@@ -2052,16 +2052,18 @@ is stopped after the direct-import symbol-identity hardening work unit:
 - The regression is in
   `scripts/gates/47_lsp_from_import_identity.sh`, and CI runs it from
   `.github/workflows/ci.yml`.
-- The stopping commit is `9fa2825` (`fix(lsp): preserve direct import symbol identity`).
+- Aliased direct imports now preserve `(module path, exported name)` identity
+  while treating the alias as a local binding. Dotted qualified references use
+  the complete module path and resolved file suffix rather than a basename.
+  Reference and rename results are de-duplicated by location.
+- The completed commit is recorded in the repository history for this work unit.
 - Unrelated pre-existing untracked files were left untouched:
   `.kirn-ffi-cache/`, `data.txt`, and `json_writer_reader_phase.kn.tmp`.
 
-When resuming, start with the next post-phase correctness-hardening unit rather
-than restarting an earlier phase: add coverage for aliased direct imports and
-dotted module paths, then audit reference/rename result de-duplication across
-direct and qualified imports. Keep the required LLVM, CPython, Go, Rust, Zig,
-and Ruby source-anchor reread before that work unit, and continue committing
-each completed unit with its gate.
+When resuming, continue with the next post-phase correctness-hardening unit;
+do not restart the completed alias/dotted-import work. Keep the required LLVM,
+CPython, Go, Rust, Zig, and Ruby source-anchor reread before each unit, and
+continue committing each completed unit with its gate.
 
 _End of plan. Like every other KIRN plan, each phase should open with a short
 "research + source review" note (citing `src/sema/*`, `src/parser/*`,

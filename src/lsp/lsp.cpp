@@ -412,34 +412,38 @@ std::string checkerHoverResult(const std::string& uri, const std::string& source
 }
 
 std::vector<kirn::Token> syntaxTokens(const std::string& source, const std::string& uri);
+std::string qualifiedModuleAt(const std::string&, int, int, const std::string&);
+std::string importedModuleForQualifier(const std::string&, const std::string&);
+ImportBinding directImportBinding(const std::string&, const std::string&);
+bool uriMatchesModule(const std::string&, const std::string&);
 
 std::string importedHoverResult(const std::string& uri, const std::string& source,
                                 int line, int character,
                                 const std::map<std::string, std::string>& documents) {
+    (void)uri;
     const std::string word = wordAt(source, line, character);
     if (word.empty()) return "null";
-    auto tokens = syntaxTokens(source, uri);
-    std::string module;
-    for (size_t i = 2; i < tokens.size(); ++i) {
-        if (tokens[i].kind != kirn::Tok::Ident || tokens[i].text != word ||
-            tokens[i].line != static_cast<uint32_t>(line + 1)) continue;
-        if (tokens[i - 1].text == "." && tokens[i - 2].kind == kirn::Tok::Ident)
-            module = tokens[i - 2].text;
-        break;
+    std::string module = qualifiedModuleAt(source, line, character, word);
+    ImportBinding direct = directImportBinding(source, word);
+    std::string lookupName = word;
+    if (module.empty() && direct.direct) {
+        module = direct.module;
+        lookupName = direct.exported;
+    } else if (!module.empty()) {
+        module = importedModuleForQualifier(source, module);
     }
     if (module.empty()) return "null";
     for (const auto& [otherUri, otherSource] : documents) {
-        std::string stem = std::filesystem::path(uriToPath(otherUri)).stem().string();
-        if (stem != module) continue;
+        if (!uriMatchesModule(otherUri, module)) continue;
         kirn::DiagEngine diags;
         std::unique_ptr<kirn::sema::Checker> checker;
         auto body = kirn::driver::frontEnd(otherUri, otherSource, diags, checker);
         if (!checker) continue;
         for (const auto& stmt : body) {
-            if (!stmt || stmt->name != word || stmt->kind != kirn::ast::StKind::FuncDef) continue;
+            if (!stmt || stmt->name != lookupName || stmt->kind != kirn::ast::StKind::FuncDef) continue;
             const auto* sig = checker->funcSig(*stmt);
             if (!sig) continue;
-            std::string label = "fn " + word + "(";
+            std::string label = "fn " + lookupName + "(";
             for (size_t i = 0; i < sig->params.size(); ++i) {
                 if (i) label += ", ";
                 if (i < sig->names.size() && !sig->names[i].empty()) label += sig->names[i] + ": ";

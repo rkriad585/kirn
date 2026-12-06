@@ -2728,6 +2728,13 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.params.push_back(argAt(recv, 0)); s.names.push_back("x");
             s.ret = boolTy(); return s;
         }
+        if (name == "union" || name == "intersection" ||
+            name == "difference") {
+            FuncSig s;
+            s.params.push_back(recv); s.names.push_back("other");
+            s.ret = recv;
+            return s;
+        }
         return std::nullopt;
     }
 

@@ -13335,13 +13335,29 @@ return Value::none();
             if (name == "union")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     std::vector<Value> out = *a[0].vec;
-                    if (a.size() > 1 && a[1].k == VK::Set)
-                        for (auto& el : *a[1].vec) {
-                            bool found = false;
-                            for (auto& o : out)
-                                if (valEq(o, el)) { found = true; break; }
-                            if (!found) out.push_back(el);
-                        }
+                    if (a.size() < 2 || a[1].k != VK::Set)
+                        panicHere("set.union(): expected a set");
+                    for (auto& el : *a[1].vec) {
+                        bool found = false;
+                        for (auto& o : out)
+                            if (valEq(o, el)) { found = true; break; }
+                        if (!found) out.push_back(el);
+                    }
+                    return makeSet(std::move(out));
+                });
+            if (name == "intersection" || name == "difference")
+                return bind({}, [name](std::vector<Value>& a) -> Value {
+                    if (a.size() < 2 || a[1].k != VK::Set)
+                        panicHere("set operation expects a set");
+                    std::vector<Value> out;
+                    for (const auto& el : *a[0].vec) {
+                        bool found = false;
+                        for (const auto& other : *a[1].vec)
+                            if (valEq(el, other)) { found = true; break; }
+                        if ((name == "intersection" && found) ||
+                            (name == "difference" && !found))
+                            out.push_back(el);
+                    }
                     return makeSet(std::move(out));
                 });
             if (name == "len")

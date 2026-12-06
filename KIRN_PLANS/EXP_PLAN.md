@@ -197,11 +197,10 @@ Math functions in `math.kn`: `PI E sqrt abs clamp min2 max2 ipow fpow` (Newton s
 - **string:** `.len .repeat .contains .starts_with .ends_with .replace .find .capitalize .upper .lower .trim`
 - **list:** `.append .extend .insert .remove .pop .clear .reverse .sort .len .contains .index .fold`
 - **dict:** `.len .contains .get .setdefault .remove .keys .values .items`
-- **set:** `.add .remove .contain .len .union` _(`.intersection` / `.difference` are **not yet**
-  implemented; they are a `[NEEDS-ENHANCE]` gap, not current state)_
+- **set:** `.add .remove .contains .len .union .intersection .difference`
 
 **Goal:** freeze per-VK method-dispatch tables as implemented.
-**Must Follow:** new methods append to the table; `.intersection`/`.difference` are the known `[NEEDS-ENHANCE]` gap owned by Phase 12.
+**Must Follow:** new methods append to the table and preserve set uniqueness/order.
 **Important Note:** method names stay lowercase and dispatch stays one-entry-per-VK.
 
 ### 2.7 Well-known operator traits (`impls_` method-set dispatch)

@@ -1,0 +1,13 @@
+# EXP: native set union/intersection/difference methods.
+fn main() -> none {
+    a = {1, 2, 3};
+    b = {3, 4};
+    assert_eq(a.union(b), {1, 2, 3, 4});
+    assert_eq(a.intersection(b), {3});
+    assert_eq(a.difference(b), {1, 2});
+    print("set_methods_ok");
+}
+
+fn assert_eq(a, b) -> none {
+    if a != b { print("assertion failed"); }
+}

@@ -83,6 +83,25 @@ namespace interp {
 
 namespace fs = std::filesystem;
 
+// Symbols use one canonical process-local identity per UTF-8 spelling. The
+// table is independent of the AST/name resolver so runtime values can cross
+// module and FFI boundaries without depending on a compiler symbol table.
+namespace {
+std::mutex g_symbolMutex;
+std::unordered_map<std::string, uint64_t> g_symbolIds;
+uint64_t g_nextSymbolId = 1;
+
+static Value internSymbol(std::string text) {
+    std::lock_guard<std::mutex> lock(g_symbolMutex);
+    auto it = g_symbolIds.find(text);
+    if (it == g_symbolIds.end()) {
+        const uint64_t id = g_nextSymbolId++;
+        it = g_symbolIds.emplace(text, id).first;
+    }
+    return Value::symbol(std::move(text), it->second);
+}
+}  // namespace
+
 // Turn a reusable container or an eager generator into the common pull
 // source used by lazy method views. Lazy generator frames are single-use by
 // design, matching Rust/Go iterator semantics; list-backed sources get their
@@ -1431,6 +1450,7 @@ std::string toStr(const Value& v) {
         case VK::Complex: return fmtComplex(v);
         case VK::Decimal: return decToString(v);
         case VK::Str:    return v.s;
+        case VK::Symbol: return v.s;
         case VK::Module: {
             // A module / type-reference value. `toStr` and `repr` would call
             // each other forever on this kind, so name it here (POWER_PLAN §3
@@ -1519,6 +1539,7 @@ static std::string reprImpl(const Value& v, std::set<const void*>& active,
     };
     switch (v.k) {
         case VK::Str: return "'" + escapeStr(v.s) + "'";
+        case VK::Symbol: return ":" + v.s;
         case VK::Bytes: return escBytes(v.s);
         case VK::ByteArray: return "bytearray(" + escBytes(v.bstr ? *v.bstr : std::string()) + ")";
         case VK::View: return "memoryview(" + escBytes(bytesData(v)) + ")";
@@ -1653,6 +1674,7 @@ bool truthy(const Value& v) {
         case VK::Complex: return v.re != 0.0 || v.im != 0.0;
         case VK::Decimal: return v.mant != "0";
         case VK::Bytes:  return !v.s.empty();
+        case VK::Symbol: return true;
         case VK::ByteArray: return v.bstr && !v.bstr->empty();
         case VK::View:   return v.vlen != 0;
         case VK::Deque:  return v.vec && !v.vec->empty();
@@ -1687,6 +1709,7 @@ static std::string typeName(const Value& v) {
         case VK::Complex: return "complex";
         case VK::Decimal: return "decimal";
         case VK::Str:    return "string";
+        case VK::Symbol: return "symbol";
         case VK::Bytes:  return "bytes";
         case VK::ByteArray: return "bytearray";
         case VK::View:   return "memoryview";
@@ -1732,6 +1755,7 @@ static std::string kindName(const Value& v) {
         case VK::Rational:return "rational";
         case VK::Complex: return "complex";
         case VK::Str:    return "string";
+        case VK::Symbol: return "symbol";
         case VK::Char:   return "char";
         case VK::Bytes:  return "bytes";
         case VK::ByteArray: return "bytearray";
@@ -13766,6 +13790,10 @@ return Value::none();
         }
 
         case VK::Str: {
+            if (name == "intern")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    return internSymbol(a[0].s);
+                });
             if (name == "upper")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     std::string s = a[0].s;
@@ -13903,6 +13931,26 @@ return Value::none();
                     if (!s.empty())
                         s[0] = (char)toupper((unsigned char)s[0]);
                     return Value::str(s);
+                });
+            break;
+        }
+
+        case VK::Symbol: {
+            if (name == "intern")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    return a[0];
+                });
+            if (name == "identity")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    return Value::integer(static_cast<int64_t>(a[0].symbolId));
+                });
+            if (name == "to_str" || name == "to_string")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    return Value::str(a[0].s);
+                });
+            if (name == "len")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    return Value::integer(static_cast<int64_t>(a[0].s.size()));
                 });
             break;
         }
@@ -14693,6 +14741,7 @@ static bool valEq(const Value& a, const Value& b) {
         case VK::Char:  return a.ch == b.ch;
         case VK::Str:
         case VK::Bytes: return a.s == b.s;
+        case VK::Symbol: return a.symbolId == b.symbolId;
         case VK::List:
         case VK::Tuple:
         case VK::Set:
@@ -14788,7 +14837,8 @@ static bool valLess(const Value& l, const Value& r) {
         double y = r.k == VK::Int ? (double)r.i : r.d;
         return x < y;
     }
-    if (l.k == VK::Str && r.k == VK::Str)   return l.s < r.s;
+    if ((l.k == VK::Str || l.k == VK::Symbol) &&
+        (r.k == VK::Str || r.k == VK::Symbol)) return l.s < r.s;
     if (isBuffer(l) && isBuffer(r))         return bytesData(l) < bytesData(r);
     if (l.k == VK::Char && r.k == VK::Char) return l.ch < r.ch;
     if (l.k == VK::Bool && r.k == VK::Bool) return (int)l.b < (int)r.b;

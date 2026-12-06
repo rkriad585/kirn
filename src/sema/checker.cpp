@@ -2927,6 +2927,18 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
     }
 
     if (recv->is(TyK::Str)) {
+        if (name == "intern") {
+            FuncSig s; s.ret = strTy(); return s;
+        }
+        if (name == "identity") {
+            // Symbol identities are represented as Int at the semantic
+            // boundary; the receiver itself remains string-compatible for
+            // dictionary keys and existing text APIs.
+            FuncSig s; s.ret = intTy(); return s;
+        }
+        if (name == "to_str" || name == "to_string") {
+            FuncSig s; s.ret = strTy(); return s;
+        }
         if (name == "split") {
             FuncSig s;
             s.params.push_back(strTy());

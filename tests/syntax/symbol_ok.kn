@@ -1,0 +1,15 @@
+fn main() -> none {
+    first = "status".intern();
+    second = "status".intern();
+    other = "ready".intern();
+
+    assert(first == second);
+    assert(first != other);
+    assert_eq(first.identity(), second.identity());
+    assert_eq(first.to_str(), "status");
+    assert_eq(type(first), "symbol");
+    assert_eq(repr(first), ":status");
+
+    table = {first: 200};
+    assert_eq(table["status".intern()], 200);
+}

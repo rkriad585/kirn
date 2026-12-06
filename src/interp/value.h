@@ -56,7 +56,7 @@ struct SqliteImpl {
 };
 
 enum class VK {
-    None, Bool, Int, Float, Rational, BigInt, Complex, Decimal, Str, Bytes, ByteArray, View, Char,
+    None, Bool, Int, Float, Rational, BigInt, Complex, Decimal, Str, Symbol, Bytes, ByteArray, View, Char,
     List, Dict, Set, Tuple, Range, Deque, Counter,
     Struct,                                   // by-value instance
     Heap, Weak,                               // `new` handles
@@ -85,7 +85,8 @@ struct Value {
     int64_t i = 0;
     double d = 0.0;
     char32_t ch = 0;
-    std::string s;                            // Str content / names below
+    std::string s;                            // Str/Symbol content / names below
+    uint64_t symbolId = 0;                    // stable process-local intern identity
     // Declared type name on this binding (e.g. "i32"); empty if unknown.
     // Set at declaration (VarDecl/Local/Global/Const/temp) from declType and
     // carried on the Value so method dispatch can phrase width-sensitive
@@ -178,6 +179,9 @@ struct Value {
         return x;
     }
     static Value str(std::string v) { Value x; x.k = VK::Str; x.s = std::move(v); return x; }
+    static Value symbol(std::string v, uint64_t id) {
+        Value x; x.k = VK::Symbol; x.s = std::move(v); x.symbolId = id; return x;
+    }
     static Value bytes(std::string v) { Value x; x.k = VK::Bytes; x.s = std::move(v); return x; }
     static Value ffiHandleV(uint64_t id) { Value x; x.k = VK::FfiHandle; x.ffiHandle = id; return x; }
     static Value ffiPointer(void* pointer) {

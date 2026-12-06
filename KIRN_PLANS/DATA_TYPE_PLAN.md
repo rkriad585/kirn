@@ -979,6 +979,10 @@ fn main() {
 
 _Dependencies:_ Phase 7 (string intern), Phase 9 (indexing).
 
+**Status update:** `Str.intern()` now returns a dedicated runtime `Symbol` with a
+thread-safe process-local intern table, identity equality, stable `identity()`,
+`to_str()` conversion, `symbol` type/reflection names, and dictionary-key support.
+
 ---
 
 ### Beyond Phase 15

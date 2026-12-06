@@ -94,7 +94,7 @@ also compiled ahead-of-time to a self-contained native binary (GNU toolchain,
 | range/`..=` patterns               | ✗                  | ✅                      | ✅                                   | done        |
 | `@`-combined ranges `n @ 1..=5`    | ✗                  | ✅                      | **NEW** ✅                           | done        |
 | closures / lambdas                 | ✅                 | ✅                      | ✅ `(x) => e`                        | done        |
-| multi-statement closures           | ✅                 | ✅                      | ✗ (single-expr only)                 | medium      |
+| multi-statement closures           | ✅                 | ✅                      | ✅                                   | done        |
 | generics                           | ✅                 | ✅                      | ✅                                   | done        |
 | const generics                     | ✗                  | ✅                      | ✗                                    | low         |
 | associated types / GATs            | ✗                  | ✅                      | ✗                                    | low         |
@@ -145,14 +145,14 @@ Go `src/` stdlib groups and Kirn status:
 | ----------- | --------------------------------------- | -------------------------------- | ----------- |
 | text/format | `fmt`, `strings`, `strconv`             | f-strings, `str` methods         | done        |
 | collections | `container/*`, `sort`, `slices`, `maps` | builtin list/dict/set, `.sort()` | high        |
-| os/fs       | `os`, `os/exec`, `path/filepath`        | `os` stub, `io`                  | medium      |
-| net/http    | `net/http`                              | ✗                                | low         |
-| encoding    | `encoding/json`, `base64`, `hex`        | `json.dumps` stub                | medium      |
-| regexp      | `regexp`                                | ✗                                | medium      |
+| os/fs       | `os`, `os/exec`, `path/filepath`        | `pat.os`, `pat.os_exec`, `pat.fileutils` | done |
+| net/http    | `net/http`                              | `pat.http`, `pat.socket`, `pat.url` | done |
+| encoding    | `encoding/json`, `base64`, `hex`        | `pat.json`, `pat.base64`, `pat.hex` | done |
+| regexp      | `regexp`                                | `pat.regexp`                     | done        |
 | time        | `time`                                  | `time` stub                      | done/medium |
 | math        | `math`, `math/rand`                     | `math` stub                      | medium      |
-| crypto      | `crypto/*`                              | ✗                                | low         |
-| sync        | `sync`, `sync/atomic`                   | `chan`/`spawn`                   | medium      |
+| crypto      | `crypto/*`                              | `pat.crypto`, `pat.hashlib`, `pat.hmac`, `pat.secrets` | done |
+| sync        | `sync`, `sync/atomic`                   | `pat.sync`, `chan`, `spawn`      | done        |
 
 ---
 

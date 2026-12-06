@@ -103,8 +103,8 @@ print(n ?? 0)                       # 0 (elvis spirit)
 > This section is the **implemented baseline** (ground truth from the code), not a to-do list.
 > The operators/literals/expressions/statements/builtins/methods listed below **already exist and
 > run** (see `examples/`). Future work is the Phases in §7. Where an existing feature is only
-> partially generalized (e.g. §2.7 operator traits lacking reflected/in-place forms), the phase
-> that extends it is tagged `[NEEDS-ENHANCE]`.
+> legacy inventory notes that were superseded by later implementation updates are explicitly
+> marked as historical; the active `[NEEDS-ENHANCE]` phases contain only unshipped extensions.
 
 Audited from `grammar/kirn.ebnf`, `src/parser/parser.cpp`, `src/sema/checker.cpp`, `src/interp/runtime.cpp`, `examples/`, and `docs/`.
 
@@ -205,10 +205,13 @@ Math functions in `math.kn`: `PI E sqrt abs clamp min2 max2 ipow fpow` (Newton s
 
 ### 2.7 Well-known operator traits (`impls_` method-set dispatch)
 
-`Add Sub Mul Div Rem Index Eq Ne Neg Cmp`-style traits lower `a+b`, `g[i]`, `a==b`, `-x`. Reflected forms (`5 * vec`), in-place (`x += y`), `__bool__`/`len`/`iter`/`call` are not yet generalized.
+`Add Sub Mul Div Rem Index Eq Ne Neg Cmp`-style traits lower `a+b`, `g[i]`, `a==b`, `-x`.
+The shared protocol dispatcher also covers reflected operators, in-place assignment,
+`__bool__`, `len`, `iter`/`next`, `call`, indexing, and the supported dunder aliases.
 
 **Goal:** freeze the `impls_` method-set dispatch that already lowers `a+b`, `g[i]`, `a==b`, `-x`.
-**Must Follow:** Phase 2 generalizes reflected/in-place/`__bool__`/`len`/`iter`/`call` — it extends this, never replaces it.
+**Must Follow:** protocol extensions reuse this dispatcher and never introduce a second
+operator path.
 **Important Note:** this is the seed `MagicRegistry`; keep its lowering identical.
 
 ### 2.8 Gaps this plan fills (the "wish list")

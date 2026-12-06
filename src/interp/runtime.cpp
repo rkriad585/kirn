@@ -14060,6 +14060,67 @@ return Value::none();
                     }
                     return Value::list(std::move(parts));
                 });
+            if (name == "split_lines")
+                // Keep line splitting byte-preserving while recognizing all common EOL forms.
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    std::vector<Value> parts;
+                    const std::string& s = a[0].s;
+                    size_t start = 0;
+                    for (size_t i = 0; i < s.size();) {
+                        bool escaped = s[i] == '\\' && i + 1 < s.size() &&
+                                       (s[i + 1] == 'n' || s[i + 1] == 'r');
+                        if (s[i] != '\n' && s[i] != '\r' && !escaped) { ++i; continue; }
+                        parts.push_back(Value::str(s.substr(start, i - start)));
+                        if ((s[i] == '\r' || (escaped && s[i + 1] == 'r')) &&
+                            i + 1 < s.size() && ((s[i + 1] == '\n') ||
+                                                  (escaped && i + 3 < s.size() && s[i + 2] == '\\' && s[i + 3] == 'n'))) {
+                            i += escaped ? 4 : 2;
+                        } else {
+                            i += escaped ? 2 : 1;
+                        }
+                        start = i;
+                    }
+                    parts.push_back(Value::str(s.substr(start)));
+                    return Value::list(std::move(parts));
+                });
+            if (name == "split_whitespace")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    std::vector<Value> parts;
+                    std::string word;
+                    for (char32_t cp : decodeUtf8Lossy(a[0].s)) {
+                        if (kirn::unicode::isSpace(cp)) {
+                            if (!word.empty()) {
+                                parts.push_back(Value::str(std::move(word)));
+                                word.clear();
+                            }
+                        } else {
+                            word += toStr(Value::chr(cp));
+                        }
+                    }
+                    if (!word.empty()) parts.push_back(Value::str(std::move(word)));
+                    return Value::list(std::move(parts));
+                });
+            if (name == "remove_prefix" || name == "remove_suffix")
+                return bind({"affix"}, [&name](std::vector<Value>& a) -> Value {
+                    std::string affix = a.size() > 1 ? toStr(a[1]) : "";
+                    if (name == "remove_prefix") {
+                        if (a[0].s.rfind(affix, 0) == 0) return Value::str(a[0].s.substr(affix.size()));
+                    } else if (affix.size() <= a[0].s.size() &&
+                               a[0].s.compare(a[0].s.size() - affix.size(), affix.size(), affix) == 0) {
+                        return Value::str(a[0].s.substr(0, a[0].s.size() - affix.size()));
+                    }
+                    return Value::str(a[0].s);
+                });
+            if (name == "partition")
+                return bind({"separator"}, [](std::vector<Value>& a) -> Value {
+                    std::string sep = a.size() > 1 ? toStr(a[1]) : "";
+                    size_t hit = a[0].s.find(sep);
+                    if (hit == std::string::npos)
+                        return Value::tuple({Value::str(a[0].s), Value::str(""), Value::str("")});
+                    return Value::tuple({Value::str(a[0].s.substr(0, hit)),
+                                         Value::str(sep),
+                                         Value::str(a[0].s.substr(hit + sep.size()))});
+                });
             if (name == "starts_with" || name == "ends_with") {
                 bool starts = name == "starts_with";
                 return bind({}, [starts](std::vector<Value>& a) -> Value {
@@ -14142,6 +14203,43 @@ return Value::none();
                     return Value::integer(hit == std::string::npos
                                               ? -1
                                               : (int64_t)hit);
+                });
+            if (name == "rfind")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    std::string sub = a.size() > 1 ? toStr(a[1]) : "";
+                    size_t hit = a[0].s.rfind(sub);
+                    return Value::integer(hit == std::string::npos ? -1 : (int64_t)hit);
+                });
+            if (name == "count")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    std::string sub = a.size() > 1 ? toStr(a[1]) : "";
+                    if (sub.empty()) return Value::integer(0);
+                    int64_t n = 0;
+                    for (size_t p = 0; (p = a[0].s.find(sub, p)) != std::string::npos; p += sub.size()) ++n;
+                    return Value::integer(n);
+                });
+            if (name == "is_ascii" || name == "is_alpha" || name == "is_digit" ||
+                name == "is_alnum" || name == "is_space" || name == "is_upper" ||
+                name == "is_lower")
+                return bind({}, [&name](std::vector<Value>& a) -> Value {
+                    if (name == "is_ascii") {
+                        for (unsigned char c : a[0].s) if (c >= 0x80) return Value::boolean(false);
+                        return Value::boolean(true);
+                    }
+                    auto cps = decodeUtf8Lossy(a[0].s);
+                    if (cps.empty()) return Value::boolean(false);
+                    bool hasCased = false;
+                    for (char32_t cp : cps) {
+                        bool ok = name == "is_alpha" ? kirn::unicode::isAlpha(cp) :
+                                  name == "is_digit" ? kirn::unicode::isDigit(cp) :
+                                  name == "is_alnum" ? (kirn::unicode::isAlpha(cp) || kirn::unicode::isDigit(cp)) :
+                                  name == "is_space" ? kirn::unicode::isSpace(cp) :
+                                  name == "is_upper" ? kirn::unicode::isUpper(cp) : kirn::unicode::isLower(cp);
+                        if ((name == "is_upper" || name == "is_lower") &&
+                            (kirn::unicode::isUpper(cp) || kirn::unicode::isLower(cp))) hasCased = true;
+                        if (!ok) return Value::boolean(false);
+                    }
+                    return Value::boolean((name != "is_upper" && name != "is_lower") || hasCased);
                 });
             if (name == "capitalize")
                 return bind({}, [](std::vector<Value>& a) -> Value {

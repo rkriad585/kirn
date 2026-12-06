@@ -2978,6 +2978,19 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.ret = listTy(strTy());
             return s;
         }
+        if (name == "split_lines" || name == "split_whitespace") {
+            FuncSig s; s.ret = listTy(strTy()); return s;
+        }
+        if (name == "remove_prefix" || name == "remove_suffix") {
+            FuncSig s;
+            s.params.push_back(strTy()); s.names.push_back(name == "remove_prefix" ? "prefix" : "suffix");
+            s.ret = strTy(); return s;
+        }
+        if (name == "partition") {
+            FuncSig s;
+            s.params.push_back(strTy()); s.names.push_back("separator");
+            s.ret = tupleTy({strTy(), strTy(), strTy()}); return s;
+        }
         if (name == "to_lower" || name == "lower") {
             FuncSig s; s.ret = strTy(); return s;
         }
@@ -3040,6 +3053,16 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             FuncSig s;
             s.params.push_back(strTy()); s.names.push_back("sub");
             s.ret = intTy(); return s;
+        }
+        if (name == "rfind" || name == "count") {
+            FuncSig s;
+            s.params.push_back(strTy()); s.names.push_back("sub");
+            s.ret = intTy(); return s;
+        }
+        if (name == "is_ascii" || name == "is_alpha" || name == "is_digit" ||
+            name == "is_alnum" || name == "is_space" || name == "is_upper" ||
+            name == "is_lower") {
+            FuncSig s; s.ret = boolTy(); return s;
         }
         if (name == "capitalize") {
             FuncSig s; s.ret = strTy(); return s;

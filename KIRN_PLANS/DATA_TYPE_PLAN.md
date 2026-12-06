@@ -1003,6 +1003,13 @@ and exposes the original encoded bytes through `bytes()`. Malformed sequences
 use U+FFFD and consume one byte, matching the reviewed Go/Rust lossless-
 iteration contract.
 
+**Status update:** Expanded `Str` ergonomics with affix removal, separator
+partitioning, non-overlapping counting, reverse search, line/whitespace
+splitting, ASCII detection, and Unicode-aware alpha/digit/alnum/space/case
+predicates. The predicate behavior follows the reviewed Go/Rust/Zig Unicode
+classification model: empty text is false for character classes, while empty
+text remains ASCII.
+
 ---
 
 ### Beyond Phase 15

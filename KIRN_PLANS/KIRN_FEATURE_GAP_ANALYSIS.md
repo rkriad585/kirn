@@ -131,9 +131,10 @@ for trait bounds (Go constrains via method sets), `iota`-like enum discriminants
 
 Generic function bounds now retain `T is Bound` in the checker symbol and validate
 the inferred concrete argument at each call site using the existing
-`impl Trait for Type` conformance table. Generic aliases already perform the same
-check. Generic struct instantiation, associated types, and a full obligation
-solver remain intentionally outside this incremental implementation.
+`impl Trait for Type` conformance table. Generic aliases and explicit generic
+struct type spellings perform the same check. Constructor inference for generic
+structs, associated types, and a full obligation solver remain intentionally
+outside this incremental implementation.
 
 ### 3.4 Ownership / memory model
 

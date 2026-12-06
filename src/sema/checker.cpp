@@ -1044,6 +1044,11 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
                     for (const auto& fd : st->fields)
                         fts.push_back(fd.type ? resolveType(fd.type) : unkTy());
                     structFields_[st.get()] = std::move(fts);
+                    auto& bounds = structTypeBounds_[st->name];
+                    bounds.clear();
+                    for (const auto& tp : st->typeParams)
+                        bounds.push_back(tp.bound ? resolveType(tp.bound)
+                                                  : nullptr);
                 }
                 if (scope_->declare(sym))
                     error(st->span.line, st->span.col,
@@ -1585,6 +1590,16 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             if (structs_.count(n)) {
                 std::vector<TyP> args;
                 for (const auto& g : t->generics) args.push_back(resolveType(g));
+                auto boundsIt = structTypeBounds_.find(n);
+                if (boundsIt != structTypeBounds_.end()) {
+                    for (size_t i = 0; i < args.size() && i < boundsIt->second.size(); ++i)
+                        if (boundsIt->second[i] && !dynish(args[i]) &&
+                            !assignable(args[i], boundsIt->second[i]) &&
+                            invalidBoundTypes_.insert(t.get()).second)
+                            error(t->span.line, t->span.col,
+                                  "type argument for struct '" + n +
+                                      "' does not satisfy its bound");
+                }
                 if (args.empty() && !t->generics.empty()) {}
                 return nominalWithArgs(TyK::Struct, n, std::move(args));
             }

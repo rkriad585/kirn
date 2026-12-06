@@ -1,0 +1,6 @@
+# expect: type argument for struct 'Box' does not satisfy its bound
+trait Hashable { fn hash(self) -> Int; }
+struct Box[T is Hashable] { value: T; }
+fn take(value: Box[Int]) -> none { print(value); }
+
+fn main() -> none { print("unreachable"); }

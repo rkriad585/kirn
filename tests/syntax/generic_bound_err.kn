@@ -1,0 +1,10 @@
+# expect: does not satisfy bound Hashable
+trait Hashable { fn hash(self) -> Int; }
+
+fn require_hash[T is Hashable](value: T) -> Int {
+    return 1;
+}
+
+fn main() -> none {
+    require_hash(42);
+}

@@ -69,6 +69,9 @@ struct Symbol {
     // Empty when the function declares no defaults. Read at call sites so an
     // unconstrained TypeVar in the return type becomes its default.
     std::map<std::string, TyP> typeDefaults;
+    // Generic Func: type-param name -> resolved trait/type bound (`T is Trait`).
+    // Checked when inference selects a concrete argument at a call site.
+    std::map<std::string, TyP> typeBounds;
 
     // Struct: fields in decl order; methods resolved separately below.
     std::vector<std::pair<std::string, TyP>> fields;

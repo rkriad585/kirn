@@ -1320,6 +1320,9 @@ void Checker::registerTopLevel(const std::vector<ast::StmtP>& prog) {
                     for (const auto& tp : st->typeParams)
                         if (tp.def)
                             sym->typeDefaults[tp.name] = resolveType(tp.def);
+                    for (const auto& tp : st->typeParams)
+                        if (tp.bound)
+                            sym->typeBounds[tp.name] = resolveType(tp.bound);
                 }
                 if (containsYieldStmt(*st)) {
                     st->isGenerator = true;
@@ -4560,6 +4563,9 @@ void Checker::checkStmt(const ast::Stmt& s) {
                 const_cast<ast::Stmt&>(s).isGenerator = true;
                 if (!s.ret) sym->sig.ret = genTy(unkTy());
             }
+            for (const auto& tp : s.typeParams)
+                if (tp.bound)
+                    sym->typeBounds[tp.name] = resolveType(tp.bound);
             // Declare the REAL symbol (with its signature) into the current
             // scope. Previously we passed a bare name to declareLocal, creating
             // a second empty-signature Symbol, so calls to a nested function
@@ -6035,7 +6041,7 @@ TyP Checker::genericApply(const Symbol* sym,
                           const std::vector<ast::CallArg>& args, uint32_t line,
                           uint32_t col) {
     TyP ret = sym->sig.ret;
-    if (sym->typeDefaults.empty()) {
+    if (sym->typeDefaults.empty() && sym->typeBounds.empty()) {
         if (sym->sig.isAsync)
             return nominalWithArgs(TyK::Struct, "thread",
                                    {ret ? ret : unkTy()});
@@ -6056,6 +6062,17 @@ TyP Checker::genericApply(const Symbol* sym,
         ++pi;
     }
     TyP applied = substGeneric(ret, activ, line, col);
+    for (const auto& [name, bound] : sym->typeBounds) {
+        auto it = activ.find(name);
+        if (it == activ.end() || dynish(it->second) || !bound ||
+            dynish(bound))
+            continue;
+        if (!assignable(it->second, bound))
+            error(line, col,
+                  "type argument " + toString(*it->second) + " for generic '" +
+                      sym->name + "' does not satisfy bound " +
+                      toString(*bound));
+    }
     if (sym->sig.isAsync)
         return nominalWithArgs(TyK::Struct, "thread",
                                {applied ? applied : unkTy()});

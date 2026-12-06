@@ -715,6 +715,20 @@ std::string qualifiedModuleAt(const std::string& source, int line, int character
     return {};
 }
 
+std::string importedModuleForQualifier(const std::string& source,
+                                       const std::string& qualifier) {
+    kirn::DiagEngine diags;
+    auto tokens = kirn::Lexer(source, "<lsp>", diags).lexAll();
+    auto body = kirn::Parser(tokens, diags).parseProgram();
+    for (const auto& stmt : body) {
+        if (!stmt || stmt->fromImport || stmt->moduleName.empty()) continue;
+        std::string local = stmt->importAlias;
+        if (local.empty()) local = stmt->moduleName;
+        if (local == qualifier) return stmt->moduleName;
+    }
+    return qualifier;
+}
+
 std::vector<Occurrence> qualifiedOccurrences(const std::string& source,
                                              const std::string& module,
                                              const std::string& name) {
@@ -731,7 +745,7 @@ std::vector<Occurrence> qualifiedOccurrences(const std::string& source,
         std::string actual = tokens[begin - 1].text;
         for (size_t p = begin; p + 1 < i; p += 2)
             actual += "." + tokens[p + 1].text;
-        if (actual != module) continue;
+        if (importedModuleForQualifier(source, actual) != module) continue;
         out.push_back({0, name.size(), static_cast<int>(tokens[i].line) - 1,
                        static_cast<int>(tokens[i].col) - 1});
     }
@@ -917,6 +931,7 @@ std::string workspaceDefinition(const std::string& uri, const std::string& sourc
     ImportBinding binding = directImportBinding(source, name);
     std::string exported = name;
     bool direct = module.empty() && binding.direct;
+    if (!module.empty()) module = importedModuleForQualifier(source, module);
     if (direct) { module = binding.module; exported = binding.exported; }
     if (!module.empty()) {
         for (const auto& [otherUri, otherSource] : documents) {
@@ -953,6 +968,7 @@ std::string workspaceReferences(const std::string& source, int line, int charact
     ImportBinding binding = directImportBinding(source, name);
     bool direct = module.empty() && binding.direct;
     std::string exported = direct ? binding.exported : name;
+    if (!module.empty()) module = importedModuleForQualifier(source, module);
     if (direct) module = binding.module;
     std::string out = "["; bool first = true;
     for (const auto& [uri, text] : documents) {
@@ -990,6 +1006,7 @@ std::string workspaceRename(const std::string& source, int line, int character,
     ImportBinding binding = directImportBinding(source, name);
     bool direct = module.empty() && binding.direct;
     std::string exported = direct ? binding.exported : name;
+    if (!module.empty()) module = importedModuleForQualifier(source, module);
     if (direct) module = binding.module;
     std::string changes = "{"; bool firstUri = true;
     for (const auto& [uri, text] : documents) {

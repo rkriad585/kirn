@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 49. Gates 12-49 pass, and the full-corpus audit remains green.
+- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 50. Gates 12-50 pass, and the full-corpus audit remains green.
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -2042,8 +2042,8 @@ Each addition is minimal, well-scoped, and justified by the feature it enables.
 
 The implementation has completed the next navigation-hardening work unit:
 
-- Completed through post-phase gate 49. Gates `12_lsp.sh` through
-  `49_lsp_alias_dotted_identity.sh` pass; gates 46 and 47 were rerun as
+- Completed through post-phase gate 50. Gates `12_lsp.sh` through
+  `50_lsp_module_alias_identity.sh` pass; gates 46, 47, and 49 were rerun as
   regressions.
 - The corpus rosetta gate reports 165 files matching `kirncheck` diagnostics.
 - The latest work unit preserves symbol identity for `from alpha import ping`:
@@ -2056,12 +2056,15 @@ The implementation has completed the next navigation-hardening work unit:
   while treating the alias as a local binding. Dotted qualified references use
   the complete module path and resolved file suffix rather than a basename.
   Reference and rename results are de-duplicated by location.
+- Module aliases (`import pkg.alpha as pa; pa.ping()`) now resolve back to the
+  complete imported module path for definition, references, and rename without
+  renaming the local module alias itself.
 - The completed commit is recorded in the repository history for this work unit.
 - Unrelated pre-existing untracked files were left untouched:
   `.kirn-ffi-cache/`, `data.txt`, and `json_writer_reader_phase.kn.tmp`.
 
 When resuming, continue with the next post-phase correctness-hardening unit;
-do not restart the completed alias/dotted-import work. Keep the required LLVM,
+do not restart the completed import-identity work. Keep the required LLVM,
 CPython, Go, Rust, Zig, and Ruby source-anchor reread before each unit, and
 continue committing each completed unit with its gate.
 

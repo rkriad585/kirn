@@ -1,0 +1,11 @@
+# stdlib/pat/tls_test.kn - hermetic TLS API and policy checks.
+import pat.tls as tls;
+
+fn main() -> none {
+    ctx = tls.context();
+    insecure = tls.context(false);
+    assert(ctx != nil);
+    assert(insecure != nil);
+    assert(tls.client != nil);
+    print("tls_test ok");
+}

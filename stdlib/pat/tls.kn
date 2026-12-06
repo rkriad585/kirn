@@ -1,0 +1,49 @@
+# stdlib/pat/tls.kn - verified TLS client facade over native OpenSSL sockets.
+import net;
+import pat.bytes as byte_util;
+
+pub struct TlsContext {
+    var verify: Bool;
+    var ca_file: Str;
+    var cert_file: Str;
+    var key_file: Str;
+
+    fn load_cert(self, cert: Str, key: Str) -> none {
+        self.cert_file = cert;
+        self.key_file = key;
+    }
+
+    fn connect(self, host: Str, port: Int) -> TlsSocket {
+        address = host + ":" + Str(port);
+        d = net.tls_connect(address, host, self.verify, self.ca_file, self.cert_file, self.key_file);
+        return TlsSocket(fd: d["fd"], peer: d["peer"]);
+    }
+}
+
+pub struct TlsSocket {
+    var fd: Int;
+    var peer: Str;
+
+    fn send(self, data: any) -> Int { return net.tls_write(self.fd, data); }
+    fn recv(self, n: Int=4096) -> bytes { return net.tls_read(self.fd, n); }
+    fn recv_line(self) -> Str {
+        out = "";
+        while true {
+            chunk = self.recv(1);
+            if byte_util.len(chunk) == 0 { return out; }
+            value = byte_util.get(chunk, 0);
+            if value == 10 { return out; }
+            out = out + byte_util.to_str(byte_util.from_list([value]));
+        }
+    }
+    fn close(self) -> none { net.tls_close(self.fd); }
+    fn peer_addr(self) -> Str { return self.peer; }
+}
+
+pub fn context(verify: Bool=true, ca_file: Str="") -> TlsContext {
+    return TlsContext(verify: verify, ca_file: ca_file, cert_file: "", key_file: "");
+}
+
+pub fn client(host: Str, port: Int, verify: Bool=true, ca_file: Str="") -> TlsSocket {
+    return context(verify, ca_file).connect(host, port);
+}

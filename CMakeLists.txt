@@ -11,7 +11,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)   # feeds clangd/LSP
 
 # std::thread lives in the CRT on MSVC but needs -pthread on POSIX link lines.
 find_package(Threads REQUIRED)
-find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto SSL)
 find_package(ZLIB REQUIRED)
 find_package(SQLite3 REQUIRED)
 
@@ -140,7 +140,7 @@ add_library(kirn_interp STATIC
 )
 # Threads::Threads propagates to every consumer (kirnrun, kirn) so POSIX
 # link lines get their -pthread.
-target_link_libraries(kirn_interp PUBLIC kirn_vm kirn_ffi Threads::Threads ${CMAKE_DL_LIBS} OpenSSL::Crypto ZLIB::ZLIB SQLite3::SQLite3)
+target_link_libraries(kirn_interp PUBLIC kirn_vm kirn_ffi Threads::Threads ${CMAKE_DL_LIBS} OpenSSL::Crypto OpenSSL::SSL ZLIB::ZLIB SQLite3::SQLite3)
 
 add_library(kirn_backend STATIC
     src/backend/native.cpp

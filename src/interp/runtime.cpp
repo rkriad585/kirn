@@ -42,6 +42,8 @@
 #include <openssl/crypto.h>
 #include <openssl/bn.h>
 #include <openssl/evp.h>
+#include <openssl/ssl.h>
+#include <openssl/err.h>
 #include <openssl/hmac.h>
 #include <openssl/rand.h>
 #include <openssl/rsa.h>
@@ -6512,6 +6514,31 @@ static Value execProcess(const std::vector<std::string>& argv,
 // ---- sockets (POWER_PLAN §2.7) ---------------------------------------------
 using SocketFd = intptr_t;
 static void forgetSocketTimeout(SocketFd fd);
+static std::mutex g_tlsMutex;
+static std::unordered_map<SocketFd, SSL*> g_tlsConnections;
+
+static std::string tlsError(const std::string& prefix) {
+    unsigned long code = ERR_get_error();
+    char buffer[256] = {};
+    if (code) ERR_error_string_n(code, buffer, sizeof(buffer));
+    return prefix + (code ? ": " + std::string(buffer) : "");
+}
+
+static SSL* tlsFor(SocketFd fd) {
+    std::lock_guard<std::mutex> lock(g_tlsMutex);
+    auto it = g_tlsConnections.find(fd);
+    return it == g_tlsConnections.end() ? nullptr : it->second;
+}
+
+static void forgetTls(SocketFd fd) {
+    std::lock_guard<std::mutex> lock(g_tlsMutex);
+    auto it = g_tlsConnections.find(fd);
+    if (it != g_tlsConnections.end()) {
+        SSL_shutdown(it->second);
+        SSL_free(it->second);
+        g_tlsConnections.erase(it);
+    }
+}
 #ifdef _WIN32
 using NativeSocket = SOCKET;
 using SocketLen = int;
@@ -6534,6 +6561,7 @@ static bool socketInProgress(int error) {
 }
 static void closeSocket(SocketFd fd) {
     if (fd != kInvalidSocket) {
+        forgetTls(fd);
         ::closesocket(static_cast<SOCKET>(fd));
         forgetSocketTimeout(fd);
     }
@@ -6567,6 +6595,7 @@ static bool socketInterrupted(int error) { return error == EINTR; }
 static bool socketInProgress(int error) { return error == EINPROGRESS; }
 static void closeSocket(SocketFd fd) {
     if (fd != kInvalidSocket) {
+        forgetTls(fd);
         ::close(fd);
         forgetSocketTimeout(fd);
     }
@@ -7754,7 +7783,8 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
             "tcp_set_nodelay", "tcp_set_keepalive", "tcp_set_timeout", "socket_set_reuseaddr",
             "socket_set_recv_buffer", "socket_set_send_buffer", "udp_set_broadcast",
             "udp_set_ttl", "close", "udp_bind", "udp_connect", "udp_send",
-            "udp_recv", "udp_send_to", "udp_recv_from", "lookup_host"
+            "udp_recv", "udp_send_to", "udp_recv_from", "lookup_host",
+            "tls_connect", "tls_read", "tls_write", "tls_close"
         };
         for (const char* n : names)
             if (name == n) return moduleMember("net", name);
@@ -8966,6 +8996,90 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                 dictPutInPlace(d, Value::str("fd"), Value::integer(fd));
                 dictPutInPlace(d, Value::str("peer"), Value::str(peer));
                 return d;
+            });
+        if (name == "tls_connect")
+            return biFn({"addr", "host", "verify", "ca_file"}, [](std::vector<Value>& a) -> Value {
+                std::string addr = toStr(a[0]);
+                std::string host = a.size() > 1 ? toStr(a[1]) : addr;
+                bool verify = a.size() <= 2 || a[2].k != VK::Bool || a[2].b;
+                std::string caFile = a.size() > 3 && a[3].k != VK::None ? toStr(a[3]) : "";
+                std::string certFile = a.size() > 4 && a[4].k != VK::None ? toStr(a[4]) : "";
+                std::string keyFile = a.size() > 5 && a[5].k != VK::None ? toStr(a[5]) : "";
+                std::string peer, err;
+                SocketFd fd = connectSocket(addr, SOCK_STREAM, peer, err);
+                if (fd == kInvalidSocket) panicHere("tls_connect: " + err);
+                SSL_CTX* ctx = SSL_CTX_new(TLS_client_method());
+                if (!ctx) { closeSocket(fd); panicHere(tlsError("tls context")); }
+                if (verify) {
+                    SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, nullptr);
+                    bool loaded = caFile.empty()
+                        ? SSL_CTX_set_default_verify_paths(ctx) == 1
+                        : SSL_CTX_load_verify_locations(ctx, caFile.c_str(), nullptr) == 1;
+                    if (!loaded) { SSL_CTX_free(ctx); closeSocket(fd); panicHere(tlsError("tls CA setup")); }
+                } else {
+                    SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, nullptr);
+                }
+                if (!certFile.empty() || !keyFile.empty()) {
+                    if (certFile.empty() || keyFile.empty() ||
+                        SSL_CTX_use_certificate_file(ctx, certFile.c_str(), SSL_FILETYPE_PEM) != 1 ||
+                        SSL_CTX_use_PrivateKey_file(ctx, keyFile.c_str(), SSL_FILETYPE_PEM) != 1 ||
+                        SSL_CTX_check_private_key(ctx) != 1) {
+                        SSL_CTX_free(ctx); closeSocket(fd); panicHere(tlsError("tls client certificate"));
+                    }
+                }
+                SSL* ssl = SSL_new(ctx);
+                SSL_CTX_free(ctx);
+                if (!ssl) { closeSocket(fd); panicHere(tlsError("tls session")); }
+                SSL_set_fd(ssl, static_cast<int>(fd));
+                if (!host.empty()) {
+                    SSL_set_tlsext_host_name(ssl, host.c_str());
+                    if (verify && X509_VERIFY_PARAM_set1_host(SSL_get0_param(ssl), host.c_str(), 0) != 1) {
+                        SSL_free(ssl); closeSocket(fd); panicHere(tlsError("tls hostname"));
+                    }
+                }
+                if (SSL_connect(ssl) != 1) {
+                    SSL_free(ssl); closeSocket(fd); panicHere(tlsError("tls handshake"));
+                }
+                {
+                    std::lock_guard<std::mutex> lock(g_tlsMutex);
+                    g_tlsConnections[fd] = ssl;
+                }
+                Value d = Value::dict();
+                dictPutInPlace(d, Value::str("fd"), Value::integer(fd));
+                dictPutInPlace(d, Value::str("peer"), Value::str(peer));
+                return d;
+            });
+        if (name == "tls_read")
+            return biFn({"fd", "n"}, [](std::vector<Value>& a) -> Value {
+                SocketFd fd = asSocket(a[0]);
+                SSL* ssl = tlsFor(fd);
+                if (!ssl) panicHere("tls_read: fd is not a TLS connection");
+                int n = a.size() > 1 && a[1].k == VK::Int && a[1].i > 0 ? static_cast<int>(a[1].i) : 4096;
+                std::string data(static_cast<size_t>(n), '\0');
+                int got = SSL_read(ssl, data.data(), n);
+                if (got < 0) panicHere(tlsError("tls read"));
+                data.resize(static_cast<size_t>(got));
+                Value out = Value::str(std::move(data)); out.k = VK::Bytes; return out;
+            });
+        if (name == "tls_write")
+            return biFn({"fd", "data"}, [](std::vector<Value>& a) -> Value {
+                SocketFd fd = asSocket(a[0]);
+                SSL* ssl = tlsFor(fd);
+                if (!ssl) panicHere("tls_write: fd is not a TLS connection");
+                std::string data = isBuffer(a[1]) ? bytesData(a[1]) : toStr(a[1]);
+                size_t sent = 0;
+                while (sent < data.size()) {
+                    int n = SSL_write(ssl, data.data() + sent, static_cast<int>(data.size() - sent));
+                    if (n <= 0) panicHere(tlsError("tls write"));
+                    sent += static_cast<size_t>(n);
+                }
+                return Value::integer(static_cast<int64_t>(sent));
+            });
+        if (name == "tls_close")
+            return biFn({"fd"}, [](std::vector<Value>& a) -> Value {
+                SocketFd fd = asSocket(a[0]);
+                closeSocket(fd);
+                return Value::none();
             });
         if (name == "tcp_read")
             return biFn({"fd", "n"}, [](std::vector<Value>& a) -> Value {

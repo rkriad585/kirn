@@ -1031,6 +1031,8 @@ void Checker::registerNominals(const std::vector<ast::StmtP>& prog) {
                 sym->kind = SymK::Struct;
                 sym->name = st->name;
                 sym->pub = st->pub;
+                for (const auto& tp : st->typeParams)
+                    sym->typeParams.push_back(tp.name);
                 structs_[st->name] = sym;
                 structDecls_[st->name] = st.get();
                 {
@@ -6273,6 +6275,25 @@ TyP Checker::checkCall(const ast::Expr& e) {
             sym->used = true;
             std::map<std::string, TyP> fieldTys;
             for (const auto& f : sym->fields) fieldTys[f.first] = f.second;
+            std::map<std::string, TyP> inferred;
+            auto infer = [&](const auto& self, const TyP& formal,
+                             const TyP& actual) -> void {
+                if (!formal || !actual || dynish(actual)) return;
+                if (formal->is(TyK::TypeVar)) {
+                    auto it = inferred.find(formal->name);
+                    if (it == inferred.end()) inferred[formal->name] = actual;
+                    else if (!assignable(actual, it->second) &&
+                             !assignable(it->second, actual))
+                        inferred[formal->name] = unkTy();
+                    return;
+                }
+                if (formal->k != actual->k) return;
+                for (size_t i = 0; i < formal->args.size() &&
+                                    i < actual->args.size(); ++i)
+                    self(self, formal->args[i], actual->args[i]);
+                if (formal->inner && actual->inner)
+                    self(self, formal->inner, actual->inner);
+            };
             for (const auto& a : e.args) {
                 TyP at = checkExpr(*a.value);
                 if (a.name.empty()) {
@@ -6287,13 +6308,34 @@ TyP Checker::checkCall(const ast::Expr& e) {
                               a.name + "'");
                     continue;
                 }
-                if (!assignable(at, fit->second))
+                infer(infer, fit->second, at);
+                TyP expected = fit->second;
+                if (!inferred.empty())
+                    expected = substGeneric(expected, inferred, e.span.line,
+                                            e.span.col);
+                if (!assignable(at, expected))
                     error(a.value->span.line, a.value->span.col,
                           "field '" + a.name + "' expects " +
-                              toString(*fit->second) + ", got " +
+                              toString(*expected) + ", got " +
                               toString(*at));
             }
-            return lookupNominal(TyK::Struct, sym->name);
+            std::vector<TyP> args;
+            args.reserve(sym->typeParams.size());
+            for (const auto& name : sym->typeParams) {
+                auto it = inferred.find(name);
+                args.push_back(it == inferred.end() ? unkTy() : it->second);
+            }
+            if (args.empty()) return lookupNominal(TyK::Struct, sym->name);
+            for (size_t i = 0; i < args.size(); ++i) {
+                auto bit = structTypeBounds_.find(sym->name);
+                if (bit != structTypeBounds_.end() && i < bit->second.size() &&
+                    bit->second[i] && !dynish(args[i]) &&
+                    !assignable(args[i], bit->second[i]))
+                    error(e.span.line, e.span.col,
+                          "type argument for struct '" + sym->name +
+                              "' does not satisfy its bound");
+            }
+            return nominalWithArgs(TyK::Struct, sym->name, std::move(args));
         }
         if (sym && sym->kind == SymK::EnumVariant)
             return checkEnumCtorCall(sym, e.args);

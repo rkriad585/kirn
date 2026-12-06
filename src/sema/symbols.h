@@ -75,6 +75,9 @@ struct Symbol {
 
     // Struct: fields in decl order; methods resolved separately below.
     std::vector<std::pair<std::string, TyP>> fields;
+    // Generic Struct: declaration-order type parameters. Field types retain
+    // these TypeVar nodes so constructor calls can infer them from arguments.
+    std::vector<std::string> typeParams;
     std::map<std::string, FuncSig> methods;     // inherent methods (self-bound)
 
     // Trait: required signatures (+ default bodies checked like funcs).

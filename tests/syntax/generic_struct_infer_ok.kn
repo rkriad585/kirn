@@ -1,0 +1,7 @@
+struct Box[T] { value: T; }
+
+fn take(value: Box[Int]) -> Int { return value.value; }
+
+fn main() -> none {
+    assert_eq(take(Box(value: 42)), 42);
+}

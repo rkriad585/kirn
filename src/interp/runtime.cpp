@@ -2207,6 +2207,25 @@ static int layoutAlignBytes(const ast::TypeP& t, const StructTable& structs,
     return 8;
 }
 
+static int layoutFieldOffset(const std::string& typeName,
+                             const std::string& fieldName,
+                             const StructTable& structs) {
+    auto it = structs.find(typeName);
+    if (it == structs.end())
+        panicHere("offset_of: unknown struct type '" + typeName + "'");
+    if (hasBitfieldAttr(*it->second))
+        panicHere("offset_of: bitfield structs have no byte field offsets");
+    int off = 0;
+    for (const auto& field : it->second->fields) {
+        int fa = layoutAlignBytes(field.type, structs, 0);
+        off = alignUpBytes(off, fa);
+        if (field.name == fieldName) return off;
+        off += layoutSizeBytes(field.type, structs, 0);
+    }
+    panicHere("offset_of: struct '" + typeName + "' has no field '" +
+              fieldName + "'");
+}
+
 Interpreter::Interpreter(const Stmt& program) {
     globals_ = makeChild(nullptr);
     taskScheduler_ = std::make_unique<TaskScheduler>();
@@ -4030,6 +4049,12 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         std::string tn = typeRefName(a[0]);
         auto ty = ast::Type::makeName(tn, {});
         return Value::integer(layoutAlignBytes(ty, structs_, 0));
+    });
+    globals_->vars["offset_of"] = biFn({"t", "field"}, [this](std::vector<Value>& a) -> Value {
+        if (a.size() < 2 || a[1].k != VK::Str)
+            panicHere("offset_of expects a type and field name");
+        return Value::integer(layoutFieldOffset(typeRefName(a[0]), a[1].s,
+                                                structs_));
     });
     // v1 address handles preserve the lvalue's value identity; native FFI
     // pointers remain explicit VK::Ptr values. This keeps `&addr(x)` and
@@ -16916,7 +16941,7 @@ void Interpreter::enableVm() {
     for (const auto& kv : funcs_) uf.insert(kv.first);
     std::unordered_set<std::string> bi = {
         "print","len","range","panic","catch_panic","printf","strlen",
-        "assert","assert_eq","type","sum","typeof",
+        "assert","assert_eq","type","sum","typeof","offset_of",
         "drop",
         "any","all","sorted","reversed","enumerate","map","filter","reduce",
         "upper","lower","trim","contains","starts_with","ends_with","replace",

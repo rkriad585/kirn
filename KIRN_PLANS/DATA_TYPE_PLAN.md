@@ -993,6 +993,10 @@ views for lists and generators. The shared pull protocol supports chained
 `map`, `filter`, `flat_map`, `take`, `drop`/`skip`, `step_by`, and `collect`
 operations while preserving single-use generator semantics.
 
+**Status update:** unsafe-layout introspection now includes `offset_of(T,
+field)`, using the same natural C-style alignment and padding model as
+`sizeof`/`alignof`; unknown types, fields, and bitfield layouts fail clearly.
+
 ---
 
 ### Beyond Phase 15

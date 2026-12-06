@@ -1,0 +1,15 @@
+# Unsafe-layout introspection follows the same natural C-style layout as
+# sizeof/alignof, without exposing interpreter addresses.
+struct MixedLayout {
+    a: Bool;
+    b: Int;
+    c: Float;
+}
+
+fn main() -> none {
+    assert_eq(offset_of(MixedLayout, "a"), 0);
+    assert_eq(offset_of(MixedLayout, "b"), 8);
+    assert_eq(offset_of(MixedLayout, "c"), 16);
+    assert_eq(sizeof(MixedLayout), 24);
+    assert_eq(alignof(MixedLayout), 8);
+}

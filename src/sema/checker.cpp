@@ -868,6 +868,8 @@ void Checker::predeclareBuiltins() {
     // literal and rewrites aggregate (struct/enum) spellings to a call here.
     makeBuiltinFunc("sizeof", {unkTy()}, {"t"}, intTy(), false, 1);
     makeBuiltinFunc("alignof", {unkTy()}, {"t"}, intTy(), false, 1);
+    makeBuiltinFunc("offset_of", {unkTy(), strTy()}, {"t", "field"},
+                    intTy(), false, 2);
     makeBuiltinFunc("addr", {unkTy()}, {"x"}, ptrTy(unkTy()), false, 1);
     makeBuiltinFunc("repr", {unkTy()}, {"x"}, strTy(), false, 1);
     makeBuiltinFunc("gc_collect", {}, {}, intTy(), false, 0);

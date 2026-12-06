@@ -470,15 +470,32 @@ std::string importedHoverResult(const std::string& uri, const std::string& sourc
     return "null";
 }
 
+std::string importedModuleForQualifier(const std::string&, const std::string&);
+
 std::string completionResult(const std::string& source, int line, int character,
                              const ModuleIndex& modules) {
+    std::string memberModule;
+    size_t lineStart = 0;
+    for (int i = 0; i < line && lineStart < source.size(); ++i) {
+        size_t nl = source.find('\n', lineStart);
+        if (nl == std::string::npos) break;
+        lineStart = nl + 1;
+    }
+    size_t cursor = std::min(lineStart + static_cast<size_t>(std::max(character, 0)), source.size());
+    size_t dot = cursor;
+    while (dot > lineStart && std::isspace(static_cast<unsigned char>(source[dot - 1]))) --dot;
+    if (dot > lineStart && source[dot - 1] == '.') {
+        std::string qualifier = wordAt(source, line, static_cast<int>(dot - lineStart - 2));
+        if (!qualifier.empty()) memberModule = importedModuleForQualifier(source, qualifier);
+    }
     std::string prefix = wordAt(source, line, character);
     static const char* words[] = {"fn","var","const","if","else","while","for","in","match","return","raise","try","catch","defer","struct","enum","trait","impl","import","pub","true","false","none","print","len","range","spawn","await"};
     std::set<std::string> labels;
     for (const char* word : words) labels.insert(word);
     for (const auto& [module, names] : modules) {
         labels.insert(module);
-        for (const auto& name : names) labels.insert(name.name);
+        if (memberModule.empty() || module == memberModule.substr(memberModule.rfind('.') + 1))
+            for (const auto& name : names) labels.insert(name.name);
     }
     std::regex names("\\b(?:fn|var|const)\\s+([A-Za-z_][A-Za-z0-9_]*)");
     for (std::sregex_iterator it(source.begin(), source.end(), names), end; it != end; ++it) labels.insert((*it)[1].str());
@@ -499,6 +516,20 @@ std::string checkerCompletionResult(const std::string& uri, const std::string& s
     std::unique_ptr<kirn::sema::Checker> checker;
     auto body = kirn::driver::frontEnd(uri, source, diags, checker);
     if (!checker) return completionResult(source, line, character, modules);
+    std::string memberModule;
+    size_t lineStart = 0;
+    for (int i = 0; i < line && lineStart < source.size(); ++i) {
+        size_t nl = source.find('\n', lineStart);
+        if (nl == std::string::npos) break;
+        lineStart = nl + 1;
+    }
+    size_t cursor = std::min(lineStart + static_cast<size_t>(std::max(character, 0)), source.size());
+    size_t dot = cursor;
+    while (dot > lineStart && std::isspace(static_cast<unsigned char>(source[dot - 1]))) --dot;
+    if (dot > lineStart && source[dot - 1] == '.') {
+        std::string qualifier = wordAt(source, line, static_cast<int>(dot - lineStart - 2));
+        if (!qualifier.empty()) memberModule = importedModuleForQualifier(source, qualifier);
+    }
     std::string prefix = wordAt(source, line, character);
     std::set<std::string> labels(checker->builtinNames().begin(), checker->builtinNames().end());
     std::map<std::string, std::string> details;
@@ -566,7 +597,8 @@ std::string checkerCompletionResult(const std::string& uri, const std::string& s
     }
     for (const auto& [module, names] : modules) {
         labels.insert(module);
-        for (const auto& name : names) labels.insert(name.name);
+        if (memberModule.empty() || module == memberModule.substr(memberModule.rfind('.') + 1))
+            for (const auto& name : names) labels.insert(name.name);
     }
     std::string items = "["; bool first = true;
     for (const auto& label : labels) {
@@ -837,6 +869,11 @@ ModuleIndex buildModuleIndex(const std::string& root) {
         roots.push_back(std::filesystem::path(root) / "pats");
         roots.push_back(std::filesystem::path(root) / "kirn_libs");
         roots.push_back(std::filesystem::path(root) / "kirn_libs" / "libs");
+        // Project-local modules may live in an ordinary package directory
+        // (for example `pkg/alpha.kn`), not only under a conventional library
+        // root. Index the workspace after the explicit package roots so those
+        // roots retain their deliberate search precedence.
+        roots.push_back(std::filesystem::path(root));
         roots.push_back(std::filesystem::path(root) / "stdlib");
     }
     std::string global = kirn::driver::globalPkgDir();

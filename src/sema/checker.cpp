@@ -2638,6 +2638,11 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
 
     if (recv->is(TyK::List) || recv->is(TyK::Gen)) {
         TyP elem = argAt(recv, 0);
+        if (name == "iter") {
+            FuncSig s;
+            s.ret = genTy(elem);
+            return s;
+        }
         if (name == "append" || name == "push_back") {
             FuncSig s;
             s.params.push_back(elem);
@@ -2669,6 +2674,13 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.ret = genTy(unkTy());
             return s;
         }
+        if (name == "flat_map") {
+            FuncSig s;
+            s.params.push_back(fnTy({elem}, unkTy()));
+            s.names.push_back("f");
+            s.ret = genTy(unkTy());
+            return s;
+        }
         if (name == "next" && recv->is(TyK::Gen)) {
             FuncSig s;
             // End-of-stream is represented by `none` in the v1 dynamic
@@ -2677,7 +2689,8 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.ret = unkTy();
             return s;
         }
-        if (name == "take" || name == "skip") {
+        if (name == "take" || name == "skip" || name == "drop" ||
+            name == "step_by") {
             FuncSig s;
             s.params.push_back(intTy());
             s.names.push_back("n");

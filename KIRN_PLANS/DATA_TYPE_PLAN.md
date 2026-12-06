@@ -988,6 +988,11 @@ descriptors with open bounds and positive steps. They work for sequence
 indexing, expose stable `slice` type and repr metadata, and the `ellipsis`
 singleton has stable equality, type, repr, and sequence-indexing behavior.
 
+**Status update:** the iterator stretch now exposes reusable lazy `iter()`
+views for lists and generators. The shared pull protocol supports chained
+`map`, `filter`, `flat_map`, `take`, `drop`/`skip`, `step_by`, and `collect`
+operations while preserving single-use generator semantics.
+
 ---
 
 ### Beyond Phase 15

@@ -1,0 +1,10 @@
+# Beyond Phase 15: reusable sequence sources and lazy iterator combinators.
+fn main() -> none {
+    xs: list[Int] = [1, 2, 3, 4, 5];
+    assert_eq(xs.iter().filter((x) => x % 2 == 0).collect(), [2, 4]);
+    assert_eq(xs.iter().map((x) => x * 2).take(3).collect(), [2, 4, 6]);
+    assert_eq(xs.iter().drop(2).collect(), [3, 4, 5]);
+    assert_eq(xs.iter().step_by(2).collect(), [1, 3, 5]);
+    assert_eq([1, 2].iter().flat_map((x) => [x, x * 10]).collect(),
+               [1, 10, 2, 20]);
+}

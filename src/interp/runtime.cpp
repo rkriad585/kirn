@@ -13028,6 +13028,10 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
     // containers ------------------------------------------------------------
     switch (obj.k) {
         case VK::List: {
+            if (name == "iter")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    return Value::lazyGen(pullSource(a[0]));
+                });
             if (name == "append")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     a[0].vec->push_back(a.size() > 1 ? a[1] : Value::none());
@@ -13173,7 +13177,28 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                     view->closer = [source] { source->close(); };
                     return Value::lazyGen(std::move(view));
                 });
-            if (name == "take" || name == "skip")
+            if (name == "flat_map")
+                return bind({"f"}, [this](std::vector<Value>& a) -> Value {
+                    auto source = pullSource(a[0]);
+                    Value fn = a[1];
+                    auto inner = std::make_shared<GeneratorState>();
+                    auto current = std::make_shared<std::shared_ptr<GeneratorState>>();
+                    inner->pull = [this, source, fn, current](Value& out) mutable {
+                        for (;;) {
+                            if (*current && (*current)->next(out)) return true;
+                            Value item;
+                            if (!source->next(item)) return false;
+                            *current = pullSource(callValue(fn, {item}, 0, 0));
+                        }
+                    };
+                    inner->closer = [source, current] {
+                        source->close();
+                        if (*current) (*current)->close();
+                    };
+                    return Value::lazyGen(std::move(inner));
+                });
+            if (name == "take" || name == "skip" || name == "drop" ||
+                name == "step_by")
                 return bind({"n"}, [this, name](std::vector<Value>& a) -> Value {
                     if (a[1].k != VK::Int || a[1].i < 0)
                         panicHere(name + ": n must be non-negative");
@@ -13187,7 +13212,7 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                             --*remaining;
                             return true;
                         };
-                    } else {
+                    } else if (name == "skip" || name == "drop") {
                         auto skipped = std::make_shared<bool>(false);
                         view->pull = [source, remaining, skipped](Value& out) mutable {
                             if (!*skipped) {
@@ -13196,6 +13221,17 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                                 *skipped = true;
                             }
                             return source->next(out);
+                        };
+                    } else {
+                        if (a[1].i == 0)
+                            panicHere("step_by: n must be positive");
+                        auto step = std::make_shared<int64_t>(a[1].i);
+                        view->pull = [source, step](Value& out) mutable {
+                            if (!source->next(out)) return false;
+                            Value discard;
+                            for (int64_t i = 1; i < *step; ++i)
+                                if (!source->next(discard)) break;
+                            return true;
                         };
                     }
                     view->closer = [source] { source->close(); };
@@ -13276,6 +13312,10 @@ return Value::none();
         }
 
         case VK::Gen: {
+            if (name == "iter")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    return a[0];
+                });
             if (name == "next")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     if (a[0].genState) {
@@ -13321,7 +13361,28 @@ return Value::none();
                     view->closer = [source] { source->close(); };
                     return Value::lazyGen(std::move(view));
                 });
-            if (name == "take" || name == "skip")
+            if (name == "flat_map")
+                return bind({"f"}, [this](std::vector<Value>& a) -> Value {
+                    auto source = pullSource(a[0]);
+                    Value fn = a[1];
+                    auto view = std::make_shared<GeneratorState>();
+                    auto current = std::make_shared<std::shared_ptr<GeneratorState>>();
+                    view->pull = [this, source, fn, current](Value& out) mutable {
+                        for (;;) {
+                            if (*current && (*current)->next(out)) return true;
+                            Value item;
+                            if (!source->next(item)) return false;
+                            *current = pullSource(callValue(fn, {item}, 0, 0));
+                        }
+                    };
+                    view->closer = [source, current] {
+                        source->close();
+                        if (*current) (*current)->close();
+                    };
+                    return Value::lazyGen(std::move(view));
+                });
+            if (name == "take" || name == "skip" || name == "drop" ||
+                name == "step_by")
                 return bind({"n"}, [this, name](std::vector<Value>& a) -> Value {
                     if (a[1].k != VK::Int || a[1].i < 0)
                         panicHere(name + ": n must be non-negative");
@@ -13335,7 +13396,7 @@ return Value::none();
                             --*remaining;
                             return true;
                         };
-                    } else {
+                    } else if (name == "skip" || name == "drop") {
                         auto skipped = std::make_shared<bool>(false);
                         view->pull = [source, remaining, skipped](Value& out) mutable {
                             if (!*skipped) {
@@ -13344,6 +13405,17 @@ return Value::none();
                                 *skipped = true;
                             }
                             return source->next(out);
+                        };
+                    } else {
+                        if (a[1].i == 0)
+                            panicHere("step_by: n must be positive");
+                        auto step = std::make_shared<int64_t>(a[1].i);
+                        view->pull = [source, step](Value& out) mutable {
+                            if (!source->next(out)) return false;
+                            Value discard;
+                            for (int64_t i = 1; i < *step; ++i)
+                                if (!source->next(discard)) break;
+                            return true;
                         };
                     }
                     view->closer = [source] { source->close(); };

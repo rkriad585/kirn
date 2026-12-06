@@ -1,0 +1,8 @@
+# stdlib/pat/smtp_test.kn - hermetic SMTP API checks; live SMTP is opt-in.
+import pat.smtp as smtp;
+
+fn main() -> none {
+    assert(smtp.connect != nil);
+    assert(smtp.sendmail != nil);
+    print("smtp_test ok");
+}

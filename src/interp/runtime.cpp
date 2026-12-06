@@ -7784,7 +7784,7 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
             "socket_set_recv_buffer", "socket_set_send_buffer", "udp_set_broadcast",
             "udp_set_ttl", "close", "udp_bind", "udp_connect", "udp_send",
             "udp_recv", "udp_send_to", "udp_recv_from", "lookup_host",
-            "tls_connect", "tls_read", "tls_write", "tls_close"
+            "tls_connect", "tls_wrap", "tls_read", "tls_write", "tls_close"
         };
         for (const char* n : names)
             if (name == n) return moduleMember("net", name);
@@ -9048,6 +9048,46 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
                 dictPutInPlace(d, Value::str("fd"), Value::integer(fd));
                 dictPutInPlace(d, Value::str("peer"), Value::str(peer));
                 return d;
+            });
+        if (name == "tls_wrap")
+            return biFn({"fd", "host", "verify", "ca_file", "cert_file", "key_file"}, [](std::vector<Value>& a) -> Value {
+                SocketFd fd = asSocket(a[0]);
+                std::string host = a.size() > 1 ? toStr(a[1]) : "";
+                bool verify = a.size() <= 2 || a[2].k != VK::Bool || a[2].b;
+                std::string caFile = a.size() > 3 && a[3].k != VK::None ? toStr(a[3]) : "";
+                std::string certFile = a.size() > 4 && a[4].k != VK::None ? toStr(a[4]) : "";
+                std::string keyFile = a.size() > 5 && a[5].k != VK::None ? toStr(a[5]) : "";
+                SSL_CTX* ctx = SSL_CTX_new(TLS_client_method());
+                if (!ctx) panicHere(tlsError("tls context"));
+                if (verify) {
+                    SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, nullptr);
+                    bool loaded = caFile.empty() ? SSL_CTX_set_default_verify_paths(ctx) == 1
+                        : SSL_CTX_load_verify_locations(ctx, caFile.c_str(), nullptr) == 1;
+                    if (!loaded) { SSL_CTX_free(ctx); panicHere(tlsError("tls CA setup")); }
+                } else SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, nullptr);
+                if (!certFile.empty() || !keyFile.empty()) {
+                    if (certFile.empty() || keyFile.empty() ||
+                        SSL_CTX_use_certificate_file(ctx, certFile.c_str(), SSL_FILETYPE_PEM) != 1 ||
+                        SSL_CTX_use_PrivateKey_file(ctx, keyFile.c_str(), SSL_FILETYPE_PEM) != 1 ||
+                        SSL_CTX_check_private_key(ctx) != 1) {
+                        SSL_CTX_free(ctx); panicHere(tlsError("tls client certificate"));
+                    }
+                }
+                SSL* ssl = SSL_new(ctx); SSL_CTX_free(ctx);
+                if (!ssl) panicHere(tlsError("tls session"));
+                SSL_set_fd(ssl, static_cast<int>(fd));
+                if (!host.empty()) {
+                    SSL_set_tlsext_host_name(ssl, host.c_str());
+                    if (verify && X509_VERIFY_PARAM_set1_host(SSL_get0_param(ssl), host.c_str(), 0) != 1) {
+                        SSL_free(ssl); panicHere(tlsError("tls hostname"));
+                    }
+                }
+                if (SSL_connect(ssl) != 1) { SSL_free(ssl); panicHere(tlsError("tls handshake")); }
+                {
+                    std::lock_guard<std::mutex> lock(g_tlsMutex);
+                    g_tlsConnections[fd] = ssl;
+                }
+                return Value::integer(fd);
             });
         if (name == "tls_read")
             return biFn({"fd", "n"}, [](std::vector<Value>& a) -> Value {

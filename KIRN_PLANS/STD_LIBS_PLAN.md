@@ -913,6 +913,9 @@ Phase 2 (strings). **Consumed by:** `zip`(crc32), `tar`, `http`(tls), `toml`(has
 > **7e `tls` = `[DONE]`** with OpenSSL-backed verified client handshakes, CA-file selection,
 > SNI/hostname verification, TLS byte reads/writes, close-notify cleanup, and a Kirn
 > `TlsContext`/`TlsSocket` facade. Network handshake tests remain opt-in like the socket suite.
+> **7f `smtp` = `[DONE]`** with greeting/EHLO fallback, implicit TLS and STARTTLS,
+> AUTH LOGIN, multi-recipient MAIL/RCPT/DATA, SMTP dot-stuffing, QUIT cleanup, and a
+> dependency-free API test; live SMTP credentials remain opt-in.
 > **7g `wsgi` = `[DONE]`** for the portable application/environment contract and a
 > blocking minimal socket server loop; production routing and hardened HTTP parsing remain outside it.
 > **8a `bigint` = `[DONE]`** as a thin stdlib facade over the existing native arbitrary

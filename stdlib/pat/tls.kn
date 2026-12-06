@@ -18,6 +18,11 @@ pub struct TlsContext {
         d = net.tls_connect(address, host, self.verify, self.ca_file, self.cert_file, self.key_file);
         return TlsSocket(fd: d["fd"], peer: d["peer"]);
     }
+
+    fn wrap(self, sock: any, host: Str) -> TlsSocket {
+        fd = net.tls_wrap(sock.fd, host, self.verify, self.ca_file, self.cert_file, self.key_file);
+        return TlsSocket(fd: fd, peer: sock.peer);
+    }
 }
 
 pub struct TlsSocket {

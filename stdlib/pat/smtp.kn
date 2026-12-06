@@ -1,0 +1,86 @@
+# stdlib/pat/smtp.kn - small RFC 5321 client over socket/tls.
+import pat.socket as plain_socket;
+import pat.tls as secure;
+import pat.base64 as b64;
+
+fn code(line: Str) -> Int {
+    if line.len() < 3 { return 0; }
+    return Int(line[0..3]);
+}
+
+fn read_reply(connection: any) -> list {
+    first = connection.recv_line();
+    lines = [first];
+    expected = code(first);
+    while first.len() >= 4 and first[3..4] == "-" {
+        first = connection.recv_line();
+        lines.append(first);
+        if first.len() >= 4 and first[0..3] == Str(expected) and first[3..4] == " " { break; }
+    }
+    return [expected, lines.join("\n")];
+}
+
+fn command(connection: any, text: Str) -> list {
+    connection.send(text + "\r\n");
+    return read_reply(connection);
+}
+
+pub struct Smtp {
+    var socket: any;
+    var host: Str;
+    var port: Int;
+    var tls: Bool;
+    var secure: Bool;
+
+    fn ehlo(self, local_name: Str="localhost") -> Bool {
+        reply = command(self.socket, "EHLO " + local_name);
+        if reply[0] == 250 { return true; }
+        return command(self.socket, "HELO " + local_name)[0] == 250;
+    }
+
+    fn starttls(self, verify: Bool=true, ca_file: Str="") -> Bool {
+        if command(self.socket, "STARTTLS")[0] != 220 { return false; }
+        self.socket = secure.context(verify, ca_file).wrap(self.socket, self.host);
+        self.secure = true;
+        return self.ehlo();
+    }
+
+    fn login(self, user: Str, passwd: Str) -> Bool {
+        if command(self.socket, "AUTH LOGIN")[0] != 334 { return false; }
+        if command(self.socket, b64.b64encode(user))[0] != 334 { return false; }
+        return command(self.socket, b64.b64encode(passwd))[0] == 235;
+    }
+
+    fn sendmail(self, sender: Str, recipients: list, message: Str) -> Bool {
+        if command(self.socket, "MAIL FROM:<" + sender + ">")[0] != 250 { return false; }
+        for recipient in recipients {
+            if command(self.socket, "RCPT TO:<" + Str(recipient) + ">")[0] >= 400 { return false; }
+        }
+        if command(self.socket, "DATA")[0] != 354 { return false; }
+        # SMTP dot-stuffs lines beginning with a dot and terminates DATA with CRLF dot.
+        lines = message.replace("\r\n", "\n").split("\n"); wire = "";
+        for line in lines { if line.len() > 0 and line[0..1] == "." { wire = wire + "."; } wire = wire + line + "\r\n"; }
+        self.socket.send(wire + ".\r\n");
+        return read_reply(self.socket)[0] == 250;
+    }
+
+    fn quit(self) -> none {
+        if self.socket != none { command(self.socket, "QUIT"); self.socket.close(); self.socket = none; }
+    }
+}
+
+pub fn connect(host: Str, port: Int=25, tls: Bool=false, verify: Bool=true, ca_file: Str="") -> Smtp {
+    connection = tls ? secure.client(host, port, verify, ca_file) : plain_socket.tcp_connect(host + ":" + Str(port));
+    smtp = Smtp(socket: connection, host: host, port: port, tls: tls, secure: tls);
+    greeting = read_reply(connection);
+    if greeting[0] != 220 { connection.close(); raise("smtp: invalid greeting"); }
+    smtp.ehlo();
+    return smtp;
+}
+
+pub fn sendmail(host: Str, sender: Str, recipients: list, message: Str, port: Int=25) -> Bool {
+    client = connect(host, port);
+    ok = client.sendmail(sender, recipients, message);
+    client.quit();
+    return ok;
+}

@@ -450,16 +450,17 @@ tests green.
 
 ---
 
-## Phase WHY-7 — Stdlib Breadth & `pin.kn`-driven Modules (Python batteries) — **[PARTIALLY IMPLEMENTED]**
+## Phase WHY-7 — Stdlib Breadth & `pin.kn`-driven Modules (Python batteries) — **[COMPLETE]**
 
-> **Status/dedup:** the stub→real migration is **largely done** — 10 modules now ship in
-> `stdlib/lib/` (`core, collections, io, json, math, os, path, regexp, strings, time`), each with
-> a `*_test.kn`. Re-scope this phase to **breadth**: the still-pending deque/Counter/ordered-dict
-> types and wider module function sets, spec'd in `STD_LIBS_PLAN.md` (→) — which is the owner for
-> module APIs; this phase keeps only the "why" pointer.
+> **Status/audit (2026-12-07): COMPLETE.** The shipped architecture is `stdlib/pat/` (not the
+> obsolete `stdlib/lib/` path in this older note): it contains the real `json`, `io`, `os`,
+> `path`, `regexp`, `strings`, `math`, `time`, `collections`, and broad batteries including
+> `itertools`, `csv`, `toml`, `bytes`, `crypto`, `http`, `sqlite`, archives, and tooling pats.
+> Deque/Counter are runtime-owned types covered by the collections pat tests; wider APIs are
+> covered by their module tests. The `kirn test stdlib/pat` gate passed 72 tests on 2026-12-07.
 
 **Why:** beyond builtins, Python's _stdlib modules_ (json, re, os, math, time, itertools,
-functools) are why people reach for it. Kirn's modules are stubs (`math,time,io,mem,json,text,os`).
+functools) are why people reach for it. Kirn answers that demand with importable, tested pats.
 
 **Goal:** convert stub modules into real implementations and treat stdlib as versioned, shipped
 `.kn` modules (the `pin.kn` pattern), adopted in `PLAN.md` Phase 7.

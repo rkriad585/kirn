@@ -14708,6 +14708,55 @@ return Value::none();
                         s[0] = (char)toupper((unsigned char)s[0]);
                     return Value::str(s);
                 });
+            if (name == "trim_start" || name == "trim_end")
+                return bind({}, [name](std::vector<Value>& a) -> Value {
+                    std::string s = a[0].s;
+                    if (name == "trim_start")
+                        while (!s.empty() && std::isspace((unsigned char)s.front())) s.erase(s.begin());
+                    else
+                        while (!s.empty() && std::isspace((unsigned char)s.back())) s.pop_back();
+                    return Value::str(std::move(s));
+                });
+            if (name == "swapcase" || name == "casefold" || name == "title")
+                return bind({}, [name](std::vector<Value>& a) -> Value {
+                    std::string s = a[0].s;
+                    if (name == "title") {
+                        bool start = true;
+                        for (char& c : s) {
+                            if (std::isspace((unsigned char)c)) { start = true; continue; }
+                            c = (char)(start ? std::toupper((unsigned char)c) : std::tolower((unsigned char)c));
+                            start = false;
+                        }
+                    } else {
+                        for (char& c : s) {
+                            if (name == "casefold") c = (char)std::tolower((unsigned char)c);
+                            else if (std::islower((unsigned char)c)) c = (char)std::toupper((unsigned char)c);
+                            else if (std::isupper((unsigned char)c)) c = (char)std::tolower((unsigned char)c);
+                        }
+                    }
+                    return Value::str(std::move(s));
+                });
+            if (name == "ljust" || name == "rjust" || name == "center")
+                return bind({"width", "fill"}, [name](std::vector<Value>& a) -> Value {
+                    int64_t width = a.size() > 1 ? a[1].i : (int64_t)a[0].s.size();
+                    std::string fill = a.size() > 2 ? toStr(a[2]) : " ";
+                    if (fill.empty() || fill.size() != 1) panicHere("string padding requires one fill character");
+                    if (width <= (int64_t)a[0].s.size()) return a[0];
+                    size_t n = (size_t)(width - a[0].s.size());
+                    if (name == "ljust") return Value::str(a[0].s + std::string(n, fill[0]));
+                    if (name == "rjust") return Value::str(std::string(n, fill[0]) + a[0].s);
+                    size_t left = n / 2, right = n - left;
+                    return Value::str(std::string(left, fill[0]) + a[0].s + std::string(right, fill[0]));
+                });
+            if (name == "zfill")
+                return bind({"width"}, [](std::vector<Value>& a) -> Value {
+                    int64_t width = a.size() > 1 ? a[1].i : (int64_t)a[0].s.size();
+                    if (width <= (int64_t)a[0].s.size()) return a[0];
+                    size_t n = (size_t)(width - a[0].s.size());
+                    if (!a[0].s.empty() && (a[0].s[0] == '+' || a[0].s[0] == '-'))
+                        return Value::str(a[0].s.substr(0, 1) + std::string(n, '0') + a[0].s.substr(1));
+                    return Value::str(std::string(n, '0') + a[0].s);
+                });
             break;
         }
 

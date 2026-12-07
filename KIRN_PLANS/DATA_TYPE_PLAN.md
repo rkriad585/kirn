@@ -404,6 +404,18 @@ flowing back to the source bytearray.
 Verification: the fixture passes checker, tree, and VM execution. The full
 syntax gate is required to finalize the phase commit.
 
+### Update (2026-12-07) — Phase 7 text-formatting contract
+
+The UTF-8 string substrate already provided Unicode character/code-point
+iteration, whitespace splitting, predicates, search, replacement, and byte
+conversion. The remaining planned formatting helpers are now implemented:
+`trim_start`, `trim_end`, `title`, `swapcase`, `casefold`, `ljust`, `rjust`,
+`center`, and sign-aware `zfill`. `tests/syntax/datatype7_ok.kn` covers these
+helpers alongside UTF-8 code-point behavior and existing search/split APIs.
+
+Verification: the fixture passes checker, tree, and VM execution. The full
+syntax gate is required to finalize the phase commit.
+
 ---
 
 ### Phase 1

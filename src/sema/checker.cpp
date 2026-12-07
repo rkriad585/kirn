@@ -3181,6 +3181,22 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
         if (name == "capitalize") {
             FuncSig s; s.ret = strTy(); return s;
         }
+        if (name == "swapcase" || name == "casefold" || name == "title") {
+            FuncSig s; s.ret = strTy(); return s;
+        }
+        if (name == "trim_start" || name == "trim_end") {
+            FuncSig s; s.ret = strTy(); return s;
+        }
+        if (name == "ljust" || name == "rjust" || name == "center") {
+            FuncSig s;
+            s.params.push_back(intTy()); s.names.push_back("width");
+            s.params.push_back(strTy()); s.names.push_back("fill");
+            s.ret = strTy(); s.required = 1; return s;
+        }
+        if (name == "zfill") {
+            FuncSig s; s.params.push_back(intTy()); s.names.push_back("width");
+            s.ret = strTy(); s.required = 1; return s;
+        }
         return std::nullopt;
     }
 

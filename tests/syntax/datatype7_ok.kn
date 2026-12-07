@@ -1,0 +1,22 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 7: UTF-8 strings and text helpers.
+    s = "  Hello, World!  ";
+    assert_eq(s.strip(), "Hello, World!");
+    assert_eq(s.trim_start(), "Hello, World!  ");
+    assert_eq(s.trim_end(), "  Hello, World!");
+    assert_eq("hello".capitalize(), "Hello");
+    assert_eq("hello world".title(), "Hello World");
+    assert_eq("HeLLo".swapcase(), "hEllO");
+    assert_eq("HELLO".casefold(), "hello");
+    assert_eq("abc".ljust(5, "-"), "abc--");
+    assert_eq("abc".rjust(5, "-"), "--abc");
+    assert_eq("abc".center(7, "-"), "--abc--");
+    assert_eq("42".zfill(5), "00042");
+    assert_eq("-42".zfill(5), "-0042");
+    assert_eq("foo.bar.baz".split(".")[1], "bar");
+    assert_eq("a,b,a".count("a"), 2);
+    assert_eq("abcabc".rfind("bc"), 4);
+    assert_eq("  hi there  ".split_whitespace()[1], "there");
+    assert_eq("hé".chars().len(), 2);
+    assert_eq("hé".code_points()[1], 0xE9);
+}

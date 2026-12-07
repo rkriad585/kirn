@@ -6507,6 +6507,8 @@ Value Interpreter::loadModuleFile(const std::string& dottedRaw) {
     prog = std::move(body);
 
     Env modEnv = makeChild(globals_);   // builtins visible inside the module
+    auto& exports = moduleExports_[dotted];
+    exports.clear();
     // Register before executing the body: a module whose evaluation re-enters
     // loadModuleFile for the same dotted name (directly, or through a value it
     // builds) would otherwise recurse until the stack overflows, because the
@@ -6517,6 +6519,7 @@ Value Interpreter::loadModuleFile(const std::string& dottedRaw) {
         switch (s.kind) {
             case ast::StKind::FuncDef: {
                 if (s.externDef) break;
+                if (s.pub && !s.privateDecl) exports.insert(s.name);
                 const Stmt* fn = &s;
                 Value v;
                 v.k = VK::Builtin;
@@ -6543,6 +6546,7 @@ Value Interpreter::loadModuleFile(const std::string& dottedRaw) {
             }
             case ast::StKind::ConstDecl:
             case ast::StKind::VarDecl:
+                if (s.pub && !s.privateDecl && s.target) exports.insert(s.target->text);
                 modEnv->vars[s.target->text] =
                     s.value ? eval(*s.value, modEnv) : Value::none();
                 break;
@@ -6559,6 +6563,7 @@ Value Interpreter::loadModuleFile(const std::string& dottedRaw) {
                 // so consumers can reference `mod.Type` and construct it.
                 if (s.pub && !s.privateDecl)
                     modEnv->vars[s.name] = Value::module("__struct__:" + s.name);
+                if (s.pub && !s.privateDecl) exports.insert(s.name);
                 break;
             case ast::StKind::EnumDef:
                 enums_[s.name] = &s;
@@ -6566,11 +6571,13 @@ Value Interpreter::loadModuleFile(const std::string& dottedRaw) {
                 registerDerivedSerdeTraits(s, modEnv);
                 if (s.pub && !s.privateDecl)
                     modEnv->vars[s.name] = Value::module("__enum__:" + s.name);
+                if (s.pub && !s.privateDecl) exports.insert(s.name);
                 break;
             case ast::StKind::TraitDef:
                 traits_[s.name] = &s;
                 if (s.pub && !s.privateDecl)
                     modEnv->vars[s.name] = Value::module("__trait__:" + s.name);
+                if (s.pub && !s.privateDecl) exports.insert(s.name);
                 break;
             case ast::StKind::Import: {
                 if (s.foreignImport) {
@@ -7381,6 +7388,15 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
         if (it == loadedModules_.end())
             panicHere("module '" + dotted + "' is not loaded");
         const Value* mv = it->second->find(name);
+        auto ex = moduleExports_.find(dotted);
+        // Imported module namespaces are implementation details of the file,
+        // not declarations that need `pub`; preserve those bindings so a
+        // module can re-export a sibling namespace. User values, however,
+        // must be explicitly exported.
+        const bool directBinding = it->second->vars.find(name) != it->second->vars.end();
+        if (directBinding && mv && mv->k != VK::Module && ex != moduleExports_.end() &&
+            ex->second.find(name) == ex->second.end())
+            panicHere("module '" + dotted + "' has no exported member '" + name + "'");
         if (!mv || name.empty() || name[0] == '_') {
             const std::string dotted = mod.substr(11);
             if (dotted.rfind("c:", 0) == 0) {

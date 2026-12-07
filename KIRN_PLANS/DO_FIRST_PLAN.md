@@ -286,7 +286,11 @@ stable for new forms.
 > - **`temp <name> <N>[: T] = <v>`** — compile-time use budget (1..10). Checker decrements per Ident read; use #(N+1) is a compile error ("temp 't' exhausted (N uses)").
 > - **`bucket`** — separate namespace for parking values: `bucket x = v` offloads `x` into bucket store (invisible to normal lookup); `bucket release x` moves it back.
 >
-> **Design notes:** `bucket` is a **hard keyword** (user decision); `yield` stays **contextual** so `for x in xs yield x` generator views and pre-existing identifiers keep working. Generator _functions_ implemented directly: a `fn` whose body contains `yield` returns a `gen[T]`; interpreter materializes yielded values eagerly (allowed divergence per KIRN_PLAN §runtime), so `for x in g()`, `.collect()`, `.filter()`, `.map()`, `.len()` all work, VM ≡ tree-walker. `pr` parsed/stored; true cross-module export enforcement deferred to Phase-6 module-export fix.
+> **Design notes:** `bucket` is a **hard keyword** (user decision); `yield` stays **contextual** so `for x in xs yield x` generator views and pre-existing identifiers keep working. Generator _functions_ implemented directly: a `fn` whose body contains `yield` returns a `gen[T]`; interpreter materializes yielded values eagerly (allowed divergence per KIRN_PLAN §runtime), so `for x in g()`, `.collect()`, `.filter()`, `.map()`, `.len()` all work, VM ≡ tree-walker. `pr` is enforced at file-backed module boundaries: private declarations remain available to sibling code through the module environment but are rejected through external member lookup.
+
+Runtime probe: a temporary file-backed module containing `pub fn visible`, ordinary `fn hidden`,
+and `pr fn explicit_hidden` exposes only `visible`; an external `hidden()` member access fails
+with `module 'private_module' has no exported member 'hidden'` under the tree-walker and VM.
 >
 > **Verified:** `examples/40_keywords.kn` and `examples/41_generators.kn` (VM ≡ tree-walker), negative tests `n10_temp_exhausted.kn` / `n11_del_undefined.kn` / `n12_yield_outside.kn` / `n13_yield_return_value.kn` / `n14_yield_wrong_ret.kn`, corpus green (41/41), typecheck 41/41, vm_diff 39 matched / 0 failed.
 

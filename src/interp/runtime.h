@@ -13,6 +13,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "interp/value.h"
@@ -154,6 +155,10 @@ private:
     // Defining module environment per struct, so a method body resolves the
     // module's own consts/imports (not just the entry file's globals).
     std::unordered_map<std::string, Env> structEnv_;
+    // Names deliberately exposed through a file-backed module. The module
+    // environment also contains private helpers so exported functions can
+    // call them, but moduleMember must not leak those helpers to consumers.
+    std::unordered_map<std::string, std::unordered_set<std::string>> moduleExports_;
     // Runtime Tier-2 decorators applied to methods.  Keep the wrapped value
     // per declaration so recursive calls do not re-apply the decorator.
     std::unordered_map<const Stmt*, Value> methodDecorators_;

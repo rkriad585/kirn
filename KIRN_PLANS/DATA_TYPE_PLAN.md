@@ -347,6 +347,21 @@ and denominator inspection. Both tree and VM execution pass.
 
 Verification: full syntax gate passes (`161 passed, 0 failed, 0 hung`).
 
+### Update (2026-12-07) — Phase 3 arbitrary-precision integer contract
+
+Phase 3's sign-plus-little-endian-limb `BigInt` core and planned arithmetic,
+floor division, bitwise, modular, primality, byte, string, float, integer, and
+rational conversions are already implemented across the interpreter and
+checker. `tests/syntax/datatype3_ok.kn` adds an executable contract covering
+the public constructor, powers, modular arithmetic, GCD/LCM, byte round trips,
+exact rational conversion, Miller–Rabin primality, and signed bit operations.
+
+The fixture also corrects the plan example's stale modular-arithmetic result:
+`7^23 mod 31` is `10`, not `2`.
+
+Verification: the fixture and full syntax gate pass (`162 passed, 0 failed,
+0 hung`); checker, tree, and VM execution all agree.
+
 ---
 
 ### Phase 1
@@ -475,7 +490,7 @@ fn main() {
     m = huge * huge + 1;
     assert_eq(m.bit_length() > 100, true);
     k = big_int(7).powmod(23, 31);         # modular exponentiation
-    assert_eq(k.to_int(), 2);
+    assert_eq(k.to_int(), 10);
 }
 ```
 

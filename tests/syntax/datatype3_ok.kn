@@ -1,0 +1,28 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 3: arbitrary-precision integer contract.
+    n = big_int(2).pow(200);
+    assert_eq(n.bit_length(), 201);
+    assert_eq(n.bit_count(), 1);
+
+    assert_eq(big_int(7).powmod(23, 31).to_int(), 10);
+    assert_eq(big_int(48).gcd(36).to_int(), 12);
+    assert_eq(big_int(48).lcm(36).to_int(), 144);
+    assert_eq(big_int(3).mod_inverse(11).to_int(), 4);
+    assert_eq(big_int(4).mod_sqrt(13).to_int(), 11);
+
+    assert_eq(big_int(255).to_string(16), "ff");
+    assert_eq(big_int(258).to_bytes(2), b"\x02\x01");
+    assert_eq(FromBytes(big_int(-1).to_bytes(4)), -1);
+    assert_eq(big_int(42).to_rational().numerator(), 42);
+    assert_eq(big_int(-7).to_int(), -7);
+
+    assert_eq(
+        big_int("170141183460469231731687303715884105727").is_prime(),
+        true
+    );
+    assert_eq(big_int(15).is_prime(), false);
+
+    assert_eq((big_int(-6) & big_int(3)).to_int(), 2);
+    assert_eq((big_int(-6) | big_int(3)).to_int(), -5);
+    assert_eq((big_int(-6) ^ big_int(3)).to_int(), -7);
+}

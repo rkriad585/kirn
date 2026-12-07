@@ -1462,6 +1462,15 @@ source reuses artifact.
 > `KIRN-FFI-E0601` with a review/install hint otherwise; approved packages continue through the
 > existing `pats` resolver and module search roots.
 
+**2026-12-07 audit evidence:** the required LLVM, CPython, Go, Rust, Zig, and Ruby source anchors were
+reread before this phase. `bash scripts/gates/7_pets.sh` passed all package lifecycle checks, including
+`.pat` creation, install, lock/checksum recording, project consumption, private-registry resolution,
+and tamper rejection. The manifest reader/writer was inspected with the foreign fixture at
+`examples/x-ffi/foreign_package/kirn.toml`; `[foreign]` keys round-trip and install-time policy rejects
+unapproved native packages with `KIRN-FFI-E0601` and the explicit `--allow-foreign` review hint.
+Foreign imports continue through the same embedded/package module discovery path. The full FFI gate
+also remains green after this audit.
+
 **Goal:** declare and fetch external source packages that contain foreign modules, consistent with
 KIRN's existing package system (`kirn install`/`kirn add`, `kirn_libs/`, `kirn.toml`).
 

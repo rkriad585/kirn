@@ -1,0 +1,10 @@
+# @checked is the documented spelling for the opt-in strict borrow/dynamic
+# safety boundary.
+@checked
+fn identity(value: any) -> any {
+    return value;
+}
+
+fn main() -> none {
+    print(identity(1));
+}

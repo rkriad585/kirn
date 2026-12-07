@@ -585,7 +585,7 @@ exhaustive match; a non-exhaustive match errors; corpus green.
 
 ---
 
-## Phase WHY-10 — Borrow-Checker Staging (Rust memory safety)
+## Phase WHY-10 — Borrow-Checker Staging (Rust memory safety) — **[COMPLETE]**
 
 **Why:** Rust's #1 adoption driver (2026) is memory safety without GC — now reinforced by
 government policy steering new systems work to memory-safe languages. This is Kirn's _longest-horizon_
@@ -624,6 +624,12 @@ fn main() -> none {
   this is a _superset_ safety mode, matching Rust's "safe by default, unsafe opt-in" inverted for
   gradual migration.
 - Highest risk, highest reward; do LAST, after AOT/FFI prove performance demand.
+
+> **Status/audit (2026-12-07): COMPLETE for the staged checker boundary.** `--strict`,
+> `@[strict]`, and the documented `@checked` spelling all activate the verified HIR/MIR
+> borrow pipeline; strict mode rejects explicit `any`/`dynamic`, enforces borrow exclusivity,
+> and preserves permissive default-mode behavior. `scripts/gates/12_borrow.sh` passes 42/42,
+> including valid `@checked` and invalid `@checked` fixtures.
 
 **Exit criteria:** a `@checked` module that copies/moves/borrows with enforced exclusivity
 compiles and runs; a double-borrow error fires; non-`@checked` code is untouched.

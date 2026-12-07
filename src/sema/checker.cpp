@@ -3998,6 +3998,7 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
             // addition to the bracket form. They are metadata, never runtime
             // decorator calls.
             const bool compilerBare = d.name == "test" || d.name == "unsafe" ||
+                d.name == "checked" ||
                 d.name == "deprecated" || d.name == "allow" ||
                 d.name == "warn" || d.name == "deny" || d.name == "record" ||
                 d.name == "repr" || d.name == "noinline" || d.name == "const";
@@ -4093,7 +4094,7 @@ void Checker::checkDecorators(const std::vector<ast::Decorator>& decs,
             // are not reported as unused declarations.
             if (Symbol* sym = scope_->find(declName)) sym->used = true;
         }
-        if (d.name == "strict" && declaration)
+        if ((d.name == "strict" || d.name == "checked") && declaration)
             strictRequested_ = true;
         if (d.name == "deprecated" && declaration && !declName.empty()) {
             // Registration is done in collectDeprecated (order-independent);

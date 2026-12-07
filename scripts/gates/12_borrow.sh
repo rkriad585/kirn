@@ -14,6 +14,12 @@ else
     report FAIL "strict positive" "$(head -1 "$TMP/borrow-positive.log")"
 fi
 
+if "$KN" check "$ROOT/tests/borrow/positive_checked.kn" >"$TMP/borrow-checked-positive.log" 2>&1; then
+    report PASS "checked attribute" "@checked enables the strict pipeline for valid borrows"
+else
+    report FAIL "checked attribute" "$(head -1 "$TMP/borrow-checked-positive.log")"
+fi
+
 if "$KN" check --strict "$ROOT/tests/borrow/positive_incoming_pointer.kn" >"$TMP/borrow-pointer.log" 2>&1; then
     report PASS "incoming pointer" "unproven external pointer provenance is accepted"
 else
@@ -100,6 +106,7 @@ for spec in \
     "negative_weak_heap.kn:borrow cannot escape into a heap allocation" \
     "negative_move_after_del.kn:use of moved local after del" \
     "negative_strict_any.kn:any/dynamic is not allowed in strict mode" \
+    "negative_checked_any.kn:any/dynamic is not allowed in strict mode" \
     "negative_mutate_borrow.kn:cannot mutate a local while it is borrowed" \
     "negative_return.kn:escape:"; do
     file="${spec%%:*}"

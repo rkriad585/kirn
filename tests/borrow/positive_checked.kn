@@ -1,0 +1,8 @@
+# The documented @checked spelling enables the strict borrow pipeline while
+# allowing a valid scoped borrow.
+@checked
+fn main() -> none {
+    var value = 7;
+    p = &value;
+    print(*p);
+}

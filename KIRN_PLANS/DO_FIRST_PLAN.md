@@ -150,7 +150,7 @@ case ast::StKind::Try: {
 ## Phase 2 — OOP: `class`, `interface`, `record`, `fn`, `dynamic`
 
 > **Status: increment 2 DONE (extends + virtual dispatch)** — `extends Base` now implements single inheritance end-to-end across parser, checker (subtyping + field/method merge with override/shadowing), and runtime (`mergeInheritance()` materializes effective derived node so `makeStruct`, `invokeMethod`, `memberRead` need no changes; `invokeMethod`/overrides give virtual dispatch). `class A extends B extends C` chains; a second base is rejected. Derived struct assignable to any transitive base (subtype rule in `Checker::assignable`). Negative test `n09_undefined_base.kn`. Example `examples/36_oop.kn` (VM ≡ tree-walker). Corpus green (39/40; only pre-existing `native_main.kn`, known native-backend exit-code discrepancy).
-> **Also done (phase tail):** `record` structural `==` (records are value-typed structs; `==` compares fields structurally — verified in `examples/36_oop.kn`); `any` / `dynamic` (**SP-5**) — `: any` / `: dynamic` now resolve as the dynamic type (`var x: any = 5; x = "hi"`), checker defers, runtime dispatches on value tag with duck-typed method calls (verified `examples/37_dynamic_any.kn`, VM ≡ tree-walker). **Also done:** builtin method forms extended — `len()` on string/list/dict/set; `repeat(n)`/`contains`/`starts_with`/`ends_with`/`replace(from,to)`/`find(sub)` (returns `-1` if absent)/`capitalize`/`strip` on string; list `extend(ys)`/`reverse()`/`clear()`; dict `remove(k)`/`contains(k)`/`setdefault(k,v)`; set `remove(x)`. Checker (`methodLookup`) typechecks each sig; runtime (`memberRead` `bind`s) implements them; verified `examples/39_builtin_methods.kn` (VM ≡ tree-walker). **Still deferred:** `pub class/interface/record` in cross-module exports (needs the Phase-6 module-export fix).
+> **Also done (phase tail):** `record` structural `==` (records are value-typed structs; `==` compares fields structurally — verified in `examples/36_oop.kn`); `any` / `dynamic` (**SP-5**) — `: any` / `: dynamic` now resolve as the dynamic type (`var x: any = 5; x = "hi"`), checker defers, runtime dispatches on value tag with duck-typed method calls (verified `examples/37_dynamic_any.kn`, VM ≡ tree-walker). **Also done:** builtin method forms extended — `len()` on string/list/dict/set; `repeat(n)`/`contains`/`starts_with`/`ends_with`/`replace(from,to)`/`find(sub)` (returns `-1` if absent)/`capitalize`/`strip` on string; list `extend(ys)`/`reverse()`/`clear()`; dict `remove(k)`/`contains(k)`/`setdefault(k,v)`; set `remove(x)`. Checker (`methodLookup`) typechecks each sig; runtime (`memberRead` `bind`s) implements them; verified `examples/39_builtin_methods.kn` (VM ≡ tree-walker). **Complete:** `pub class/interface/record` cross-module exports are verified by `examples/40_pub_types_module.kn` and its consumer `examples/40_pub_types.kn`.
 
 **Goal:** Headline ask. Add OOP keywords as a desugaring pass over the working model (smallest change) so `kirn` + `kirnc` surface remains minimal.
 **Must Follow:** Desugar `class`→`struct+impl`, `record`→value type, `interface`→structural bound; use `fn`/`var`; CapCase types; no new runtime semantics. Verify with `kirn test`, `scripts/gates_linux.sh`.
@@ -220,10 +220,17 @@ func EmitRecord(name string, fields []Field) string {
 }
 ```
 
-**Exit:** examples 36 (`oop.kn` — class/interface/record/fn) and the try/catch example run on
-tree-walker + VM; negative tests for bad `extends` produce a real diagnostic (undefined base,
-multiple bases). **Tail (pending):** structural `record ==`, `dynamic` semantics, `pub`
-cross-module export.
+**Exit:** examples 36 (`oop.kn` — class/interface/record/fn), 40 (`pub` cross-module types),
+and the try/catch example run on tree-walker + VM; negative tests for bad `extends` produce a
+real diagnostic (undefined base, multiple bases). Structural `record ==`, `dynamic` semantics,
+and `pub` cross-module export are complete.
+
+### Update (2026-12-07) — Phase 2 final cross-module verification
+
+`examples/40_pub_types_module.kn` exports a trait, class, and record while keeping a private
+class hidden. `examples/40_pub_types.kn` imports that module and constructs the exported types,
+dispatches a class method, compares records, and reflects the exported trait. Both files pass
+checker, tree-walker, and VM execution; the phase's remaining deferred item is therefore closed.
 
 ---
 

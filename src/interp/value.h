@@ -66,7 +66,7 @@ enum class VK {
     Builtin,                                  // builtin global fn / method impl
     Gen,                                      // generator (yield) — eager or lazy frame
     Chan, ThreadH, Timer, Module, File, Sqlite, Arena, Ptr,
-    Mutex, RwMutex, WaitGroup, Once, Cond, Atomic, FfiHandle,
+    Mutex, RwMutex, WaitGroup, Once, Cond, Atomic, Barrier, Semaphore, FfiHandle,
 };
 
 using BuiltinFn = std::function<Value(std::vector<Value>&)>;

@@ -990,6 +990,18 @@ fn worker(wg: wait_group, counter: atomic_int, id: Int) {
 
 _Dependencies:_ Phase 0 concurrency substrate (Thread/Timer/Chan exist). Cross-links `STD_LIBS_PLAN` os/sys/concurrency.
 
+### Update (2026-12-07) — Phase 12 synchronization contract
+
+The existing Mutex, RwMutex, WaitGroup, Once, Cond, and Atomic substrate is
+now extended with Barrier and Semaphore value kinds and constructors. Barrier
+uses a native condition-variable rendezvous with generation tracking;
+Semaphore provides blocking acquire/release and available permits.
+`tests/syntax/datatype12_ok.kn` covers locking, reader/writer locking, once,
+atomic arithmetic/CAS, a single-party barrier, and semaphore permits.
+
+Verification: the fixture passes checker, tree, and VM execution. The full
+syntax gate is required to finalize the phase commit.
+
 ---
 
 ### Phase 13

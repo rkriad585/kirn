@@ -1,0 +1,31 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 12: synchronization contract.
+    m = sync.Mutex();
+    assert_eq(m.try_lock(), true);
+    m.unlock();
+
+    rw = sync.RwMutex();
+    rw.rlock();
+    rw.runlock();
+    rw.lock();
+    rw.unlock();
+
+    once = sync.Once();
+    once.do(fn () { });
+    assert_eq(once.done(), true);
+
+    a = sync.Atomic(4);
+    assert_eq(a.fetch_add(3), 7);
+    assert_eq(a.load(), 7);
+    assert_eq(a.compare_exchange(7, 9), true);
+    assert_eq(a.load(), 9);
+
+    b = Barrier(1);
+    b.wait();
+    s = Semaphore(1);
+    assert_eq(s.available(), 1);
+    s.acquire();
+    assert_eq(s.available(), 0);
+    s.release();
+    assert_eq(s.available(), 1);
+}

@@ -826,6 +826,8 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("Once", {}, {}, unkTy(), false, 0);
     makeBuiltinFunc("Cond", {}, {}, unkTy(), false, 0);
     makeBuiltinFunc("Atomic", {unkTy()}, {"init"}, unkTy(), false, 0);
+    makeBuiltinFunc("Barrier", {intTy()}, {"parties"}, unkTy(), false, 1);
+    makeBuiltinFunc("Semaphore", {intTy()}, {"permits"}, unkTy(), false, 1);
     makeBuiltinFunc("CopySign", {floatTy(), floatTy()}, {"x", "y"}, floatTy(), false, 1);
     makeBuiltinFunc("__CopySign", {floatTy(), floatTy()}, {"x", "y"}, floatTy(), false, 1);
     makeBuiltinFunc("Pow", {floatTy(), floatTy()}, {"x", "y"}, floatTy(), false, 1);

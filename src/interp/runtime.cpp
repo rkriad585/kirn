@@ -1688,6 +1688,8 @@ std::string toStr(const Value& v) {
         case VK::Once:      return "<once>";
         case VK::Cond:      return "<cond>";
         case VK::Atomic:    return "<atomic>";
+        case VK::Barrier:   return "<barrier>";
+        case VK::Semaphore: return "<semaphore>";
         case VK::Weak:      return "<weak>";
         default:         return repr(v);
     }
@@ -1934,6 +1936,8 @@ static std::string typeName(const Value& v) {
         case VK::Once:   return "Once";
         case VK::Cond:   return "Cond";
         case VK::Atomic: return "Atomic";
+        case VK::Barrier: return "Barrier";
+        case VK::Semaphore: return "Semaphore";
         case VK::Module: return "module";
         case VK::Sqlite: return "sqlite";
         case VK::Ptr:    return "ptr";
@@ -1977,6 +1981,8 @@ static std::string kindName(const Value& v) {
         case VK::Builtin: return "function";
         case VK::Gen:    return "generator";
         case VK::None:   return "none";
+        case VK::Barrier:
+        case VK::Semaphore: return "sync";
         default:         return typeName(v);
     }
 }
@@ -2998,6 +3004,10 @@ struct SyncImpl {
     std::atomic<int64_t> ai{0};
     std::atomic<bool> ab{false};
     std::atomic<double> ad{0.0};
+    int barrierParties = 0;
+    int barrierArrived = 0;
+    int barrierGeneration = 0;
+    int semaphorePermits = 0;
 };
 
 static Value makeSync(VK kind) {
@@ -3046,6 +3056,14 @@ static Value syncCtorAtomic() {
         }
         return v;
     });
+}
+static Value syncCtorBarrier(std::vector<Value>& a) {
+    if (a.empty() || a[0].k != VK::Int || a[0].i < 1) panicHere("Barrier requires positive parties");
+    Value v = makeSync(VK::Barrier); v.sync->barrierParties = (int)a[0].i; return v;
+}
+static Value syncCtorSemaphore(std::vector<Value>& a) {
+    if (a.empty() || a[0].k != VK::Int || a[0].i < 0) panicHere("Semaphore requires non-negative permits");
+    Value v = makeSync(VK::Semaphore); v.sync->semaphorePermits = (int)a[0].i; return v;
 }
 
 // ---- M8: heap helpers (a heap is just a list kept in heap order) ----------
@@ -4740,6 +4758,8 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     globals_->vars["Once"] = syncCtorOnce();
     globals_->vars["Cond"] = syncCtorCond();
     globals_->vars["Atomic"] = syncCtorAtomic();
+    globals_->vars["Barrier"] = biFn({"parties"}, syncCtorBarrier);
+    globals_->vars["Semaphore"] = biFn({"permits"}, syncCtorSemaphore);
 
     // ---- WHY-1 / SP-8: string operations -----------------------------------
     globals_->vars["upper"] = biFn({"s"}, [](std::vector<Value>& a) -> Value {
@@ -13482,6 +13502,34 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                     a[0].sync->cv.notify_all();
                     return Value::none();
                 });
+            break;
+        }
+
+        case VK::Barrier: {
+            if (name == "wait") return bind({}, [](std::vector<Value>& a) {
+                SyncImpl* s = a[0].sync.get(); std::unique_lock<std::mutex> lk(s->m);
+                int generation = s->barrierGeneration;
+                if (++s->barrierArrived == s->barrierParties) {
+                    s->barrierArrived = 0;
+                    ++s->barrierGeneration;
+                    s->cv.notify_all();
+                    return Value::none();
+                }
+                s->cv.wait(lk, [&] { return s->barrierGeneration != generation; });
+                return Value::none();
+            });
+            break;
+        }
+
+        case VK::Semaphore: {
+            if (name == "acquire" || name == "wait") return bind({}, [](std::vector<Value>& a) {
+                SyncImpl* s = a[0].sync.get(); std::unique_lock<std::mutex> lk(s->m);
+                s->cv.wait(lk, [&] { return s->semaphorePermits > 0; }); --s->semaphorePermits; return Value::none();
+            });
+            if (name == "release" || name == "signal") return bind({}, [](std::vector<Value>& a) {
+                { std::lock_guard<std::mutex> lk(a[0].sync->m); ++a[0].sync->semaphorePermits; } a[0].sync->cv.notify_one(); return Value::none();
+            });
+            if (name == "available") return bind({}, [](std::vector<Value>& a) { std::lock_guard<std::mutex> lk(a[0].sync->m); return Value::integer(a[0].sync->semaphorePermits); });
             break;
         }
 

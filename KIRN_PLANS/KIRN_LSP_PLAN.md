@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 55. Gates 12-55 pass, and the full-corpus audit remains green.
+- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 56. Gates 12-56 pass, and the full-corpus audit remains green.
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -2042,8 +2042,8 @@ Each addition is minimal, well-scoped, and justified by the feature it enables.
 
 The implementation has completed the next navigation-hardening work unit:
 
-- Completed through post-phase gate 55. Gates `12_lsp.sh` through
-  `55_lsp_workspace_symbol_collision.sh` pass; gates 31, 34, 36, and 49–54 were rerun as
+- Completed through post-phase gate 56. Gates `12_lsp.sh` through
+  `56_lsp_workspace_index_dedup.sh` pass after the index deduplication fix; gates 12–55 were rerun as
   regressions.
 - The corpus rosetta gate reports 165 files matching `kirncheck` diagnostics.
 - The latest work unit preserves symbol identity for `from alpha import ping`:
@@ -2075,6 +2075,8 @@ The implementation has completed the next navigation-hardening work unit:
   directories instead of silently dropping every module after the first. Simple
   module names remain stable where unique; qualified fallback keys distinguish
   collisions for workspace-symbol results.
+- Overlapping workspace roots are now URI-deduplicated, so a module discovered
+  through both the project root and an explicit `stdlib` root is emitted once.
 - The completed commit is recorded in the repository history for this work unit.
 - Unrelated pre-existing untracked files were left untouched:
   `.kirn-ffi-cache/`, `data.txt`, and `json_writer_reader_phase.kn.tmp`.

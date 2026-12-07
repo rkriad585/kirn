@@ -910,6 +910,7 @@ std::string documentSymbols(const std::string& source) {
 
 ModuleIndex buildModuleIndex(const std::string& root) {
     ModuleIndex index;
+    std::set<std::string> indexedUris;
     std::vector<std::filesystem::path> roots;
     if (!root.empty()) {
         // Keep the project/package roots ahead of the fallback stdlib so a
@@ -933,6 +934,8 @@ ModuleIndex buildModuleIndex(const std::string& root) {
         if (!std::filesystem::is_directory(base, ec)) continue;
         for (std::filesystem::recursive_directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
             if (ec || !it->is_regular_file(ec) || it->path().extension() != ".kn") continue;
+            std::string indexedUri = "file://" + std::filesystem::absolute(it->path()).generic_string();
+            if (!indexedUris.insert(indexedUri).second) continue;
             std::ifstream file(it->path()); std::stringstream text; text << file.rdbuf();
             std::string source = text.str();
             std::vector<IndexedSymbol> names;
@@ -955,7 +958,7 @@ ModuleIndex buildModuleIndex(const std::string& root) {
                         }
                     }
                     names.push_back({stmt->name,
-                                     "file://" + std::filesystem::absolute(it->path()).generic_string(),
+                                     indexedUri,
                                      line, character});
                 }
             }

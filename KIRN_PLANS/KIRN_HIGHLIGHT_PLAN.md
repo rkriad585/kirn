@@ -54,6 +54,14 @@ no third executable is introduced. The JSON assets are validated in the phase
 check. The grammar remains a deliberately small regex fallback until the
 single-source generator and tree-sitter grammar phases land.
 
+### Update (2026-12-07) — shared syntax Phase 0
+
+The shared syntax foundation now exists under `editor/`: `kirn-syntax/spec/kirn.json`
+records the lexer-derived token contract, `editor/tools/generate.mjs` produces a
+deterministic token manifest, and `editor/test/run.mjs` checks generator freshness
+against a starter corpus. This is intentionally a small zero-dependency foundation;
+editor-specific generators remain subsequent phases.
+
 ---
 
 ## 0. Executive summary

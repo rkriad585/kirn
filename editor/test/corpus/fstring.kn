@@ -1,0 +1,3 @@
+fn greet(name: Str, score: Int) -> Str {
+    return f"Hello {name}, score={score:04}";
+}

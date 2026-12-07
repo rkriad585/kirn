@@ -1,0 +1,9 @@
+{
+  "name": "kirn-syntax",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node ../tools/generate.mjs",
+    "check": "node ../tools/generate.mjs --check && node ../test/run.mjs"
+  }
+}

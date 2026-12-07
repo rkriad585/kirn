@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "language": "kirn",
+  "scopeName": "source.kirn",
+  "extensions": [".kn"],
+  "comments": { "line": "#" },
+  "keywords": [
+    "fn", "var", "if", "elif", "else", "while", "for", "in", "return",
+    "break", "continue", "match", "case", "struct", "enum", "trait", "impl",
+    "import", "export", "pub", "defer", "spawn", "chan", "select", "try",
+    "raise", "catch", "unsafe", "extern", "new", "box", "self", "async", "await",
+    "Self", "and", "or", "not", "is", "as", "true", "false", "None", "none",
+    "pass", "class", "interface", "record", "implements", "extends", "dynamic",
+    "del", "pr", "local", "global", "temp", "bucket", "mut", "immut", "signed",
+    "unsigned"
+  ],
+  "operators": [
+    "<<=", ">>=", "..=", ".?.", "**", "//", "==", "!=", "<=", ">=", "<<", ">>",
+    "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "->", "<-", "..", "=>",
+    "+", "-", "*", "/", "%", "&", "|", "^", "~", "<", ">", "=", "?", "@"
+  ],
+  "punctuation": ["(", ")", "[", "]", "{", "}", ",", ":", ".", ";"],
+  "types": [
+    "Int", "UInt", "Float", "UFloat", "Bool", "Str", "String", "Char", "BigInt",
+    "Rational", "Decimal", "Complex", "ISize", "USize", "list", "dict", "set",
+    "tuple", "option", "result", "any", "dynamic"
+  ]
+}

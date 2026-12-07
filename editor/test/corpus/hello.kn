@@ -1,0 +1,2 @@
+# Kirn editor corpus
+fn main() -> none { print("hello"); }

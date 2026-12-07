@@ -4091,7 +4091,7 @@ int buildProgram(const std::string& name, const std::string& version,
                 fast << " -L\"" << fs::absolute(binRoot).generic_string() << "\""
                      << " -lkirn_interp -lkirn_vm -lkirn_sema -lkirn_parser"
                      << " -lkirn_ast -lkirn_lex -lkirn_prepro -lkirn_ffi"
-                     << " -pthread -lssl -lcrypto -lz -lsqlite3 -ldl";
+                     << " -pthread -lssl -lcrypto -lz -lsqlite3 -lmpfr -lgmp -ldl";
             }
             appendForeignGnu(fast);
         }

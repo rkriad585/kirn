@@ -353,6 +353,9 @@ inline std::vector<Limb> magXor(const std::vector<Limb>& a,
 struct Big {
     std::vector<Limb> limbs;
     bool neg = false;
+    // Parsing keeps this bit so public constructors can reject malformed
+    // input instead of silently dropping non-decimal characters.
+    bool valid = true;
 
     bool zero() const { return limbs.empty(); }
 
@@ -715,7 +718,12 @@ inline Big fromStr(const std::string& s) {
         b.neg = s[0] == '-';
         i0 = 1;
     }
-    b.limbs = fromStringMagnitude(s.substr(i0));
+    const std::string digits = s.substr(i0);
+    b.valid = !digits.empty() &&
+              std::all_of(digits.begin(), digits.end(), [](unsigned char c) {
+                  return c >= '0' && c <= '9';
+              });
+    b.limbs = fromStringMagnitude(digits);
     if (b.limbs.empty()) b.neg = false;
     return b;
 }

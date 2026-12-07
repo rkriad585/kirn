@@ -4905,7 +4905,14 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k == VK::Int) {
             b = bignum::fromI64(a[0].i);
         } else if (a[0].k == VK::Str) {
+            const std::string& text = a[0].s;
+            size_t first = (text.empty() || (text[0] != '+' && text[0] != '-')) ? 0 : 1;
+            if (first == text.size() ||
+                !std::all_of(text.begin() + static_cast<std::ptrdiff_t>(first),
+                             text.end(), [](unsigned char c) { return c >= '0' && c <= '9'; }))
+                panicHere("big_int() expects a signed decimal string");
             b = bignum::fromStr(a[0].s);
+            if (!b.valid) panicHere("big_int() expects a signed decimal string");
         } else if (a[0].k == VK::BigInt) {
             return a[0];
         } else {

@@ -77,3 +77,24 @@ case "$range_output" in
         ;;
 esac
 echo "PASS integer literal range: oversized Int64 literal rejected"
+
+cat > "$TMP/bigint_range.kn" <<'EOF'
+fn main() -> none { print(BigInt("12abc")); }
+EOF
+set +e
+bigint_output="$($ROOT/build/kirn run "$TMP/bigint_range.kn" 2>&1)"
+bigint_rc=$?
+set -e
+if [ "$bigint_rc" -eq 139 ] || [ "$bigint_rc" -eq 134 ] || [ "$bigint_rc" -eq 11 ]; then
+    echo "FAIL BigInt input: runtime crashed (rc=$bigint_rc)" >&2
+    exit 1
+fi
+case "$bigint_output" in
+    *"big_int() expects a signed decimal string"*) ;;
+    *)
+        echo "FAIL BigInt input: invalid suffix was accepted" >&2
+        printf '%s\n' "$bigint_output" >&2
+        exit 1
+        ;;
+esac
+echo "PASS BigInt input: trailing garbage rejected"

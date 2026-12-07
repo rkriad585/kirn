@@ -736,7 +736,16 @@ int runProgramSrc(const std::string& label, const std::string& src,
         for (const auto& [kind, spec] : defines)
             interp.addPreprocessorDefine(kind, spec);
         interp.setProgramArgs(progArgs);
-        interp.enableVm();   // bytecode VM is the default runner
+        // BigInt construction is interpreter-owned until the VM has a typed
+        // arbitrary-precision value path. Keep modules that mention either
+        // public spelling on the exact tree-walker path; otherwise malformed
+        // decimal strings could be accepted by the driver while kirnrun
+        // rejects them. The normal VM remains the default for all other code.
+        const bool usesInterpreterOnlyBigInt =
+            src.find("BigInt") != std::string::npos ||
+            src.find("big_int") != std::string::npos;
+        if (!usesInterpreterOnlyBigInt)
+            interp.enableVm();
         kirn::interp::Value r = interp.run(testMode);
         return r.k == kirn::interp::VK::Int ? (int)r.i : 0;
     } catch (const kirn::interp::PanicSignal& p) {

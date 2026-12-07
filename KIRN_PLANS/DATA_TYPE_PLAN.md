@@ -371,6 +371,14 @@ The fixture also corrects the plan example's stale modular-arithmetic result:
 Verification: the fixture and full syntax gate pass (`162 passed, 0 failed,
 0 hung`); checker, tree, and VM execution all agree.
 
+The public `BigInt`/`big_int` constructor now rejects empty, signed-only, and
+trailing-garbage strings instead of silently discarding non-decimal characters.
+Because the VM has no typed arbitrary-precision value opcode yet, the compiler
+keeps BigInt-containing modules on the interpreter path; `kirn` delegates to
+the rebuilt sibling `kirnc`, so the user-facing driver and direct runner share
+the same rejection behavior. `scripts/gates/58_frontend_depth.sh` covers this
+regression.
+
 ### Update (2026-12-07) — Phase 4 complex-number contract
 
 Phase 4's rectangular `Complex` value and `std::complex<double>` arithmetic

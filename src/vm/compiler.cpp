@@ -55,7 +55,11 @@ const std::unordered_set<std::string>& kBuiltins() {
         "Floor","__Floor","Ceil","__Ceil","Round","__Round",
         "Trunc","__Trunc","Fract","__Fract",
         "IsNan","__IsNan","IsInfinite","__IsInfinite","IsFinite","__IsFinite",
-        "BigInt","__BigInt","IsPrime","__IsPrime",
+        // BigInt construction remains interpreter-only: its parser must
+        // validate the complete decimal string, and the VM has no BigInt
+        // value opcode yet. Keeping it out of this fast-call set prevents
+        // driver/VM acceptance from diverging from kirnrun.
+        "IsPrime","__IsPrime",
         "PowMod","__PowMod","ToBytes","__ToBytes","FromBytes","__FromBytes",
         "HexDigits","__HexDigits","ToString","__ToString",
         "RationalAdd","__RationalAdd","RationalSub","__RationalSub",
@@ -983,6 +987,14 @@ public:
         }
         if (e.lhs->kind == ExKind::Ident) {
             const std::string& name = e.lhs->text;
+            // BigInt string parsing is intentionally interpreter-owned until
+            // the VM has a typed arbitrary-precision value path. Do not let
+            // the user-function table accidentally classify this constructor
+            // as a fast call and accept malformed input differently.
+            if (name == "BigInt" || name == "__BigInt" || name == "big_int") {
+                em.f.interpreted = true;
+                return;
+            }
             bool safeCall = userFuncs.count(name) > 0 || kBuiltins().count(name) > 0;
             if (!safeCall) { em.f.interpreted = true; return; }   // struct/enum/unknown
             for (const auto& a : e.args) compileExpr(em, *a.value);

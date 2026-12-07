@@ -365,7 +365,7 @@ W-numbered findings; `kirn repl` evaluates an `any` expression; corpus unaffecte
 
 ---
 
-## Phase WHY-5 — Ecoysystem Story (why install Kirn / why publish) — _name: Ecosystem/Registry_
+## Phase WHY-5 — Ecoysystem Story (why install Kirn / why publish) — _name: Ecosystem/Registry_ — **[COMPLETE]**
 
 **Why:** Python's 38% share and Go/Rust growth all trace back to **ecosystem** — packages,
 docs (readthedocs/crates.io/pkg.go.dev), and community. A language without a package story dies.
@@ -395,6 +395,13 @@ pub fn root() -> Int { return 42; }
 - Builds directly on the Phase-3 convention files (`pin.kn` aggregator, `main.kn` entry) and the
   `.kirnlib` bundle + cross-build infra (Phase 10).
 - This is the "python/pip" and "Go module proxy" analogue compressed to one solo-dev scope.
+
+> **Status/audit (2026-12-07): COMPLETE for the local registry scope.** The publish, checksum,
+> install, dependency lock, package consumption, registry browse, and generated-doc entry points
+> are implemented. Evidence: `scripts/gates/7_pets.sh` passes 9/9 (including private registry,
+> browse, tamper rejection, and package consumption), while `scripts/gates/15_cje.sh` passes the
+> full new/add/build/test/bench/publish/consume customer journey. A public hosted registry remains
+> outside this phase's local-mirror completion boundary.
 
 **Exit criteria:** publish a sample lib to a local registry mirror, `kirn add` it from a fresh
 project, `kirn doc` renders it; `kirn list online` lists it.

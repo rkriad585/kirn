@@ -362,6 +362,19 @@ The fixture also corrects the plan example's stale modular-arithmetic result:
 Verification: the fixture and full syntax gate pass (`162 passed, 0 failed,
 0 hung`); checker, tree, and VM execution all agree.
 
+### Update (2026-12-07) — Phase 4 complex-number contract
+
+Phase 4's rectangular `Complex` value and `std::complex<double>` arithmetic
+path were already present, including numeric promotion, conjugation,
+magnitude, argument, powers, square roots, and transcendental methods.
+`tests/syntax/datatype4_ok.kn` adds executable coverage for components,
+conjugation aliases, arithmetic and division, mixed scalar operations, roots,
+powers, Euler's identity, and complex sine. Floating-point identities use
+tolerances while exact rectangular operations remain exact assertions.
+
+Verification: the fixture passes checker, tree, and VM execution; the full
+syntax gate is required to finalize the phase commit.
+
 ---
 
 ### Phase 1

@@ -1,0 +1,32 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 4: rectangular complex-number contract.
+    z = Complex(3, 4);
+    assert_eq(z.real, 3.0);
+    assert_eq(z.imag, 4.0);
+    assert_eq(z.conjugate(), Complex(3, -4));
+    assert_eq(z.conj(), Complex(3, -4));
+    assert_eq(z.abs(), 5.0);
+    assert(abs(z.arg() - 0.9272952180016122) < 1e-12);
+
+    w = Complex(1, 2);
+    assert_eq(z + w, Complex(4, 6));
+    assert_eq(z - w, Complex(2, 2));
+    assert_eq(z * w, Complex(-5, 10));
+    assert_eq(z / w, Complex(2.2, -0.4));
+    assert_eq(2 + z, Complex(5, 4));
+    assert_eq(z * 2, Complex(6, 8));
+
+    root = Complex(-1, 0).sqrt();
+    assert(abs(root.real) < 1e-12);
+    assert(abs(root.abs() - 1.0) < 1e-12);
+    assert_eq(root * root, Complex(-1, 0));
+    p = Complex(2, 0).pow(Complex(3, 0));
+    assert(abs(ComplexReal(p) - 8.0) < 1e-12);
+    assert(abs(ComplexImag(p)) < 1e-12);
+
+    e = Complex(0, 1).exp();
+    assert(abs(ComplexReal(e) - 0.5403023058681398) < 1e-12);
+    assert(abs(ComplexImag(e) - 0.8414709848078965) < 1e-12);
+    assert(abs(Complex(0, 1).sin().real) < 1e-12);
+    assert(abs(Complex(0, 1).sin().imag - 1.1752011936438014) < 1e-12);
+}

@@ -1262,6 +1262,13 @@ duplicate Kirn checkouts.
 
 **Goal:** the "more and more important and useful thing" — real adoption infrastructure.
 
+### Audit (2026-12-07) — adoption milestone remains open
+
+`python3 scripts/adoption_audit.py --json --kirn ./build/kirn /home/rkriad585/Projects`
+found **0 independent projects / 25 required**. Internal examples, tests, and duplicate Kirn
+checkouts were correctly excluded. The CJE package workflow is verified separately by CTest, but
+the 25-project adoption criterion has no evidence yet and remains intentionally unmet.
+
 ### 15.1 Package ecosystem hardening
 
 - `kirn publish` (or extend `build lib`) → publish `.pat` + registry metadata to the

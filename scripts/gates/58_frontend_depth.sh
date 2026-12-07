@@ -143,3 +143,25 @@ case "$cast_output" in
         ;;
 esac
 echo "PASS float cast range: out-of-range conversion rejected"
+
+cat > "$TMP/bigint_shift.kn" <<'EOF'
+fn main() -> none { print(BigInt(1) << 16777217); }
+EOF
+set +e
+shift_output="$(timeout 10 "$ROOT/build/kirnrun" --no-vm "$TMP/bigint_shift.kn" 2>&1)"
+shift_rc=$?
+set -e
+if [ "$shift_rc" -eq 139 ] || [ "$shift_rc" -eq 134 ] || [ "$shift_rc" -eq 11 ] || [ "$shift_rc" -eq 124 ]; then
+    echo "FAIL BigInt shift bound: crashed or timed out (rc=$shift_rc)" >&2
+    printf '%s\n' "$shift_output" >&2
+    exit 1
+fi
+case "$shift_output" in
+    *"shift count exceeds 16777216 bits"*) ;;
+    *)
+        echo "FAIL BigInt shift bound: missing resource diagnostic" >&2
+        printf '%s\n' "$shift_output" >&2
+        exit 1
+        ;;
+esac
+echo "PASS BigInt shift bound: excessive allocation rejected"

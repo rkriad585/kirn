@@ -913,6 +913,13 @@ static int64_t checkedFloatToInt(double value, const char* context) {
     return static_cast<int64_t>(value);
 }
 
+static uint64_t checkedBigIntShift(int64_t count, const char* op) {
+    constexpr uint64_t kMaxBigIntShiftBits = 1u << 24; // 2 Mi bits / 2 MiB limbs
+    if (count < 0 || static_cast<uint64_t>(count) > kMaxBigIntShiftBits)
+        panicHere(std::string("'") + op + "' shift count exceeds 16777216 bits");
+    return static_cast<uint64_t>(count);
+}
+
 static std::vector<std::string> splitDots(const std::string& dotted) {
     std::vector<std::string> parts;
     size_t start = 0;
@@ -16472,10 +16479,10 @@ Value Interpreter::binop(const std::string& op, const Value& l, const Value& r,
     }
     if (op == "<<") {
         if (isBig(l.k) || isBig(r.k)) {
-            if (l.k == VK::BigInt && r.k == VK::Int && r.i >= 0)
-                return bigRes(toBigNum(l).shlBits((uint64_t)r.i));
-            if (l.k == VK::Int && r.k == VK::Int && r.i >= 0)
-                return bigRes(bignum::fromI64(l.i).shlBits((uint64_t)r.i));
+            if (l.k == VK::BigInt && r.k == VK::Int)
+                return bigRes(toBigNum(l).shlBits(checkedBigIntShift(r.i, "<<")));
+            if (l.k == VK::Int && r.k == VK::Int)
+                return bigRes(bignum::fromI64(l.i).shlBits(checkedBigIntShift(r.i, "<<")));
             panicHere("'<<' requires integer operands and a non-negative shift");
         }
         if (l.k == VK::Int && r.k == VK::Int && r.i >= 0 && r.i < 63)
@@ -16483,10 +16490,10 @@ Value Interpreter::binop(const std::string& op, const Value& l, const Value& r,
     }
     if (op == ">>") {
         if (isBig(l.k) || isBig(r.k)) {
-            if (l.k == VK::BigInt && r.k == VK::Int && r.i >= 0)
-                return bigRes(toBigNum(l).shrBits((uint64_t)r.i));
-            if (l.k == VK::Int && r.k == VK::Int && r.i >= 0)
-                return bigRes(bignum::fromI64(l.i).shrBits((uint64_t)r.i));
+            if (l.k == VK::BigInt && r.k == VK::Int)
+                return bigRes(toBigNum(l).shrBits(checkedBigIntShift(r.i, ">>")));
+            if (l.k == VK::Int && r.k == VK::Int)
+                return bigRes(bignum::fromI64(l.i).shrBits(checkedBigIntShift(r.i, ">>")));
             panicHere("'>>' requires integer operands and a non-negative shift");
         }
         if (l.k == VK::Int && r.k == VK::Int && r.i >= 0 && r.i < 63)

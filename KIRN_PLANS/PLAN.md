@@ -113,6 +113,14 @@ covers `Int`, `Floor`, `Ceil`, `Round`, `Trunc`, and the corresponding math
 helpers, preventing undefined C++ casts and keeping VM/tree behavior aligned.
 The out-of-range regression is included in `scripts/gates/58_frontend_depth.sh`.
 
+### Update (2026-12-07) — BigInt shift resource bound
+
+BigInt `<<` and `>>` now reject negative or excessive external shift counts
+before allocating limb storage. The operator boundary caps shifts at 16,777,216
+bits (2 MiB of limb magnitude), preserving normal large-integer use while
+preventing hostile counts from turning a single expression into an unbounded
+allocation. The focused gate covers the rejection path.
+
 **Goal:** the single highest-leverage UX improvement, and prerequisite for _every_ later tool
 (`lint`, `fmt`, `lsp`, `repl`, better runtime errors).
 

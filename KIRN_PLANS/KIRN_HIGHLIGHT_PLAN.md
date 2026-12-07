@@ -119,6 +119,16 @@ workspace has no Gradle/Grammar-Kit toolchain available to produce and test
 them. Stage A and the Stage B source inputs are committed as a checkpoint;
 the full Grammar-Kit stage remains open.
 
+### Update (2026-12-07) — Language Server Phase 7 audit
+
+The existing native `kirn lsp --stdio` service was audited against the Phase 7
+contract. It reuses the production lexer/parser/checker path and exposes
+diagnostics, hover, completion, definition, references, rename, document
+symbols, semantic tokens with delta results, formatting, code actions, inlay
+hints, and workspace symbols. A clean CMake rebuild passed, and every
+available LSP gate `12` through `57` passed with zero failures. Phase 7 is
+complete and ready for the debugger phase.
+
 ---
 
 ## 0. Executive summary

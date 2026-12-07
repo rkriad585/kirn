@@ -273,7 +273,7 @@ negative tests green; strict mode refuses `any` in a checked scope.
 
 ---
 
-## Phase WHY-3 — `for`-Over-Anything & Iteration Protocol (Go simplicity)
+## Phase WHY-3 — `for`-Over-Anything & Iteration Protocol (Go simplicity) — **[COMPLETE]**
 
 **Why:** Go's `for range` over slices/maps/strings/channels is one reason Go code is short and
 readable. Kirn's `for` is list/range-centric today.
@@ -307,6 +307,12 @@ fn main() -> none {
 - Single entry point to extend: `iterateSeq` (`runtime.cpp:2847`); method-set lookup already at
   `runtime.cpp:1895-1913`.
 - This is the single most "Go-like" readability win and pairs with WHY-6 (dict ergonomics).
+
+> **Status/audit (2026-12-07): COMPLETE.** The single iteration path covers ranges, lists,
+> strings, dict tuple pairs, `none`, channels, and user-defined `iter()`/`next()` values;
+> blank bindings and loop control are covered by the syntax corpus. Evidence:
+> `tests/syntax/iteration_protocol_ok.kn` checks cleanly and runs successfully, and the
+> syntax gate exercises it in both tree and VM modes.
 
 **Exit criteria:** `examples/36_iteration.kn` iterates dict/set/string/chan/custom struct;
 corpus green.

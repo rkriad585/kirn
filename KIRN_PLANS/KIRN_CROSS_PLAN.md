@@ -1049,9 +1049,11 @@ print(kirn_add(20, 22));           # 42 in the native binary
 
 ### Phase 6 — C++ support
 
-> **Status: COMPLETE (2026-11-03).** Added `cpp` dynamic and embedded-source loading through
+> **Status: COMPLETE (audited 2026-12-07).** Added `cpp` dynamic and embedded-source loading through
 > the C ABI path, `KIRN_CXX`/`c++` compilation, `.cpp` discovery, and a diagnostic hint when an
-> exported symbol is missing because a C++ function was not declared `extern "C"`.
+> exported symbol is missing because a C++ function was not declared `extern "C"`. The audit
+> executed dynamic, embedded, and native-linked C++ fixtures successfully; opaque handles reuse
+> the Phase 2 registry and remain outside C++ object-by-value ABI.
 
 **Goal:** `use import cpp:main;` and `use cpp { … }`.
 

@@ -1824,6 +1824,14 @@ sidecars; callback typedefs remain explicitly declared because source-only regex
 infer their ABI safely. The cross-language gates also verify that two distinct embedded Go guests
 fail with `KIRN-FFI-E0410`, enforcing the single-Go-runtime rule.
 
+**2026-12-07 audit evidence:** the required LLVM, CPython, Go, Rust, Zig, and Ruby source anchors were
+reread before this phase. `go_basic.kn`, `go_embed.kn`, and `go_subprocess.kn` passed; the distinct
+embedded-Go collision emitted `KIRN-FFI-E0410`. `callback.kn` passed its qsort-style C callback path
+with `22`, while `callback_missing_attr.kn` emitted `KIRN-FFI-E0411`. The callback implementation was
+hardened so the interpreter-side registry uses a recursive mutex for controlled same-thread callback
+nesting while the low-level trampoline still rejects active same-slot recursion. Packed layout,
+bindgen, and the complete six-language/native matrix passed through `bash scripts/gates/9_ffi.sh`.
+
 ---
 
 ## 10. Cross-cutting notes & design decisions

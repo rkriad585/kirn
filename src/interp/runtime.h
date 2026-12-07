@@ -300,7 +300,10 @@ private:
     std::string goEmbeddedSource_;  // one cgo Go runtime per Kirn process
     std::mutex ffiLoadM_;
     ffi::FfiHandleRegistry ffiHandles_;
-    std::mutex callbackM_;
+    // Foreign callbacks may synchronously invoke another registered callback
+    // on the same interpreter thread. Keep cross-thread exclusion, but allow
+    // that bounded re-entry without self-deadlocking the interpreter.
+    std::recursive_mutex callbackM_;
     std::vector<void*> callbacks_;
     std::map<std::string, std::vector<ast::StmtP>> moduleAstCache_;
     Value loadModuleFile(const std::string& dotted);

@@ -2449,7 +2449,7 @@ Interpreter::~Interpreter() {
 #endif
     shutdownThreads();
     {
-        std::lock_guard<std::mutex> lock(callbackM_);
+        std::lock_guard<std::recursive_mutex> lock(callbackM_);
         for (void* callback : callbacks_) ffi::unregisterCallback(callback);
         callbacks_.clear();
     }
@@ -3128,12 +3128,12 @@ void Interpreter::installBuiltins() {
         std::string error;
         void* address = ffi::registerCallback(
             [this, target](int64_t x, int64_t y) mutable -> Value {
-                std::lock_guard<std::mutex> lock(callbackM_);
+                std::lock_guard<std::recursive_mutex> lock(callbackM_);
                 return callValue(target, {Value::integer(x), Value::integer(y)}, 0, 0);
             }, error);
         if (!address) panicHere(error);
         {
-            std::lock_guard<std::mutex> lock(callbackM_);
+            std::lock_guard<std::recursive_mutex> lock(callbackM_);
             callbacks_.push_back(address);
         }
         return Value::ffiPointer(address);

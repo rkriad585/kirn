@@ -1406,6 +1406,15 @@ safety under `spawn`.
 > Independent compiled-language imports use a bounded preload scheduler; `KIRN_FFI_JOBS` can cap
 > workers explicitly, while Python/Ruby embedding remains serialized on the interpreter thread.
 
+**2026-12-07 audit evidence:** the required LLVM, CPython, Go, Rust, Zig, and Ruby source anchors were
+reread before this phase. `bash scripts/gates/11e_cache.sh` passed both cold/warm native artifact
+cache checks and runtime-backed launcher reuse. The FFI cache implementation was inspected directly:
+its key includes language, compiler/version stamp, module path, source/dependency material, and host
+target; `.d` records are quoted and invalid records force rebuild; recursive local include contents are
+included in the fingerprint. `KIRN_FFI_JOBS` was verified to cap compiled-language preload workers,
+while interpreter-backed languages remain serialized. `bash scripts/gates/9_ffi.sh` also passed after
+the cache audit, including all foreign-language and native-link fixtures.
+
 **Goal:** only recompile foreign code when its source (or a dependency) changes; enable
 incremental, parallel builds.
 

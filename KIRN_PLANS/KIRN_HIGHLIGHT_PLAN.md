@@ -1533,6 +1533,18 @@ test highlightjs        # markup fixtures
 test lsp                # diagnostics vs tests/negative/*
 ```
 
+### Update (2026-12-07) — Release and validation Phase 9
+
+Release documentation is now available in `docs/editor-support.md` and
+`docs/editor-release-checklist.md`; `CONTRIBUTING.md` documents the shared
+syntax regeneration contract, and `scripts/editor_release_check.sh` provides a
+repeatable editor/DAP/JSON/diff check. The local release audit passed the
+generated syntax checks, editor corpus tests, DAP smoke test, 459-case golden
+suite, syntax gate (`173 passed, 0 failed`), and all available LSP gates with
+zero failures. Phase 9 is complete. JetBrains Grammar-Kit generated PSI and
+runtime-pausing DAP remain explicitly tracked as future work because their
+required upstream tool/runtime hooks are not present in this workspace.
+
 **Expected result:** `kirn` is installable and correct across all targeted
 editors and platforms with one versioned, synchronized toolchain.
 

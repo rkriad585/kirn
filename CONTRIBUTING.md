@@ -77,6 +77,21 @@ gitignore, build, chore, fix, refactor, style, perf, CI`... scope optional,
 - Each change that touches the corpus or grammar must be verified by the
   matching harness (see "Verify" above) and left green before commit.
 
+## Editor tooling
+
+Editor integrations are generated from `editor/kirn-syntax/spec/kirn.json`.
+When changing keywords, operators, punctuation, or known types, run:
+
+```sh
+bash scripts/editor_release_check.sh
+```
+
+For Tree-sitter changes, also run `tree-sitter test` from
+`editor/tree-sitter-kirn/` and compare the `examples/`, `stdlib/`, and `tests/`
+corpora with `build/kirnparse`. Keep editor scopes at `source.kirn`; do not add
+a per-editor keyword fork. See `docs/editor-support.md` and
+`docs/editor-release-checklist.md` for install and release details.
+
 ## Code of Conduct
 
 By participating you agree to abide by the

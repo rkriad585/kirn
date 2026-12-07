@@ -536,7 +536,7 @@ chan` + `select`; concurrency lint warnings fire on a deadlocked sample; corpus 
 
 ---
 
-## Phase WHY-9 — Pattern & Trait Power-Up (Rust parity)
+## Phase WHY-9 — Pattern & Trait Power-Up (Rust parity) — **[COMPLETE]**
 
 **Why:** Rust's pattern matching + traits are why people trust it with complex systems; they make
 intent explicit and exhaustive.
@@ -573,6 +573,12 @@ fn main() -> none {
 - Pairs the Python-productivity surface (WHY-2) with Rust's correctness guardrail — the
   "safe AND fast to write" moat.
 - FEATURE_GAP_ANALYSIS §3.2 documents the current pattern gaps precisely.
+
+> **Status/audit (2026-12-07): COMPLETE.** Struct/rest, nested, slice, range, reference,
+> alias, guard, never, and or-patterns are implemented; sealed-enum exhaustiveness and trait
+> bounds/method dispatch are checker-enforced. Evidence: `examples/44_patterns.kn`,
+> `examples/13_traits_dispatch.kn`, and `examples/14_generics_bounds.kn` run successfully,
+> while the syntax corpus covers the negative exhaustive and trait-bound cases.
 
 **Exit criteria:** `examples/42_patterns.kn` uses struct-pattern, or-pattern, sealed-enum
 exhaustive match; a non-exhaustive match errors; corpus green.

@@ -4186,14 +4186,19 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         }, globals_);
         return Value::boolean(r);
     });
-    globals_->vars["sorted"] = biFn({"xs"}, [this](std::vector<Value>& a) -> Value {
+    globals_->vars["sorted"] = biFn({"xs", "key", "reverse"}, [this](std::vector<Value>& a) -> Value {
         const Value& xs = a[0];
+        const Value key = a.size() > 1 ? a[1] : Value::none();
+        const bool descending = a.size() > 2 && truthy(a[2]);
         std::vector<Value> out;
         iterateSeq(xs, [&](Value& item, Env&) -> bool {
             out.push_back(item); return true;
         }, globals_);
-        std::stable_sort(out.begin(), out.end(), [](const Value& x, const Value& y) {
-            return valLess(x, y);
+        std::stable_sort(out.begin(), out.end(), [this, key, descending](const Value& x,
+                                                                          const Value& y) {
+            Value kx = key.k == VK::None ? x : callValue(key, {x}, 0, 0);
+            Value ky = key.k == VK::None ? y : callValue(key, {y}, 0, 0);
+            return descending ? valLess(ky, kx) : valLess(kx, ky);
         });
         return Value::list(std::move(out));
     });

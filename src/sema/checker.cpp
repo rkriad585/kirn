@@ -879,7 +879,11 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("Max", {unkTy()}, {"xs"}, unkTy(), false, 1);
     makeBuiltinFunc("any", {unkTy(), unkTy()}, {"f", "xs"}, boolTy(), false, 1);
     makeBuiltinFunc("all", {unkTy(), unkTy()}, {"f", "xs"}, boolTy(), false, 1);
-    makeBuiltinFunc("sorted", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
+    // Optional key/reverse arguments match the collection roadmap while
+    // retaining the one-argument spelling.  `key` is dynamic because the
+    // callback may return any orderable value.
+    makeBuiltinFunc("sorted", {unkTy(), unkTy(), boolTy()},
+                    {"xs", "key", "reverse"}, listTy(unkTy()), false, 1);
     makeBuiltinFunc("reversed", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
     makeBuiltinFunc("enumerate", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
     makeBuiltinFunc("map", {unkTy(), unkTy()}, {"f", "xs"}, listTy(unkTy()),

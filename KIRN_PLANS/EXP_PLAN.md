@@ -1478,3 +1478,22 @@ print(sin(PI / 2), Vec2(x: 1.0, y: 2.0) * 2.0, [1, 2, 3] |> sum)   # 1.0 Vec2(2,
 ```
 
 > Reference: rust — trait ops (`rust/library/core/src/ops`); cpython — dunders (`cpython/Objects`).
+
+### Update (2026-12-07) — configurable `sorted` and VM pool closure parity
+
+Phase 12's collection surface now implements the documented optional
+`sorted(xs, key, reverse)` form. `key` is an optional callback, `reverse` is an
+optional boolean, and both positional and named arguments preserve the original
+`sorted(xs)` behavior. The regression fixture is
+`tests/syntax/sorted_options_ok.kn` and passes tree/VM parity.
+
+The same syntax audit exposed a VM-only timeout in `parallel_pool_ok.kn`:
+`Pool.scope` called `scope.spawn` from bytecode while the worker closure still
+needed the interpreter's environment snapshot. VM compilation now routes the
+`spawn`/`scope` method boundary through the authoritative interpreter path.
+`parallel_pool_ok.kn` passes under both engines.
+
+Verification: the syntax suite reports 152 non-network cases passed; the two
+remaining failures are sandbox socket-permission failures in
+`async_byteio_ok.kn` and `async_net_options_ok.kn`, with identical tree/VM
+diagnostics and no language assertion failure.

@@ -1,0 +1,18 @@
+# sorted accepts optional key and reverse arguments while preserving the
+# original sorted(xs) form.
+struct Row { name: Str; score: Int; }
+
+fn main() -> none {
+    assert_eq(sorted([3, 1, 2]), [1, 2, 3]);
+    assert_eq(sorted([3, 1, 2], reverse: true), [3, 2, 1]);
+    rows = [Row(name: "low", score: 2), Row(name: "high", score: 9),
+            Row(name: "mid", score: 5)];
+    by_score = sorted(rows, key: fn (row) { return row.score; });
+    assert_eq(by_score[0].name, "low");
+    assert_eq(by_score[2].name, "high");
+    by_score_desc = sorted(rows,
+                           fn (row) { return row.score; },
+                           true);
+    assert_eq(by_score_desc[0].name, "high");
+    assert_eq(by_score_desc[2].name, "low");
+}

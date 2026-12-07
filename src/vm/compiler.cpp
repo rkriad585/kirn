@@ -952,6 +952,16 @@ public:
 
     void compileCall(Emitter& em, const Expr& e) {
         if (e.lhs->kind == ExKind::Member) {
+            // Structured pool/scope methods may launch closures whose lexical
+            // environment must be snapshotted by the tree-walker. Compiling
+            // the outer method while leaving `scope.spawn(...)` in bytecode
+            // lets a VM frame disappear before the worker consumes it. Keep
+            // these task-boundary methods on the authoritative interpreter
+            // path, just as direct `spawn` expressions already are.
+            if (e.lhs->text == "spawn" || e.lhs->text == "scope") {
+                em.f.interpreted = true;
+                return;
+            }
             if (isNonLocalReceiver(*e.lhs->lhs)) { em.f.interpreted = true; return; }
             compileExpr(em, *e.lhs->lhs);
             for (const auto& a : e.args) compileExpr(em, *a.value);

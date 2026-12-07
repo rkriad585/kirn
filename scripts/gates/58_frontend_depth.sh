@@ -121,3 +121,25 @@ case "$recursive_output" in
         ;;
 esac
 echo "PASS runtime call depth: recursive calls are bounded"
+
+cat > "$TMP/float_cast.kn" <<'EOF'
+fn main() -> none { print(Int(1e300)); }
+EOF
+set +e
+cast_output="$(timeout 10 "$ROOT/build/kirnrun" --no-vm "$TMP/float_cast.kn" 2>&1)"
+cast_rc=$?
+set -e
+if [ "$cast_rc" -eq 139 ] || [ "$cast_rc" -eq 134 ] || [ "$cast_rc" -eq 11 ] || [ "$cast_rc" -eq 124 ]; then
+    echo "FAIL float cast range: crashed or timed out (rc=$cast_rc)" >&2
+    printf '%s\n' "$cast_output" >&2
+    exit 1
+fi
+case "$cast_output" in
+    *"int: integer value out of range"*) ;;
+    *)
+        echo "FAIL float cast range: missing bounded diagnostic" >&2
+        printf '%s\n' "$cast_output" >&2
+        exit 1
+        ;;
+esac
+echo "PASS float cast range: out-of-range conversion rejected"

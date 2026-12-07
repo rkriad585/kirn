@@ -105,6 +105,14 @@ native C++ stack while retaining the collected source-level frames. The
 regression is covered by `scripts/gates/58_frontend_depth.sh` using a recursive
 tree-walker fixture.
 
+### Update (2026-12-07) — checked float-to-Int conversions
+
+Runtime conversion builtins now reject NaN, infinity, and values outside the
+representable `Int64` range before converting from `double`. The shared guard
+covers `Int`, `Floor`, `Ceil`, `Round`, `Trunc`, and the corresponding math
+helpers, preventing undefined C++ casts and keeping VM/tree behavior aligned.
+The out-of-range regression is included in `scripts/gates/58_frontend_depth.sh`.
+
 **Goal:** the single highest-leverage UX improvement, and prerequisite for _every_ later tool
 (`lint`, `fmt`, `lsp`, `repl`, better runtime errors).
 

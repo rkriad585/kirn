@@ -901,6 +901,18 @@ static int64_t checkedInt(i128 value) {
     return (int64_t)value;
 }
 
+static int64_t checkedFloatToInt(double value, const char* context) {
+    // Every finite double in [-2^63, 2^63) has a defined conversion target;
+    // INT64_MAX rounds to 2^63 as a double, so the upper comparison must be
+    // exclusive. Reject NaN/infinity and out-of-range values before the C++
+    // conversion, whose behavior is undefined outside the destination range.
+    constexpr double kMin = -0x1p63;
+    constexpr double kUpper = 0x1p63;
+    if (!std::isfinite(value) || value < kMin || value >= kUpper)
+        panicHere(std::string(context) + ": integer value out of range");
+    return static_cast<int64_t>(value);
+}
+
 static std::vector<std::string> splitDots(const std::string& dotted) {
     std::vector<std::string> parts;
     size_t start = 0;
@@ -3393,16 +3405,16 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     });
     globals_->vars["Floor"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k != VK::Float) panicHere("floor: argument is not a float");
-        return Value::integer((int64_t)std::floor(a[0].d));
+        return Value::integer(checkedFloatToInt(std::floor(a[0].d), "floor"));
     });
     globals_->vars["Ceil"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k != VK::Float) panicHere("ceil: argument is not a float");
-        return Value::integer((int64_t)std::ceil(a[0].d));
+        return Value::integer(checkedFloatToInt(std::ceil(a[0].d), "ceil"));
     });
     globals_->vars["Round"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k != VK::Float) panicHere("round: argument is not a float");
         double d = std::round(a[0].d);
-        return Value::integer((int64_t)d);
+        return Value::integer(checkedFloatToInt(d, "round"));
     });
     globals_->vars["abs"] = globals_->vars["Abs"] = globals_->vars["__Abs"];
     globals_->vars["floor"] = globals_->vars["Floor"];
@@ -4013,7 +4025,7 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     globals_->vars["Int"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         const Value& v = a[0];
         if (v.k == VK::Int) return v;
-        if (v.k == VK::Float) return Value::integer((int64_t)v.d);
+        if (v.k == VK::Float) return Value::integer(checkedFloatToInt(v.d, "int"));
         if (v.k == VK::Bool) return Value::integer(v.b ? 1 : 0);
         if (v.k == VK::Char) return Value::integer((int64_t)v.ch);
         if (v.k == VK::BigInt) {
@@ -5204,7 +5216,7 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     // and ToString work (they used to fail at runtime).
     globals_->vars["Trunc"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         double d = a[0].k == VK::Int ? (double)a[0].i : a[0].d;
-        return Value::integer((int64_t)std::trunc(d));
+        return Value::integer(checkedFloatToInt(std::trunc(d), "trunc"));
     });
     globals_->vars["Fract"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         double d = a[0].k == VK::Int ? (double)a[0].i : a[0].d;
@@ -8048,8 +8060,8 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
             });
         if (name == "floor_div")
             return biFn({"a", "b"}, [](std::vector<Value>& a) -> Value {
-                int64_t x = a[0].k == VK::Int ? a[0].i : (int64_t)a[0].d;
-                int64_t y = a[1].k == VK::Int ? a[1].i : (int64_t)a[1].d;
+                int64_t x = a[0].k == VK::Int ? a[0].i : checkedFloatToInt(a[0].d, "math.floor_div");
+                int64_t y = a[1].k == VK::Int ? a[1].i : checkedFloatToInt(a[1].d, "math.floor_div");
                 if (y == 0) panicHere("math.floor_div: division by zero");
                 int64_t q = x / y, r = x % y;
                 if (r != 0 && ((r < 0) != (y < 0))) --q;
@@ -8096,12 +8108,12 @@ Value Interpreter::moduleMember(const std::string& mod, const std::string& name)
         if (name == "round")
             return biFn({"x"}, [](std::vector<Value>& a) -> Value {
                 double d = a[0].k == VK::Int ? (double)a[0].i : a[0].d;
-                return Value::integer((int64_t)std::nearbyint(d));
+                return Value::integer(checkedFloatToInt(std::nearbyint(d), "math.round"));
             });
         if (name == "trunc")
             return biFn({"x"}, [](std::vector<Value>& a) -> Value {
                 double d = a[0].k == VK::Int ? (double)a[0].i : a[0].d;
-                return Value::integer((int64_t)std::trunc(d));
+                return Value::integer(checkedFloatToInt(std::trunc(d), "math.trunc"));
             });
         double (*impl)(double) = nullptr;
         if      (name == "sqrt")  impl = &std::sqrt;

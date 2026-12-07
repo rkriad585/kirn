@@ -776,6 +776,12 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("__ByteArray", {unkTy()}, {"x"}, byteArrayTy(), false, 1);
     makeBuiltinFunc("memoryview", {unkTy()}, {"x"}, memoryViewTy(), false, 1);
     makeBuiltinFunc("__MemoryView", {unkTy()}, {"x"}, memoryViewTy(), false, 1);
+    makeBuiltinFunc("box", {unkTy()}, {"value"}, unkTy(), false, 1);
+    makeBuiltinFunc("box_ptr", {unkTy()}, {"value"}, unkTy(), false, 1);
+    makeBuiltinFunc("rc", {unkTy()}, {"value"}, unkTy(), false, 1);
+    makeBuiltinFunc("arc", {unkTy()}, {"value"}, unkTy(), false, 1);
+    makeBuiltinFunc("cell", {unkTy()}, {"value"}, unkTy(), false, 1);
+    makeBuiltinFunc("ref_cell", {unkTy()}, {"value"}, unkTy(), false, 1);
     makeBuiltinFunc("fromhex", {strTy()}, {"s"}, bytesTy(), false, 1);
     makeBuiltinFunc("__FromHex", {strTy()}, {"s"}, bytesTy(), false, 1);
     // M8: deque / Counter constructors and collection free-functions.

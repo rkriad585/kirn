@@ -4215,6 +4215,19 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k == VK::View) return a[0];
         panicHere("memoryview(): expected bytes or bytearray");
     });
+    auto pointerWrap = [](const std::string& kind, std::vector<Value>& a) -> Value {
+        if (a.empty()) panicHere(kind + "() expects a value");
+        Value h; h.k = VK::Heap; h.heap = std::make_shared<HeapObj>(); h.heap->typeName = kind;
+        h.heap->fields.emplace_back("value", a[0]);
+        registerHeapObject(h.heap);
+        return h;
+    };
+    globals_->vars["box"] = biFn({"value"}, [pointerWrap](std::vector<Value>& a) { return pointerWrap("box", a); });
+    globals_->vars["box_ptr"] = globals_->vars["box"];
+    globals_->vars["rc"] = biFn({"value"}, [pointerWrap](std::vector<Value>& a) { return pointerWrap("rc", a); });
+    globals_->vars["arc"] = biFn({"value"}, [pointerWrap](std::vector<Value>& a) { return pointerWrap("arc", a); });
+    globals_->vars["cell"] = biFn({"value"}, [pointerWrap](std::vector<Value>& a) { return pointerWrap("cell", a); });
+    globals_->vars["ref_cell"] = biFn({"value"}, [pointerWrap](std::vector<Value>& a) { return pointerWrap("ref_cell", a); });
     globals_->vars["fromhex"] = globals_->vars["FromHex"] = biFn({"s"}, [](std::vector<Value>& a) -> Value {
         std::string s = a[0].k == VK::Str ? a[0].s
                       : a[0].k == VK::Bytes ? a[0].s : "";
@@ -12305,6 +12318,23 @@ Value Interpreter::invokeMethod(Value obj, const std::string& name,
                                 Env env, int line, int col, Value* selfOut) {
     (void)env;
     if (obj.k == VK::Weak) obj = lockHeap(obj);
+    if (obj.k == VK::Heap && obj.heap &&
+        (obj.heap->typeName == "box" || obj.heap->typeName == "rc" ||
+         obj.heap->typeName == "arc" || obj.heap->typeName == "cell" ||
+         obj.heap->typeName == "ref_cell")) {
+        auto valueField = [&]() -> Value* {
+            for (auto& f : obj.heap->fields) if (f.first == "value") return &f.second;
+            return nullptr;
+        };
+        if (name == "borrow" || name == "borrow_mut") return obj;
+        if (name == "get") { Value* p = valueField(); return p ? *p : Value::none(); }
+        if (name == "clone") return obj;
+        if (name == "set") {
+            Value* p = valueField(); if (!p || pos.empty()) panicHere("smart pointer has no value");
+            *p = pos[0]; return Value::none();
+        }
+        if (name == "into_inner") { Value* p = valueField(); return p ? *p : Value::none(); }
+    }
 
     // Derived serde implementations are generated at the trait boundary even
     // when their bodies are supplied by the shared format-neutral codec. A
@@ -12615,6 +12645,23 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
             for (const auto& f : fs)
                 if (f.first == name) return f.second;
         }
+    }
+
+    if (obj.k == VK::Heap && obj.heap &&
+        (obj.heap->typeName == "box" || obj.heap->typeName == "rc" ||
+         obj.heap->typeName == "arc" || obj.heap->typeName == "cell" ||
+         obj.heap->typeName == "ref_cell")) {
+        if (name == "get" || name == "borrow" || name == "borrow_mut")
+            return bind({}, [](std::vector<Value>& a) { return a[0]; });
+        if (name == "clone") return bind({}, [](std::vector<Value>& a) { return a[0]; });
+        if (name == "set") return bind({"value"}, [](std::vector<Value>& a) {
+            for (auto& f : a[0].heap->fields) if (f.first == "value") { f.second = a[1]; return Value::none(); }
+            panicHere("smart pointer has no value");
+        });
+        if (name == "into_inner") return bind({}, [](std::vector<Value>& a) {
+            for (auto& f : a[0].heap->fields) if (f.first == "value") return f.second;
+            return Value::none();
+        });
     }
 
     // POWER_PLAN §5.1: anyhow-style Context for optional values. Optional

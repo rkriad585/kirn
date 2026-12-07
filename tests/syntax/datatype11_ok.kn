@@ -1,0 +1,23 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 11: smart-pointer and interior-mutation contract.
+    b = box_ptr(10);
+    assert_eq(b.get(), 10);
+    b.set(11);
+    assert_eq(b.into_inner(), 11);
+
+    r = rc([1, 2]);
+    r2 = r.clone();
+    r2.get().append(3);
+    assert_eq(r.get(), [1, 2, 3]);
+
+    a = arc("shared");
+    assert_eq(a.clone().get(), "shared");
+
+    c = cell(0);
+    c.set(4);
+    assert_eq(c.get(), 4);
+
+    m = ref_cell(0);
+    m.borrow_mut().set(5);
+    assert_eq(m.borrow().get(), 5);
+}

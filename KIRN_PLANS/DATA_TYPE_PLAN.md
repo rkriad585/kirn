@@ -933,6 +933,19 @@ fn main() {
 
 _Dependencies:_ Phase 0 (value model, `Heap`, `Weak` exist). Careful: full borrow-checker is out of scope (FEATURE_GAP §4); we ship the _wrapper types_, not a static borrowck pass.
 
+### Update (2026-12-07) — Phase 11 smart-pointer contract
+
+The heap/weak substrate now has explicit public wrapper constructors:
+`box_ptr`, `rc`, `arc`, `cell`, and `ref_cell` (`box` remains a language
+keyword, avoiding a global-name collision). Wrappers provide `clone`, `get`, `set`,
+and `into_inner`; `ref_cell.borrow()` and `borrow_mut()` return a mutable
+borrow-capable wrapper for the planned interior-mutation syntax. This remains
+runtime/value-semantic, with no static borrow checker. The executable contract
+is `tests/syntax/datatype11_ok.kn`.
+
+Verification: the fixture passes checker, tree, and VM execution. The full
+syntax gate is required to finalize the phase commit.
+
 ---
 
 ### Phase 12

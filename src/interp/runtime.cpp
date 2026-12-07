@@ -14046,6 +14046,20 @@ return Value::none();
                     m.push_back({k, dv});
                     return dv;
                 });
+            if (name == "pop_item") return bind({}, [](std::vector<Value>& a) {
+                if (a[0].map->empty()) panicHere("dict.pop_item(): empty dictionary");
+                auto kv = a[0].map->back(); a[0].map->pop_back(); return Value::tuple({kv.first, kv.second});
+            });
+            if (name == "merge") return bind({}, [](std::vector<Value>& a) {
+                if (a.size() < 2 || a[1].k != VK::Dict) panicHere("dict.merge(): expected a dict");
+                Value out = Value::dict(); *out.map = *a[0].map;
+                for (const auto& kv : *a[1].map) {
+                    bool found = false;
+                    for (auto& old : *out.map) if (valEq(old.first, kv.first)) { old.second = kv.second; found = true; break; }
+                    if (!found) out.map->push_back(kv);
+                }
+                return out;
+            });
             break;
         }
 
@@ -14104,6 +14118,23 @@ return Value::none();
                     }
                     return makeSet(std::move(out));
                 });
+            if (name == "symmetric_difference") return bind({}, [](std::vector<Value>& a) {
+                if (a.size() < 2 || a[1].k != VK::Set) panicHere("set operation expects a set");
+                std::vector<Value> out;
+                auto addMissing = [&](const Value& x, const Value& from) { for (const auto& y : *from.vec) if (valEq(x, y)) return; out.push_back(x); };
+                for (const auto& x : *a[0].vec) addMissing(x, a[1]);
+                for (const auto& x : *a[1].vec) addMissing(x, a[0]);
+                return makeSet(std::move(out));
+            });
+            if (name == "is_subset" || name == "is_superset" || name == "is_disjoint") return bind({}, [name](std::vector<Value>& a) {
+                if (a.size() < 2 || a[1].k != VK::Set) panicHere("set relation expects a set");
+                const auto& left = name == "is_superset" ? *a[1].vec : *a[0].vec;
+                const auto& right = name == "is_superset" ? *a[0].vec : *a[1].vec;
+                if (name == "is_disjoint") { for (const auto& x : *a[0].vec) for (const auto& y : *a[1].vec) if (valEq(x, y)) return Value::boolean(false); return Value::boolean(true); }
+                for (const auto& x : left) { bool found = false; for (const auto& y : right) if (valEq(x, y)) { found = true; break; } if (!found) return Value::boolean(false); }
+                return Value::boolean(true);
+            });
+            if (name == "discard") return bind({}, [](std::vector<Value>& a) { auto& v = *a[0].vec; for (size_t i = 0; i < v.size(); ++i) if (valEq(v[i], a[1])) { v.erase(v.begin() + i); break; } return Value::none(); });
             if (name == "len")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     return Value::integer((int64_t)a[0].vec->size());

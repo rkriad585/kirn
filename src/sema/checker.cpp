@@ -2921,6 +2921,8 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.params.push_back(argAt(recv, 1)); s.names.push_back("def");
             s.ret = argAt(recv, 1); return s;
         }
+        if (name == "pop_item") { FuncSig s; s.ret = tupleTy({argAt(recv, 0), argAt(recv, 1)}); return s; }
+        if (name == "merge") { FuncSig s; s.params.push_back(recv); s.names.push_back("other"); s.ret = recv; return s; }
         return std::nullopt;
     }
 
@@ -2946,12 +2948,14 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.ret = boolTy(); return s;
         }
         if (name == "union" || name == "intersection" ||
-            name == "difference") {
+            name == "difference" || name == "symmetric_difference") {
             FuncSig s;
             s.params.push_back(recv); s.names.push_back("other");
             s.ret = recv;
             return s;
         }
+        if (name == "is_subset" || name == "is_superset" || name == "is_disjoint") { FuncSig s; s.params.push_back(recv); s.names.push_back("other"); s.ret = boolTy(); return s; }
+        if (name == "discard") { FuncSig s; s.params.push_back(argAt(recv, 0)); s.names.push_back("x"); s.ret = noneTy(); return s; }
         return std::nullopt;
     }
 

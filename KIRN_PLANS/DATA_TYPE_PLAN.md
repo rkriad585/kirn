@@ -401,8 +401,8 @@ join, reverse, and bytearray insert/remove mutation. `tests/syntax/datatype6_ok.
 locks immutable byte operations, hex decoding, mutable edits, and view writes
 flowing back to the source bytearray.
 
-Verification: the fixture passes checker, tree, and VM execution. The full
-syntax gate is required to finalize the phase commit.
+Verification: the fixture and full syntax gate pass (`165 passed, 0 failed,
+0 hung`); checker, tree, and VM execution agree.
 
 ### Update (2026-12-07) — Phase 7 text-formatting contract
 
@@ -426,6 +426,17 @@ and-then, ok/err, unwrap, and context methods. `tests/syntax/datatype8_ok.kn`
 locks success, absence, error, and fallback behavior.
 
 Verification: the fixture and full syntax gate pass (`167 passed, 0 failed,
+0 hung`); checker, tree, and VM execution agree.
+
+### Update (2026-12-07) — Phase 9 container relation contract
+
+The core list, dict, set, tuple, and range implementations already provided
+the main mutation and iteration surface. Phase 9 now adds dictionary
+`merge`/`pop_item` and set `symmetric_difference`, subset/superset/disjoint
+relations, and non-raising `discard`. `tests/syntax/datatype9_ok.kn` locks
+insertion-order-preserving dict merging and the set algebra/relations.
+
+Verification: the fixture and full syntax gate pass (`168 passed, 0 failed,
 0 hung`); checker, tree, and VM execution agree.
 
 ---

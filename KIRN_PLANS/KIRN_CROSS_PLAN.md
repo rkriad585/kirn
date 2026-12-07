@@ -988,10 +988,11 @@ print(kirn_triple(14));   # 42  (kirn_triple exposed as a module member)
 
 ### Phase 5 — Link foreign objects into `kirn build --native`
 
-> **Status: COMPLETE (2026-11-03).** Extended `BuildOpts` and all GNU/MSVC native link paths
+> **Status: COMPLETE (audited 2026-12-07).** Extended `BuildOpts` and all GNU/MSVC native link paths
 > with `--link-lib`, `--link-flag`, and `--include-dir`; cache keys now include foreign link
 > inputs, and dry-run output verifies the foreign arguments are carried into the generated
-> launcher link command.
+> launcher link command. The audit rebuilt and executed native C, C++, Rust, and Go linked
+> fixtures successfully, alongside the complete FFI benchmark matrix.
 
 **Goal:** when building a native executable, statically/dynamically link compiled foreign objects
 (not just run them via dlopen).

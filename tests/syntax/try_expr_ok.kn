@@ -1,0 +1,13 @@
+fn risky(ok: Bool) -> Int {
+    if ok { return 7; }
+    raise "failed";
+}
+
+fn main() -> none {
+    success = try { risky(true); } catch { 0; };
+    fallback = try { risky(false); } catch e { assert_eq(e, "failed"); 42; };
+    assert_eq(success, 7);
+    assert_eq(fallback, 42);
+    assert_eq(try { 1 + 2; } catch { 0; }, 3);
+    assert_eq(try {} catch {}, none);
+}

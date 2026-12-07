@@ -727,6 +727,18 @@ public:
                 else em.emit(OP_UNARY, em.strId(e.op));
                 break;
             }
+            case ExKind::Try:
+                // Block-valued try/catch needs statement execution and
+                // exception binding; use the interpreter's authoritative
+                // path for the containing function.
+                if (e.blockTry) {
+                    em.f.interpreted = true;
+                    em.emit(OP_NONEZ);
+                    break;
+                }
+                em.f.interpreted = true;
+                em.emit(OP_NONEZ);
+                break;
             case ExKind::Binary: {
                 const std::string& op = e.op;
                 if (op == "and" || op == "or") {

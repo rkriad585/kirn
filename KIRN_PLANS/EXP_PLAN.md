@@ -1528,3 +1528,17 @@ declarations, precedence, and tree/VM parity.
 
 Verification: `kirncheck`, tree execution, VM execution, and the full syntax
 gate pass (`156 passed, 0 failed, 0 hung`).
+
+### Update (2026-12-07) — try/catch expression values
+
+Phase 14 now supports `try { ... } catch name { ... }` in expression
+position. Each block executes in its own lexical child environment and its
+final expression statement supplies the value; an empty block yields `none`.
+Raised values use the existing `SignalRaise` path, and the optional catch name
+receives the raised payload without introducing a second exception model.
+
+The checker validates both branches and unifies their result types. The VM
+marks this exception-aware block form for the interpreter fallback, preserving
+the same behavior as tree execution while leaving ordinary `?` propagation
+unchanged. `tests/syntax/try_expr_ok.kn` covers success, caught failure,
+payload binding support, and branch values under both engines.

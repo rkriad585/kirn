@@ -5486,6 +5486,28 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
         }
 
         case ExKind::Try: {
+            if (e.blockTry) {
+                auto blockType = [&](const std::vector<ast::StmtP>& body,
+                                     const std::string& catchName) -> TyP {
+                    push();
+                    if (!catchName.empty())
+                        declareLocal(SymK::Var, catchName, unkTy(), true,
+                                     e.span.line, e.span.col);
+                    TyP result = unkTy();
+                    for (const auto& st : body) {
+                        checkStmt(*st);
+                        if (st == body.back() && st->kind == StKind::ExprStmt &&
+                            !st->exprs.empty())
+                            result = checkExpr(*st->exprs[0]);
+                    }
+                    pop();
+                    return result;
+                };
+                TyP ok = blockType(e.blockBody, "");
+                TyP fallback = blockType(e.catchBody, e.catchParam);
+                return unify(ok, fallback, e.span.line, e.span.col,
+                             "try expression branches");
+            }
             TyP t = e.lhs ? checkExpr(*e.lhs) : unkTy();
             if (t && (t->is(TyK::Opt) || t->isUnknown() || t->isError() ||
                       t->is(TyK::TypeVar)))

@@ -164,6 +164,13 @@ struct Expr {
 
     ExprP lhs, rhs;                   // Unary(rhs only) / Binary / Member(obj) /
                                       // Call(callee=lhs) / Index / Try / Cond
+    // `try { ... } catch name { ... }` expression blocks. The final expression
+    // statement in each block is the block value; ordinary statements run
+    // before it. Empty blocks yield `none`.
+    std::vector<StmtP> blockBody;
+    std::vector<StmtP> catchBody;
+    std::string catchParam;
+    bool blockTry = false;            // block-valued `try { ... } catch { ... }`
     ExprP rangeStep;                  // optional `start..end step stride`
     std::string op;                   // Unary/Binary op spelling (".." "..=" too)
     bool nilSafe = false;             // Member via .?. / SafeIndex / SafeCall

@@ -11147,6 +11147,31 @@ Value cv = eval(*e.lhs, env);
         }
 
         case ast::ExKind::Try: {
+            if (e.blockTry) {
+                auto evalBlockValue = [&](const std::vector<ast::StmtP>& body,
+                                          Env blockEnv) -> Value {
+                    if (body.empty()) return Value::none();
+                    for (size_t i = 0; i < body.size(); ++i) {
+                        const auto& st = body[i];
+                        if (i + 1 == body.size() &&
+                            st->kind == ast::StKind::ExprStmt &&
+                            !st->exprs.empty())
+                            return eval(*st->exprs[0], blockEnv);
+                        exec(*st, blockEnv);
+                    }
+                    return Value::none();
+                };
+                try {
+                    return evalBlockValue(e.blockBody, makeChild(env));
+                } catch (const SignalRaise& sr) {
+                    Env catchEnv = makeChild(env);
+                    if (!e.catchParam.empty())
+                        catchEnv->vars[e.catchParam] =
+                            sr.errResult.payload.empty()
+                                ? Value::none() : sr.errResult.payload[0];
+                    return evalBlockValue(e.catchBody, catchEnv);
+                }
+            }
             Value v = eval(*e.lhs, env);
             if (v.k == VK::Result) {
                 if (v.variant == "err") throw SignalRaise{v};

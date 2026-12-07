@@ -2785,6 +2785,27 @@ ast::ExprP Parser::parseUnary() {
         e->rhs = parseUnary();
         return e;
     }
+    if (atIdent("try") && atPunct("{", 1)) {           // try/catch expression
+        auto e = std::make_unique<ast::Expr>();
+        e->kind = ast::ExKind::Try;
+        e->span = spanHere();
+        e->blockTry = true;
+        advance();
+        e->blockBody = parseBlock();
+        endBlock();
+        if (!atIdent("catch")) {
+            diags_.report(cur().line, cur().col,
+                          "expected 'catch' after try expression");
+            throw Abort("try-expr-catch");
+        }
+        advance();
+        if (cur().kind == Tok::Ident && !isKeyword(cur().text) &&
+            atPunct("{", 1))
+            e->catchParam = advance().text;
+        e->catchBody = parseBlock();
+        endBlock();
+        return e;
+    }
     if (atIdent("try")) {                               // try expr (propagate)
         auto e = std::make_unique<ast::Expr>();
         e->kind = ast::ExKind::Unary;

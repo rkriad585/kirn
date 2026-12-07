@@ -1,0 +1,8 @@
+name = "kirn"
+version = "0.1.0"
+description = "Kirn language support for Zed"
+repository = "https://github.com/rkriad585/kirn"
+
+[language_servers.kirn]
+command = "kirn"
+args = ["lsp", "--stdio"]

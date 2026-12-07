@@ -83,6 +83,17 @@ all 673 without errors. The 511 files accepted by `kirnparse` have zero
 Tree-sitter mismatches. The package corpus and shared syntax checks are green.
 Phase 3 is committed separately before the Zed/Helix packaging phase begins.
 
+### Update (2026-12-07) — Zed and Helix Phase 4
+
+Zed support now has a package manifest, extension metadata, language
+configuration, outline query, and the shared highlighting, indentation, and
+folding query set under `editor/zed/`. Helix support now has the same language
+registration plus highlighting, indentation, folding, and text-object queries
+under `editors/helix/`. Both integrations use `source.kirn`, `.kn`, `#`
+comments, four-space indentation, and `kirn lsp --stdio`. TOML parsing and all
+editor query compilation checks pass against the generated Phase 3 parser.
+Phase 4 is ready for its own commit before the Micro/highlight.js phase.
+
 ---
 
 ## 0. Executive summary

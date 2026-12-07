@@ -3,6 +3,10 @@ name = "kirn"
 scope = "source.kirn"
 file-types = ["kn"]
 comment-tokens = ["#"]
+indent = { tab-width = 4, unit = "    " }
+grammar = "kirn"
+roots = [".git"]
+
 
 [language-server.kirn]
 command = "kirn"

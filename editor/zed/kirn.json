@@ -1,0 +1,8 @@
+{
+  "name": "Kirn",
+  "version": "0.1.0",
+  "description": "Kirn language support for Zed",
+  "repository": "https://github.com/rkriad585/kirn",
+  "languages": ["kirn"],
+  "language_servers": ["kirn"]
+}

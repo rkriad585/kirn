@@ -1,0 +1,12 @@
+name = "Kirn"
+grammar = "kirn"
+path_suffixes = ["kn"]
+line_comments = ["#"]
+brackets = [
+  { start = "{", end = "}", close = true, newline = true },
+  { start = "[", end = "]", close = true },
+  { start = "(", end = ")", close = true },
+]
+
+[language_servers.kirn]
+name = "kirn"

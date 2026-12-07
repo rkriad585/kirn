@@ -2631,7 +2631,10 @@ void Interpreter::collectProgram(const Stmt& program) {
     if (const char* configured = std::getenv("KIRN_FFI_JOBS"); configured && *configured) {
         try {
             const size_t requested = std::stoull(configured);
-            if (requested > 0) workerCount = requested;
+            if (requested == 0) {
+                panicHere("KIRN-FFI-E0710: KIRN_FFI_JOBS must be a positive integer");
+            }
+            workerCount = requested;
         } catch (...) {
             panicHere("KIRN-FFI-E0710: KIRN_FFI_JOBS must be a positive integer");
         }

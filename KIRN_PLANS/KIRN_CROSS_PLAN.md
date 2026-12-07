@@ -1695,6 +1695,15 @@ a wrong arg count flagged.
 > prerequisites, compiler and embedding-library overrides, cache controls, callback declarations,
 > and sandbox/subprocess behavior.
 
+**2026-12-07 audit evidence:** the required LLVM, CPython, Go, Rust, Zig, and Ruby source anchors were
+reread before this phase. `kirn ffi --doctor` passed for the native compiler plus C++, Rust, Go,
+Python, and Ruby toolchains. `bash scripts/gates/10_matrix.sh` verified the six-target release
+workflow contract, and `bash scripts/gates/9_ffi.sh` passed the complete dynamic/native matrix,
+benchmarks, subprocess fixtures, discovery diagnostics, and exception diagnostics. The scheduler was
+verified with `KIRN_FFI_JOBS=1`; invalid `KIRN_FFI_JOBS=0` now fails explicitly with
+`KIRN-FFI-E0710` instead of silently falling back to the host worker count. The rebuilt executable
+was used for all checks.
+
 > Native-link verification now covers the compiled-language path end to end. The existing standalone
 > C fixture proves bundled foreign discovery through the runtime loader; native-linked C, C++, Rust,
 > and Go fixtures prove scalar `@[extern("library", "symbol")]`/sidecar calls: native codegen emits

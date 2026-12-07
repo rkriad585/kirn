@@ -6,7 +6,13 @@ namespace kirn::ffi {
 namespace {
 
 Kind cKind(std::string text) {
-    if (text.find("void") != std::string::npos) return Kind::Void;
+    const bool pointer = text.find('*') != std::string::npos;
+    if (pointer && text.find("void") != std::string::npos) return Kind::Handle;
+    if (pointer && (text.find("uint8_t") != std::string::npos ||
+                    text.find("int8_t") != std::string::npos ||
+                    text.find("unsigned char") != std::string::npos))
+        return Kind::Bytes;
+    if (!pointer && text.find("void") != std::string::npos) return Kind::Void;
     if (text.find("float") != std::string::npos ||
         text.find("double") != std::string::npos) return Kind::Float;
     if (text.find("char") != std::string::npos && text.find('*') != std::string::npos)
@@ -103,7 +109,7 @@ std::vector<DiscoveredSymbol> discoverSymbols(const std::string& language,
     // definitions. C++ callers must mark functions extern "C" in source so
     // discovery agrees with the dynamic-loader ABI.
     const std::regex pattern(
-        R"(^[ \t]*(extern[ \t]+"C"[ \t]*)?(static[ \t]+)?(int64_t|uint64_t|int32_t|uint32_t|long|int|float|double|void|const[ \t]+char[ \t]*\*)[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(([^)]*)\)[ \t]*\{)",
+        R"(^[ \t]*(extern[ \t]+"C"[ \t]*)?(static[ \t]+)?(int64_t|uint64_t|int32_t|uint32_t|long|int|float|double|void[ \t]*\*|void|const[ \t]+char[ \t]*\*)[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(([^)]*)\)[ \t]*\{)",
         std::regex::multiline);
     for (auto it = std::sregex_iterator(source.begin(), source.end(), pattern);
          it != std::sregex_iterator(); ++it) {

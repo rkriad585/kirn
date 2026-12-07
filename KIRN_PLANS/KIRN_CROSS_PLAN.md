@@ -808,9 +808,12 @@ prints `42`; `kirn build --native` (Phase 5) links the same.
 
 ### Phase 2 — FFI value-marshalling hardening
 
-> **Status: COMPLETE (2026-11-03).** Added the monotonic handle registry with exactly-once
+> **Status: COMPLETE (audited 2026-12-07).** Added the monotonic handle registry with exactly-once
 > release, immutable-byte copy-in, mutable bytearray copy-back, list[Int] `(ptr,len)` array
 > copy-back, and typed handle/array fixtures. Interpreter teardown releases any remaining handles.
+> The audit also fixed source signature discovery so `uint8_t*`/`unsigned char*` map to byte
+> buffers and `void*` maps to opaque handles instead of being rejected as integer arrays/void;
+> `c_bytes.kn` and `c_handle.kn` now pass alongside the full FFI gate.
 
 **Goal:** full marshalling correctness for all supported scalars plus `bytes`, arrays of scalars,
 booleans, and pointer/handle round-tripping with safe ownership.

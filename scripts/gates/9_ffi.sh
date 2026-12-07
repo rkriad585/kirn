@@ -58,6 +58,15 @@ for item in "${fixtures[@]}"; do
   fi
 done
 
+for fixture in c_bytes.kn c_handle.kn; do
+  output="$($RUNNER run "examples/x-ffi/$fixture" 2>&1)" || {
+    echo "FAIL  $fixture: $(printf '%s\n' "$output" | head -1)" >&2
+    printf '%s\n' "$output" >&2
+    exit 1
+  }
+  printf 'PASS  %-20s %s\n' "$fixture" 'byte-buffer/opaque-handle round-trip'
+done
+
 collision_output="$($RUNNER run examples/x-ffi/go_embed_collision.kn 2>&1 || true)"
 if ! printf '%s\n' "$collision_output" | grep -Fq 'KIRN-FFI-E0410'; then
   echo "FAIL  go_embed_collision.kn: expected KIRN-FFI-E0410" >&2

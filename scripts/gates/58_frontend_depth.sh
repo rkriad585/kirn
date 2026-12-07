@@ -22,9 +22,37 @@ if [ "$rc" -eq 139 ] || [ "$rc" -eq 134 ] || [ "$rc" -eq 11 ]; then
     echo "FAIL frontend depth: checker crashed (rc=$rc)" >&2
     exit 1
 fi
-if ! printf '%s\n' "$output" | grep -Fq 'nesting too deep'; then
+case "$output" in
+    *"nesting too deep"*) ;;
+    *)
     echo "FAIL frontend depth: missing bounded-nesting diagnostic" >&2
     printf '%s\n' "$output" >&2
     exit 1
-fi
+    ;;
+esac
 echo "PASS frontend depth: bounded parser diagnostic"
+
+python3 - "$TMP/large.kn" <<'PY'
+import sys
+path = sys.argv[1]
+with open(path, "w", encoding="utf-8") as out:
+    out.write("fn main() -> none { var xs = [")
+    out.write(",".join("1" for _ in range(100000)))
+    out.write("]; print(len(xs)); }\n")
+PY
+
+set +e
+large_output="$($CHECKER check "$TMP/large.kn" 2>&1)"
+large_rc=$?
+set -e
+case "$large_output" in
+    *"macro expansion did not terminate"*)
+    echo "FAIL frontend input size: macro-free large input hit expansion limit" >&2
+    exit 1
+    ;;
+esac
+if [ "$large_rc" -eq 139 ] || [ "$large_rc" -eq 134 ] || [ "$large_rc" -eq 11 ]; then
+    echo "FAIL frontend input size: checker crashed (rc=$large_rc)" >&2
+    exit 1
+fi
+echo "PASS frontend input size: macro-free 100000-element input"

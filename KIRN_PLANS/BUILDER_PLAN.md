@@ -2144,6 +2144,14 @@ Verification: dedicated preprocessor gate **3/3**; HIR/MIR macro fixtures;
 clean CMake build. Existing syntax, golden, and cross-check suites remain
 green.
 
+### Update (2026-12-07) — Macro-free large-input safety
+
+`Preprocessor::run` now skips the macro expansion worklist when directive scanning
+produces no macro definitions. Macro-free generated tables therefore scale with
+their token count instead of consuming the fixed expansion step budget and being
+misreported as non-terminating macros. `scripts/gates/58_frontend_depth.sh` now
+covers both the parser nesting limit and a 100,000-element macro-free input.
+
 ### Update (2026-10-31) — Installed-tree Phase 6 acceptance (shipped)
 
 The shipping gate now proves the complete clean-prefix workflow, not only

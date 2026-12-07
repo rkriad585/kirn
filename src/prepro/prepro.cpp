@@ -507,7 +507,19 @@ std::vector<Token> Preprocessor::run(std::vector<Token> toks) {
 
     std::vector<Token> staged = scanDirectives(toks);
     if (diags_.errorCount()) return {};
-    std::vector<Token> result = expand(staged);
+    // A macro-free file still needs directive filtering, but it does not need
+    // to pass every token through the fixpoint worklist. Besides avoiding
+    // unnecessary allocation, this prevents large generated data tables from
+    // being misreported as non-terminating macro expansion when they merely
+    // exceed the defensive worklist step budget.
+    bool needsExpansion = false;
+    for (const auto& token : staged) {
+        if (token.kind == Tok::Ident && macros_.count(token.text)) {
+            needsExpansion = true;
+            break;
+        }
+    }
+    std::vector<Token> result = needsExpansion ? expand(staged) : std::move(staged);
     if (diags_.errorCount()) return {};
     if (hadEof)
         result.push_back(synth(Tok::Eof, "", toks.empty() ? Token{} : toks.back()));

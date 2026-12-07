@@ -1497,3 +1497,15 @@ Verification: the syntax suite reports 152 non-network cases passed; the two
 remaining failures are sandbox socket-permission failures in
 `async_byteio_ok.kn` and `async_net_options_ok.kn`, with identical tree/VM
 diagnostics and no language assertion failure.
+
+### Update (2026-12-07) — free dictionary and set operations
+
+Phase 12's zero-import collection surface now also exposes `keys`, `values`,
+`items`, `merge`, `update`, `union`, `intersection`, and `difference`. Dictionary
+`merge` is non-mutating, `update` mutates its first dictionary and returns
+`none`, and set operations return new sets while preserving insertion order.
+`tests/syntax/collection_free_ops_ok.kn` covers all forms under both the tree
+interpreter and VM.
+
+The phase uses the existing container representations and equality protocol;
+there is no second collection implementation or hidden conversion layer.

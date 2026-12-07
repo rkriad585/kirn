@@ -4232,6 +4232,79 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
             out.push_back(Value::tuple({left[i], right[i]}));
         return Value::list(std::move(out));
     });
+    globals_->vars["keys"] = biFn({"d"}, [](std::vector<Value>& a) -> Value {
+        if (a.empty() || a[0].k != VK::Dict) panicHere("keys(): expected a dict");
+        std::vector<Value> out;
+        for (const auto& kv : *a[0].map) out.push_back(kv.first);
+        return Value::list(std::move(out));
+    });
+    globals_->vars["values"] = biFn({"d"}, [](std::vector<Value>& a) -> Value {
+        if (a.empty() || a[0].k != VK::Dict) panicHere("values(): expected a dict");
+        std::vector<Value> out;
+        for (const auto& kv : *a[0].map) out.push_back(kv.second);
+        return Value::list(std::move(out));
+    });
+    globals_->vars["items"] = biFn({"d"}, [](std::vector<Value>& a) -> Value {
+        if (a.empty() || a[0].k != VK::Dict) panicHere("items(): expected a dict");
+        std::vector<Value> out;
+        for (const auto& kv : *a[0].map)
+            out.push_back(Value::tuple({kv.first, kv.second}));
+        return Value::list(std::move(out));
+    });
+    globals_->vars["merge"] = biFn({"a", "b"}, [](std::vector<Value>& a) -> Value {
+        if (a.size() < 2 || a[0].k != VK::Dict || a[1].k != VK::Dict)
+            panicHere("merge(): expected two dicts");
+        Value out = Value::dict();
+        *out.map = *a[0].map;
+        for (const auto& kv : *a[1].map) {
+            bool replaced = false;
+            for (auto& dst : *out.map) {
+                if (valEq(dst.first, kv.first)) { dst.second = kv.second; replaced = true; break; }
+            }
+            if (!replaced) out.map->push_back(kv);
+        }
+        return out;
+    });
+    globals_->vars["update"] = biFn({"d", "other"}, [](std::vector<Value>& a) -> Value {
+        if (a.size() < 2 || a[0].k != VK::Dict || a[1].k != VK::Dict)
+            panicHere("update(): expected two dicts");
+        for (const auto& kv : *a[1].map) {
+            bool replaced = false;
+            for (auto& dst : *a[0].map) {
+                if (valEq(dst.first, kv.first)) { dst.second = kv.second; replaced = true; break; }
+            }
+            if (!replaced) a[0].map->push_back(kv);
+        }
+        return Value::none();
+    });
+    auto setOp = [](const Value& left, const Value& right, const char* op) -> Value {
+        if (left.k != VK::Set || right.k != VK::Set)
+            panicHere(std::string(op) + "(): expected two sets");
+        std::vector<Value> out;
+        for (const auto& x : *left.vec) {
+            bool found = false;
+            for (const auto& y : *right.vec) if (valEq(x, y)) { found = true; break; }
+            if ((std::strcmp(op, "intersection") == 0 && found) ||
+                (std::strcmp(op, "difference") == 0 && !found) ||
+                (std::strcmp(op, "union") == 0)) out.push_back(x);
+        }
+        if (std::strcmp(op, "union") == 0)
+            for (const auto& y : *right.vec) {
+                bool found = false;
+                for (const auto& x : out) if (valEq(x, y)) { found = true; break; }
+                if (!found) out.push_back(y);
+            }
+        return makeSet(std::move(out));
+    };
+    globals_->vars["union"] = biFn({"a", "b"}, [setOp](std::vector<Value>& a) -> Value {
+        return setOp(a[0], a[1], "union");
+    });
+    globals_->vars["intersection"] = biFn({"a", "b"}, [setOp](std::vector<Value>& a) -> Value {
+        return setOp(a[0], a[1], "intersection");
+    });
+    globals_->vars["difference"] = biFn({"a", "b"}, [setOp](std::vector<Value>& a) -> Value {
+        return setOp(a[0], a[1], "difference");
+    });
     globals_->vars["take"] = biFn({"n", "xs"}, [this](std::vector<Value>& a) -> Value {
         if (a[0].k != VK::Int || a[0].i < 0) panicHere("take: n must be non-negative");
         std::vector<Value> out;

@@ -886,6 +886,24 @@ void Checker::predeclareBuiltins() {
                     {"xs", "key", "reverse"}, listTy(unkTy()), false, 1);
     makeBuiltinFunc("reversed", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
     makeBuiltinFunc("enumerate", {unkTy()}, {"xs"}, listTy(unkTy()), false, 1);
+    // Collection views and set algebra are available as free functions as
+    // well as methods, matching the language's zero-import ergonomics.
+    makeBuiltinFunc("keys", {dictTy(unkTy(), unkTy())}, {"d"},
+                    listTy(unkTy()), false, 1);
+    makeBuiltinFunc("values", {dictTy(unkTy(), unkTy())}, {"d"},
+                    listTy(unkTy()), false, 1);
+    makeBuiltinFunc("items", {dictTy(unkTy(), unkTy())}, {"d"},
+                    listTy(unkTy()), false, 1);
+    makeBuiltinFunc("merge", {dictTy(unkTy(), unkTy()), dictTy(unkTy(), unkTy())},
+                    {"a", "b"}, dictTy(unkTy(), unkTy()), false, 2);
+    makeBuiltinFunc("update", {dictTy(unkTy(), unkTy()), dictTy(unkTy(), unkTy())},
+                    {"d", "other"}, noneTy(), false, 2);
+    makeBuiltinFunc("union", {setTy(unkTy()), setTy(unkTy())}, {"a", "b"},
+                    setTy(unkTy()), false, 2);
+    makeBuiltinFunc("intersection", {setTy(unkTy()), setTy(unkTy())},
+                    {"a", "b"}, setTy(unkTy()), false, 2);
+    makeBuiltinFunc("difference", {setTy(unkTy()), setTy(unkTy())},
+                    {"a", "b"}, setTy(unkTy()), false, 2);
     makeBuiltinFunc("map", {unkTy(), unkTy()}, {"f", "xs"}, listTy(unkTy()),
                     false, 2);
     makeBuiltinFunc("filter", {unkTy(), unkTy()}, {"f", "xs"}, listTy(unkTy()),

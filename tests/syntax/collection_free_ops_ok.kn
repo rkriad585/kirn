@@ -1,0 +1,21 @@
+# Phase 12 free collection operations complement the method forms.
+fn main() -> none {
+    a = {"x": 1, "y": 2};
+    b = {"y": 9, "z": 3};
+    assert_eq(keys(a), ["x", "y"]);
+    assert_eq(values(a), [1, 2]);
+    assert_eq(items(a), [("x", 1), ("y", 2)]);
+    merged = merge(a, b);
+    assert_eq(merged["x"], 1);
+    assert_eq(merged["y"], 9);
+    assert_eq(merged["z"], 3);
+    update(a, b);
+    assert_eq(a["y"], 9);
+    assert_eq(a["z"], 3);
+
+    left = {1, 2, 3};
+    right = {3, 4};
+    assert_eq(union(left, right), {1, 2, 3, 4});
+    assert_eq(intersection(left, right), {3});
+    assert_eq(difference(left, right), {1, 2});
+}

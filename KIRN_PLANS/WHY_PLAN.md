@@ -218,7 +218,7 @@ green; `Str()`/`map`/`filter`/etc. covered by `tests/syntax/builtins_*.kn`.
 
 ---
 
-## Phase WHY-2 — Dynamic & Gradual Typing + Comprehensions (Python/TS)
+## Phase WHY-2 — Dynamic & Gradual Typing + Comprehensions (Python/TS) — **[COMPLETE]**
 
 **Why:** Python's dynamic typing is a productivity engine (no type ceremony to iterate fast);
 TypeScript proved gradual typing wins teams (opt-in). Kirn is statically typed (a safety asset)
@@ -260,6 +260,13 @@ fn main() -> none {
 - The `Error`/`Unknown` markers in `src/sema/type.h:15-27` give the poison-union precedent; real
   `any` subsumes them with a runtime tag — cost only on `any`-typed values, per principle 5.
 - Gradual typing lets Kirn win both "fast to write" (Python/JS crowd) and "safe to ship".
+
+> **Status/audit (2026-12-07): COMPLETE.** `any`/`dynamic`, duck-typed runtime dispatch,
+> `typeof`, comprehensions, and the opt-in strict ratchet are implemented. Strict mode now
+> rejects explicit `any`/`dynamic` annotations before the HIR/MIR pipeline, while default mode
+> remains permissive. Evidence: `examples/37_dynamic_any.kn` passes normally;
+> `tests/borrow/negative_strict_any.kn` fails with the required strict diagnostic; and
+> `scripts/gates/12_borrow.sh` passes 40/40.
 
 **Exit criteria:** `examples/35_dynamic.kn` declares `any` values, coerces, duck-calls; corpus +
 negative tests green; strict mode refuses `any` in a checked scope.

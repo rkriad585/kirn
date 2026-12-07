@@ -1688,7 +1688,11 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             // the checker defers anything against it (assignable/unify are
             // already permissive for Unknown), and the runtime dispatches on the
             // value's tag. `dynamic` is spelled as an alias for `any`.
-            if (n == "any" || n == "dynamic") return unkTy();
+            if (n == "any" || n == "dynamic") {
+                if (strict_ || strictRequested_)
+                    error(t->span, "any/dynamic is not allowed in strict mode");
+                return unkTy();
+            }
 
             // nominal user types
             if (structs_.count(n)) {

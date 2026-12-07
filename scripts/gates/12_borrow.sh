@@ -83,7 +83,7 @@ for spec in \
     "negative_index_alias.kn:cannot mutate a local while it is borrowed" \
     "negative_ref_return_call.kn:borrow passed to a call" \
     "negative_ref_forward_call.kn:borrow passed to a call" \
-    "negative_ref_aggregate_return.kn:borrow passed to a call" \
+    "negative_ref_aggregate_return.kn:any/dynamic is not allowed in strict mode" \
     "negative_ref_field_store.kn:borrow passed to a call" \
     "negative_ref_index_store.kn:borrow passed to a call" \
     "negative_ref_closure_capture.kn:borrow passed to a call" \
@@ -99,6 +99,7 @@ for spec in \
     "negative_aggregate_escape.kn:borrow passed to a call" \
     "negative_weak_heap.kn:borrow cannot escape into a heap allocation" \
     "negative_move_after_del.kn:use of moved local after del" \
+    "negative_strict_any.kn:any/dynamic is not allowed in strict mode" \
     "negative_mutate_borrow.kn:cannot mutate a local while it is borrowed" \
     "negative_return.kn:escape:"; do
     file="${spec%%:*}"

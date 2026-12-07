@@ -17,4 +17,6 @@ for (const file of corpus) {
 if (!manifest.keywords.includes('fn') || !manifest.operators.includes('->')) throw new Error('manifest is incomplete');
 const tm = JSON.parse(fs.readFileSync(path.join(root, 'editors/vscode/syntaxes/kirn.tmLanguage.json'), 'utf8'));
 if (tm.scopeName !== 'source.kirn' || !tm.repository.keywords.match.includes('fn')) throw new Error('TextMate artifact is incomplete');
+const vim = fs.readFileSync(path.join(root, 'editors/vim/syntax/kirn.vim'), 'utf8');
+if (!vim.includes('syntax keyword kirnKeyword') || !vim.includes("b:current_syntax = 'kirn'")) throw new Error('Vim artifact is incomplete');
 console.log(`editor phase 0: ${corpus.length} corpus files and generated token manifest are valid`);

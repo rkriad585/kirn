@@ -1,4 +1,6 @@
 $ <ROOT>/build/kirnparse --ast <ROOT>/examples/43_types.kn
+TypeAlias "UserId" = Int
+TypeAlias "Scores" = list[T]
 StructDef "Point"
   Field "x" : Int
   Field "y" : Int
@@ -59,7 +61,5 @@ FuncDef "main"
           Callee Ident "print"
           Arg
             Value Str "types_ok"
-<ROOT>/examples/43_types.kn:3:6: error: expected ';', found 'UserId'
-<ROOT>/examples/43_types.kn:4:6: error: expected ';', found 'Scores'
-<ROOT>/examples/43_types.kn: 2 error(s) (0 lex, 2 parse)
-[exit 1]
+<ROOT>/examples/43_types.kn: OK (4 top-level statements)
+[exit 0]

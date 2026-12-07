@@ -58,7 +58,7 @@ FuncDef "main" async
       Target Ident "total"
       Value Int "0"
     For
-      PatWild
+      PatBind _
       Iter 
         Binary op="..="
           Lhs Int "1"

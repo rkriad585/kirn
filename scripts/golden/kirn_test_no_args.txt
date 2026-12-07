@@ -103,7 +103,8 @@ test ./stdlib/pat/secrets_test.kn ... secrets_test ok
 PASS
 test ./stdlib/pat/serde_test.kn ... serde_test ok
 PASS
-test ./stdlib/pat/signal_test.kn ... signal_test ok
+test ./stdlib/pat/signal_test.kn ... ./stdlib/pat/signal_test.kn:11:31: warning[W0102]: unused variable 'sig'
+signal_test ok
 PASS
 test ./stdlib/pat/smtp_test.kn ... smtp_test ok
 PASS
@@ -158,6 +159,8 @@ test ./stdlib/pat/template_test.kn ... template_test ok
 PASS
 test ./stdlib/pat/time_test.kn ... time_test ok
 PASS
+test ./stdlib/pat/tls_test.kn ... tls_test ok
+PASS
 test ./stdlib/pat/toml_test.kn ... toml_test ok
 PASS
 test ./stdlib/pat/url_test.kn ... url_test ok
@@ -173,5 +176,5 @@ PASS
 test ./tests/ffi/marshal_test.kn ... ffi marshal test ok
 PASS
 test ./tests/syntax/attrs_decorator_test.kn ... PASS
-69 passed, 0 failed
+74 passed, 0 failed
 [exit 0]

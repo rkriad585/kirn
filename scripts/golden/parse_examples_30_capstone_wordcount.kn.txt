@@ -195,7 +195,7 @@ FuncDef "main"
       Value 
         Dict len=0
     For
-      PatWild
+      PatBind _
       Iter 
         Binary op=".."
           Lhs Int "0"

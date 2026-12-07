@@ -21,7 +21,7 @@ FuncDef "main"
             Member name="WaitGroup"
               Obj Ident "sync"
     For
-      PatWild
+      PatBind _
       Iter 
         Binary op="..="
           Lhs Int "1"
@@ -75,7 +75,7 @@ FuncDef "main"
             Member name="WaitGroup"
               Obj Ident "sync"
     For
-      PatWild
+      PatBind _
       Iter 
         Binary op="..="
           Lhs Int "1"
@@ -172,7 +172,7 @@ FuncDef "main"
             Member name="WaitGroup"
               Obj Ident "sync"
     For
-      PatWild
+      PatBind _
       Iter 
         Binary op="..="
           Lhs Int "1"

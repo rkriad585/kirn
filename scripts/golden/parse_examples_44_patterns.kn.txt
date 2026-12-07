@@ -1,4 +1,210 @@
 $ <ROOT>/build/kirnparse --ast <ROOT>/examples/44_patterns.kn
-<ROOT>/examples/44_patterns.kn:11:14: error: unexpected character '!'
-<ROOT>/examples/44_patterns.kn: 1 error(s) (1 lex, 0 parse)
-[exit 1]
+StructDef "Point"
+  Field "x" : Int
+  Field "y" : Int
+  Field "label" : Str
+FuncDef "classify"
+  Param "value" : Int
+  Ret Str
+  Body
+    Match
+      Subject Ident "value"
+      Arm
+        PatNever
+        Body
+          Return
+            Value Str "impossible"
+      Arm
+        PatBindAlias whole
+          PatRange ..=
+            Lo Int "1"
+            Hi Int "5"
+        Body
+          Return
+            Value 
+              Binary op="+"
+                Lhs Str "small:"
+                Rhs 
+                  Call
+                    Callee Ident "Str"
+                    Arg
+                      Value Ident "whole"
+      Arm
+        PatBind n
+        Guard 
+          Binary op=">"
+            Lhs Ident "n"
+            Rhs Int "10"
+        Body
+          Return
+            Value Str "large"
+      Arm
+        PatWild
+        Body
+          Return
+            Value Str "other"
+FuncDef "edges"
+  Param "values" : list[Int]
+  Ret Int
+  Body
+    Match
+      Subject Ident "values"
+      Arm
+        PatSlice elems=2 ..
+          PatBind first
+          PatBind last
+        Body
+          Return
+            Value 
+              Binary op="+"
+                Lhs Ident "first"
+                Rhs Ident "last"
+      Arm
+        PatWild
+        Body
+          Return
+            Value 
+              Unary op="-"
+                Operand Int "1"
+FuncDef "describe"
+  Param "point" : Point
+  Ret Str
+  Body
+    Match
+      Subject Ident "point"
+      Arm
+        PatRef
+          PatCtor Point
+            Field name=x
+              PatLiteral
+                Value Int "0"
+        Body
+          Return
+            Value Str "origin-x"
+      Arm
+        PatWild
+        Body
+          Return
+            Value Str "point"
+FuncDef "letters"
+  Param "ch" : Char
+  Ret Str
+  Body
+    Match
+      Subject Ident "ch"
+      Arm
+        PatBindAlias c
+          PatRange ..=
+            Lo Char "a"
+            Hi Char "z"
+        Body
+          Return
+            Value 
+              Binary op="+"
+                Lhs Str "lower:"
+                Rhs 
+                  Call
+                    Callee Ident "Str"
+                    Arg
+                      Value Ident "c"
+      Arm
+        PatWild
+        Body
+          Return
+            Value Str "other"
+FuncDef "main"
+  Ret none
+  Body
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "classify"
+                Arg
+                  Value Int "3"
+          Arg
+            Value Str "small:3"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "classify"
+                Arg
+                  Value Int "20"
+          Arg
+            Value Str "large"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "classify"
+                Arg
+                  Value Int "0"
+          Arg
+            Value Str "other"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "edges"
+                Arg
+                  Value 
+                    List len=4
+                      Item Int "2"
+                      Item Int "4"
+                      Item Int "6"
+                      Item Int "8"
+          Arg
+            Value Int "10"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "describe"
+                Arg
+                  Value 
+                    Call
+                      Callee Ident "Point"
+                      Arg name=x
+                        Value Int "0"
+                      Arg name=y
+                        Value Int "4"
+                      Arg name=label
+                        Value Str "p"
+          Arg
+            Value Str "origin-x"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "assert_eq"
+          Arg
+            Value 
+              Call
+                Callee Ident "letters"
+                Arg
+                  Value Char "m"
+          Arg
+            Value Str "lower:m"
+    ExprStmt
+      Value 
+        Call
+          Callee Ident "print"
+          Arg
+            Value Str "patterns_ok"
+<ROOT>/examples/44_patterns.kn: OK (6 top-level statements)
+[exit 0]

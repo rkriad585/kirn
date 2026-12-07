@@ -38,7 +38,7 @@ FuncDef "main"
       Value 
         List len=0
     For
-      PatWild
+      PatBind _
       Iter 
         Binary op="..="
           Lhs Int "1"
@@ -89,7 +89,7 @@ FuncDef "main"
       Value 
         List len=0
     For
-      PatWild
+      PatBind _
       Iter 
         Binary op="..="
           Lhs Int "1"

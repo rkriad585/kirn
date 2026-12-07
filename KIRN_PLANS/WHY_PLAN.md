@@ -163,14 +163,17 @@ For **maximum user-visible benefit quickly** (the "wow" order): WHY-1 (builtins)
 
 ---
 
-## Phase WHY-1 — Batteries-Included Builtins (Python productivity) — **[MOSTLY IMPLEMENTED]**
+## Phase WHY-1 — Batteries-Included Builtins (Python productivity) — **[COMPLETE]**
 
-> **Status/dedup:** the bulk of this phase **ships** — `map filter reduce any all sum max min
+> **Status/audit (2026-12-07): COMPLETE.** The full phase ships — `map filter reduce any all sum max min
 enumerate sorted reversed upper lower trim contains starts_with ends_with replace split join
 str int float bool type repr` are implemented free builtins (canonical inventory in
-> `EXP_PLAN.md` §9; syntax ownership `SYNTAX_PLAN.md` SP-8). **Residual gaps here:** `zip`,
-> `flatten`, `take/skip/first/last/count`, `round/floor/ceil/clamp/pow`, `typeof`, `input`, and
-> prelude `pi`/`e`. Re-scope this phase to "close the residual builtin gaps."
+> `EXP_PLAN.md` §9; syntax ownership `SYNTAX_PLAN.md` SP-8). The formerly listed residuals
+> are also covered: `zip`/`flatten` and collection helpers are runtime/pat APIs,
+> `round/floor/ceil/clamp/pow` are runtime and `pat.math` APIs, `typeof`/`input` are runtime
+> builtins, and `pat.math` exports `PI`/`E`/`TAU`. Executable evidence is
+> `examples/34_batteries.kn`, `examples/37_dynamic_any.kn`, `stdlib/pat/math_test.kn`, and
+> `stdlib/pat/collections_test.kn`; all passed on 2026-12-07, including `kirn check`.
 
 **Why:** Python's #1 adoption driver is productivity from its stdlib + builtins — you solve a
 task in a line that other languages need a library for. Kirn's builtin surface today is thin
@@ -179,7 +182,8 @@ task in a line that other languages need a library for. Kirn's builtin surface t
 **Goal:** give Kirn a Python-grade day-one bag of builtins so most scripts run with zero imports.
 
 **Must Follow:** Each helper is a free runtime builtin registered in `installBuiltins()` and lowered as an ordinary call (zero-cost), spelled Kirn-style (`Str`, `Int`, `Min`, `Max`).
-**Important Note:** Prefer names over symbols (principle 4); `Str(x)` is the CapCase spelling and remaining gaps are `zip`/`flatten`/`round`/`typeof`/`input`.
+**Important Note:** Prefer names over symbols (principle 4); `Str(x)` is the CapCase spelling and
+the complete helper inventory is verified by the phase evidence above.
 
 > Reference: cpython — batteries-included free builtins (`len`/`sorted`/`enumerate`) over `cpython/Objects` and `cpython/Lib`.
 

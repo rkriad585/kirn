@@ -83,6 +83,14 @@ if ! printf '%s\n' "$callback_output" | grep -Fq 'KIRN-FFI-E0411'; then
 fi
 printf 'PASS  %-20s %s\n' 'callback attribute' 'KIRN-FFI-E0411'
 
+ruby_error_output="$($RUNNER run examples/x-ffi/ruby_error_case.kn 2>&1 || true)"
+if ! printf '%s\n' "$ruby_error_output" | grep -Fq 'KIRN-FFI-E0605'; then
+  echo "FAIL  ruby_error_case.kn: expected KIRN-FFI-E0605" >&2
+  printf '%s\n' "$ruby_error_output" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s\n' 'ruby exception' 'KIRN-FFI-E0605'
+
 go_benchmark="$($RUNNER run examples/x-ffi/go_bench.kn)"
 if ! printf '%s\n' "$go_benchmark" | grep -Eq '^[0-9]+(\.[0-9]+)?$'; then
   echo "FAIL  go_bench.kn: expected numeric per-call measurement" >&2

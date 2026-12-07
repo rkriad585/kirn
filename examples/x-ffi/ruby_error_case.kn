@@ -1,0 +1,5 @@
+use from ruby:ruby_error import explode;
+
+fn main() -> none {
+    explode();
+}

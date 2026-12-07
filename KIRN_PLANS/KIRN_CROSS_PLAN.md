@@ -1518,6 +1518,15 @@ code.
 > and a Ruby subprocess fallback using `os.execv`. Ruby modules and `@[embed(ruby)]` blocks are
 > covered by arithmetic, string, and subprocess fixtures.
 
+**2026-12-07 audit evidence:** the required LLVM, CPython, Go, Rust, Zig, and Ruby source anchors were
+reread before this phase. `ruby_basic.kn`, `ruby_string.kn`, `ruby_embed.kn`, and `ruby_subprocess.kn`
+passed with `42`, `hello kirn`, `42`, and `42` respectively. The new `ruby_error_case.kn` fixture
+raises from embedded CRuby and is mapped to `KIRN-FFI-E0605` with the Ruby exception text preserved.
+`bash scripts/gates/9_ffi.sh` passed end to end, including the Ruby exception assertion, mixed-language
+benchmark matrix, and native-linked fixtures. The runtime inspection confirms dynamic CRuby symbol
+loading, one guarded interpreter lifecycle, `rb_protect` around calls, and scalar/string marshalling;
+the subprocess path remains available when embedding is unavailable or sandboxed.
+
 **Goal:** `use import ruby:main;`, `use from ruby:main import …;`, `use ruby { … }`.
 
 **Must Follow:** embed mode is primary (`ruby_init`/`ruby_init_loadpath`, `rb_eval_string`,

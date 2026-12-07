@@ -1,0 +1,2 @@
+@[embed(ruby)]
+extern fn explode() -> i64;

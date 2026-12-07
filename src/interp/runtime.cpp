@@ -257,6 +257,7 @@ const char* envGet(const char* name) {
 }
 
 thread_local std::vector<std::string> g_panicFrames;
+thread_local size_t g_callDepth = 0;
 thread_local ThreadImpl* g_currentTask = nullptr;
 thread_local GeneratorState* g_generatorProducer = nullptr;
 
@@ -12070,6 +12071,14 @@ Value Interpreter::callValue(Value callee, std::vector<Value> args, int line,
 
 Value Interpreter::runFunc(const Stmt* fn, std::vector<Value> pos,
                            NamedArgs named, Env closure, Value* selfOut) {
+    constexpr size_t kMaxCallDepth = 512;
+    if (g_callDepth >= kMaxCallDepth)
+        panicHere("call stack exhausted (maximum user call depth is 512)");
+    ++g_callDepth;
+    struct DepthGuard {
+        ~DepthGuard() { --g_callDepth; }
+    } depthGuard;
+
     // Generator calls are lazy: the first consumer request starts the body on
     // a dedicated producer stack, and each `yield` rendezvous with that
     // consumer through GeneratorState. A producer re-entering runFunc is
@@ -12281,6 +12290,14 @@ Value Interpreter::runFunc(const Stmt* fn, std::vector<Value> pos,
 
 Value Interpreter::runLambda(const Expr* lam, std::vector<Value> args,
                              Env closure) {
+    constexpr size_t kMaxCallDepth = 512;
+    if (g_callDepth >= kMaxCallDepth)
+        panicHere("call stack exhausted (maximum user call depth is 512)");
+    ++g_callDepth;
+    struct DepthGuard {
+        ~DepthGuard() { --g_callDepth; }
+    } depthGuard;
+
     Env lenv = makeChild(closure ? closure : globals_);
 
     if (lam->isBlockClosure) {
@@ -18063,6 +18080,14 @@ Value Interpreter::makeEnumVPos(const std::string& enumName,
 }
 
 Value Interpreter::vmRunBody(const vm::VmFunction& vf, Env fenv) {
+    constexpr size_t kMaxCallDepth = 512;
+    if (g_callDepth >= kMaxCallDepth)
+        panicHere("call stack exhausted (maximum user call depth is 512)");
+    ++g_callDepth;
+    struct VmDepthGuard {
+        ~VmDepthGuard() { --g_callDepth; }
+    } depthGuard;
+
 #ifndef _WIN32
     if (vmNativeJitEnabled_) {
         std::shared_ptr<VmNativeJitEntry> native;

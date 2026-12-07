@@ -98,3 +98,26 @@ case "$bigint_output" in
         ;;
 esac
 echo "PASS BigInt input: trailing garbage rejected"
+
+cat > "$TMP/recursive.kn" <<'EOF'
+fn recurse(n: Int) -> none { recurse(n + 1); }
+fn main() -> none { recurse(0); }
+EOF
+set +e
+recursive_output="$(timeout 10 "$ROOT/build/kirnrun" --no-vm "$TMP/recursive.kn" 2>&1)"
+recursive_rc=$?
+set -e
+if [ "$recursive_rc" -eq 139 ] || [ "$recursive_rc" -eq 134 ] || [ "$recursive_rc" -eq 11 ] || [ "$recursive_rc" -eq 124 ]; then
+    echo "FAIL runtime call depth: recursion crashed or timed out (rc=$recursive_rc)" >&2
+    printf '%s\n' "$recursive_output" >&2
+    exit 1
+fi
+case "$recursive_output" in
+    *"call stack exhausted (maximum user call depth is 512)"*) ;;
+    *)
+        echo "FAIL runtime call depth: missing bounded diagnostic" >&2
+        printf '%s\n' "$recursive_output" >&2
+        exit 1
+        ;;
+esac
+echo "PASS runtime call depth: recursive calls are bounded"

@@ -96,6 +96,15 @@ The parser now bounds recursive expression and block descent at 512 levels and e
 `scripts/gates/58_frontend_depth.sh` generates a 600-level regression fixture and verifies the
 checker reports the diagnostic without crashing; the existing syntax gate remains green.
 
+### Update (2026-12-07) — runtime call-depth safety
+
+`CallFrameGuard` now bounds user-function and lambda recursion at 512 frames and
+raises `call stack exhausted (maximum user call depth is 512)` through the
+normal `PanicSignal` path. This prevents recursive programs from exhausting the
+native C++ stack while retaining the collected source-level frames. The
+regression is covered by `scripts/gates/58_frontend_depth.sh` using a recursive
+tree-walker fixture.
+
 **Goal:** the single highest-leverage UX improvement, and prerequisite for _every_ later tool
 (`lint`, `fmt`, `lsp`, `repl`, better runtime errors).
 

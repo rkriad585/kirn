@@ -94,6 +94,18 @@ comments, four-space indentation, and `kirn lsp --stdio`. TOML parsing and all
 editor query compilation checks pass against the generated Phase 3 parser.
 Phase 4 is ready for its own commit before the Micro/highlight.js phase.
 
+### Update (2026-12-07) — Micro and highlight.js Phase 5
+
+Micro support now ships `editor/micro/syntax/kirn.yaml` and
+`editor/micro/settings.json`, covering `.kn` detection, `#` comments, Kirn
+keywords/literals/operators, strings, numbers, known types, bracket pairing,
+and four-space indentation. Web highlighting now ships
+`editor/highlightjs/kirn.js` as a CommonJS definition generated from the shared
+syntax contract, including f-string interpolation and a closed list of known
+types; arbitrary PascalCase user identifiers are not classified as types. Node
+syntax, settings JSON, focused type-boundary behavior, and diff checks pass.
+Phase 5 is ready for its own commit before the JetBrains phase.
+
 ---
 
 ## 0. Executive summary

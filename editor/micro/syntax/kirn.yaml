@@ -1,0 +1,13 @@
+filetype: kirn
+detect:
+  filename: "\\.kn$"
+rules:
+  - comment: "#.*$"
+  - statement:
+      - keyword: "\\b(fn|var|if|elif|else|while|for|in|return|break|continue|match|case|struct|enum|trait|impl|import|export|pub|defer|spawn|chan|select|try|raise|catch|unsafe|extern|new|box|self|Self|async|await|and|or|not|is|as|pass|class|interface|record|implements|extends|dynamic|del|pr|local|global|temp|bucket|mut|immut|signed|unsigned)\\b"
+  - constant: "\\b(true|false|none|None)\\b"
+  - type: "\\b(Int|UInt|Float|UFloat|Bool|Str|String|Char|BigInt|Rational|Decimal|Complex|ISize|USize|list|dict|set|tuple|option|result|any|dynamic)\\b"
+  - string: "f\\\"([^\\\"\\\\]|\\\\.)*\\\""
+  - string: "\\\"([^\\\"\\\\]|\\\\.)*\\\"|\\'([^\\\'\\\\]|\\\\.)*\\'"
+  - symbol.operator: "(<<=|>>=|\\.\\?\\.|\\.\\.|\\*\\*|//|==|!=|<=|>=|<<|>>|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|->|<-|=>|[+*/%&|^~<>=?@-])"
+  - number: "\\b(0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|[0-9][0-9_]*(\\.[0-9_]*)?([eE][+-]?[0-9]+)?)\\b"

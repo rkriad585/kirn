@@ -959,8 +959,25 @@ ModuleIndex buildModuleIndex(const std::string& root) {
                                      line, character});
                 }
             }
-            if (!names.empty() && !index.count(it->path().stem().string()))
-                index[it->path().stem().string()] = std::move(names);
+            if (!names.empty()) {
+                std::string key = it->path().stem().string();
+                if (index.count(key)) {
+                    std::error_code relEc;
+                    auto relative = std::filesystem::relative(it->path(), base, relEc);
+                    if (!relEc) {
+                        key = relative.generic_string();
+                        if (key.size() > 3 && key.compare(key.size() - 3, 3, ".kn") == 0)
+                            key.erase(key.size() - 3);
+                        for (char& c : key) if (c == '/') c = '.';
+                    }
+                    if (key.empty() || index.count(key)) {
+                        std::string baseKey = key.empty() ? it->path().stem().string() : key;
+                        for (size_t n = 2; index.count(key); ++n)
+                            key = baseKey + "#" + std::to_string(n);
+                    }
+                }
+                index[key] = std::move(names);
+            }
         }
     }
     return index;

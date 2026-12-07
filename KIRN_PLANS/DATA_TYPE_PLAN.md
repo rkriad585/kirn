@@ -439,6 +439,16 @@ insertion-order-preserving dict merging and the set algebra/relations.
 Verification: the fixture and full syntax gate pass (`168 passed, 0 failed,
 0 hung`); checker, tree, and VM execution agree.
 
+### Update (2026-12-07) — Phase 10 specialized collections contract
+
+The higher-level collection substrate is already implemented: deque operations
+including rotation, Counter aggregation/algebra, and min/max heap helpers.
+`tests/syntax/datatype10_ok.kn` adds a focused contract for deque end
+operations, Counter `most_common` and arithmetic, and both heap directions.
+
+Verification: the fixture and full syntax gate pass (`169 passed, 0 failed,
+0 hung`); checker, tree, and VM execution agree.
+
 ---
 
 ### Phase 1

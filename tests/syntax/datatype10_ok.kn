@@ -1,0 +1,20 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 10: specialized collection contract.
+    dq = deque([1, 2, 3]);
+    dq.append_left(0);
+    assert_eq(dq.pop_left(), 0);
+    dq.append(4);
+    dq.rotate(1);
+    assert_eq(dq.pop(), 3);
+
+    c = Counter("aabbbc");
+    assert_eq(c.most_common(1)[0][0], 'b');
+    assert_eq((Counter("aab") + Counter("abz"))['z'], 1);
+    assert_eq((Counter("aab") - Counter("abz"))['a'], 1);
+
+    h = [5, 3, 8, 1];
+    heapify(h);
+    assert_eq(heappop(h), 1);
+    heappush_max(h, 9);
+    assert_eq(heappop_max(h), 9);
+}

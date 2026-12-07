@@ -375,6 +375,23 @@ tolerances while exact rectangular operations remain exact assertions.
 Verification: the fixture passes checker, tree, and VM execution; the full
 syntax gate is required to finalize the phase commit.
 
+### Update (2026-12-07) — Phase 5 Decimal and BigFloat implementation
+
+Phase 5 exposed a real implementation gap: Decimal existed only partially and
+BigFloat had no value-model representation. The interpreter now has a
+`VK::BigFloat` backed by MPFR/GMP with per-value binary precision, constructor
+aliases (`BigFloat`/`big_float`), arithmetic/comparison, powers, conversions,
+precision inspection, and high-precision elementary functions. Decimal now
+also covers floor/ceil/trunc/round, zero/sign predicates, compare, min, and
+max while retaining exact limb-backed currency arithmetic.
+
+`tests/syntax/datatype5_ok.kn` locks exact Decimal money arithmetic and the
+MPFR BigFloat constructor, precision, arithmetic, power, conversion, roots,
+exponentials, and high-precision comparison behavior.
+
+Verification: the fixture passes checker, tree, and VM execution. The full
+syntax gate is required to finalize the phase commit.
+
 ---
 
 ### Phase 1

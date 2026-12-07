@@ -1,0 +1,25 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 5: exact Decimal and MPFR-backed BigFloat.
+    money = Decimal("0.10") + Decimal("0.20");
+    assert_eq(money, Decimal("0.30"));
+    assert_eq(money.to_string(), "0.30");
+    assert_eq(Decimal("2.567").quantize(-2), Decimal("2.57"));
+    assert_eq(Decimal("-2.7").floor(), Decimal("-3"));
+    assert_eq(Decimal("-2.7").ceil(), Decimal("-2"));
+    assert_eq(Decimal("-2.7").trunc(), Decimal("-2"));
+    assert_eq(Decimal("2.5").round(), Decimal("3"));
+    assert_eq(Decimal("0").is_zero(), true);
+    assert_eq(Decimal("-2").is_signed(), true);
+    assert_eq(Decimal("1.25").compare(Decimal("1.2")), 1);
+    assert_eq(Decimal("1.25").min(Decimal("2")), Decimal("1.25"));
+    assert_eq(Decimal("1.25").max(Decimal("2")), Decimal("2"));
+
+    high = BigFloat("0.1", 256);
+    assert_eq(high.precision(), 256);
+    assert_eq(BigFloat("0.1") + BigFloat("0.2"), BigFloat("0.3"));
+    assert_eq(BigFloat("2").pow(BigFloat("10")), BigFloat("1024"));
+    assert_eq(BigFloat("1.5").to_int(), 1);
+    assert(abs(BigFloat("2").sqrt().to_float() - 1.4142135623730951) < 1e-15);
+    assert(abs(BigFloat("1").exp().to_float() - 2.718281828459045) < 1e-15);
+    assert_eq(BigFloat("1.0000000000000000001") > BigFloat("1"), true);
+}

@@ -56,7 +56,7 @@ struct SqliteImpl {
 };
 
 enum class VK {
-    None, Bool, Int, Float, Rational, BigInt, Complex, Decimal, Str, Symbol, Bytes, ByteArray, View, Char,
+    None, Bool, Int, Float, Rational, BigInt, Complex, Decimal, BigFloat, Str, Symbol, Bytes, ByteArray, View, Char,
     List, Dict, Set, Tuple, Range, Slice, Ellipsis, Deque, Counter,
     Struct,                                   // by-value instance
     Heap, Weak,                               // `new` handles
@@ -108,6 +108,10 @@ struct Value {
     std::string mant;
     int64_t exp = 0;
     bool dneg = false;
+    // BigFloat fields (valid when k == VK::BigFloat). The decimal text is a
+    // lossless interchange form; precision is stored in binary bits.
+    std::string bf;
+    uint32_t bfPrec = 128;
     uint64_t ffiHandle = 0;                  // opaque id in the FFI registry
     void* ffiRawPointer = nullptr;            // temporary pointer for one FFI call
     // Mutable bytes buffer shared by VK::ByteArray and VK::View (zero-copy).
@@ -207,6 +211,9 @@ struct Value {
         Value x; x.k = VK::Decimal;
         x.mant = std::move(mant); x.exp = exp; x.dneg = dneg;
         return x;
+    }
+    static Value bigFloatNum(std::string text, uint32_t prec = 128) {
+        Value x; x.k = VK::BigFloat; x.bf = std::move(text); x.bfPrec = prec; return x;
     }
     static Value chr(char32_t c) { Value x; x.k = VK::Char; x.ch = c; return x; }
     static Value list(std::vector<Value> vs = {}) {

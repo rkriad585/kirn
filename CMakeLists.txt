@@ -140,7 +140,7 @@ add_library(kirn_interp STATIC
 )
 # Threads::Threads propagates to every consumer (kirnrun, kirn) so POSIX
 # link lines get their -pthread.
-target_link_libraries(kirn_interp PUBLIC kirn_vm kirn_ffi Threads::Threads ${CMAKE_DL_LIBS} OpenSSL::Crypto OpenSSL::SSL ZLIB::ZLIB SQLite3::SQLite3)
+target_link_libraries(kirn_interp PUBLIC kirn_vm kirn_ffi Threads::Threads ${CMAKE_DL_LIBS} OpenSSL::Crypto OpenSSL::SSL ZLIB::ZLIB SQLite3::SQLite3 mpfr gmp)
 
 add_library(kirn_backend STATIC
     src/backend/native.cpp

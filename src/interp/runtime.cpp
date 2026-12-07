@@ -49,6 +49,7 @@
 #include <openssl/rsa.h>
 #include <zlib.h>
 #include <sqlite3.h>
+#include <mpfr.h>
 
 #ifndef _WIN32
 #include <cerrno>
@@ -1181,6 +1182,140 @@ static Value decQuantize(const Value& x, int64_t targetExp) {
     return decNorm(q.toString(), targetExp, x.dneg);
 }
 
+static Value decTruncValue(const Value& x) {
+    if (x.exp >= 0) return x;
+    int64_t drop = -x.exp;
+    bignum::Big m = bignum::fromStr(x.mant);
+    bignum::Big p10 = bignum::fromI64(10).pow(static_cast<uint64_t>(drop));
+    auto qr = bignum::divmodMag(m.limbs, p10.limbs);
+    bignum::Big q; q.limbs = std::move(qr.first);
+    return decFromSigned((x.dneg ? "-" : "") + q.toString(), 0);
+}
+
+static Value decFloorValue(const Value& x) {
+    Value t = decTruncValue(x);
+    if (x.dneg && decCmp(x, t) != 0) return decSub(t, decNorm("1", 0, false));
+    return t;
+}
+
+static Value decCeilValue(const Value& x) {
+    Value t = decTruncValue(x);
+    if (!x.dneg && decCmp(x, t) != 0) return decAdd(t, decNorm("1", 0, false));
+    return t;
+}
+
+// BigFloat uses MPFR for true binary arbitrary precision. Values are stored as
+// decimal text so Value remains trivially copyable at the interpreter boundary;
+// each operation materializes MPFR temporaries at the larger operand precision.
+static uint32_t bfPrecision(const Value& v) {
+    return v.k == VK::BigFloat && v.bfPrec ? v.bfPrec : 128;
+}
+
+static std::string bfText(mpfr_srcptr x) {
+    if (mpfr_nan_p(x)) return "nan";
+    if (mpfr_inf_p(x)) return mpfr_sgn(x) < 0 ? "-inf" : "inf";
+    if (mpfr_zero_p(x)) return mpfr_signbit(x) ? "-0" : "0";
+    mpfr_exp_t e = 0;
+    char* raw = mpfr_get_str(nullptr, &e, 10, 0, x, MPFR_RNDN);
+    if (!raw) panicHere("big_float: formatting failed");
+    std::string digits(raw);
+    mpfr_free_str(raw);
+    bool neg = !digits.empty() && digits[0] == '-';
+    if (neg) digits.erase(0, 1);
+    std::string out;
+    if (digits.size() == 1) out = digits;
+    else out = digits.substr(0, 1) + "." + digits.substr(1);
+    out += "e" + std::to_string(static_cast<long long>(e) - 1);
+    return neg ? "-" + out : out;
+}
+
+static Value bfFromText(const std::string& text, uint32_t prec = 128) {
+    mpfr_t x;
+    mpfr_init2(x, prec);
+    if (mpfr_set_str(x, text.c_str(), 10, MPFR_RNDN) != 0) {
+        mpfr_clear(x);
+        panicHere("big_float: invalid literal");
+    }
+    std::string out = bfText(x);
+    mpfr_clear(x);
+    return Value::bigFloatNum(std::move(out), prec);
+}
+
+static std::string numericText(const Value& v) {
+    if (v.k == VK::Str) return v.s;
+    if (v.k == VK::BigFloat) return v.bf;
+    if (v.k == VK::Int) return std::to_string(v.i);
+    if (v.k == VK::Float) { char b[64]; snprintf(b, sizeof b, "%.17g", v.d); return b; }
+    if (v.k == VK::Decimal) return decToString(v);
+    if (v.k == VK::Rational) return std::to_string(v.num) + "/" + std::to_string(v.den);
+    if (v.k == VK::BigInt) {
+        bignum::Big b; b.neg = v.neg;
+        if (v.limbs) b.limbs = *v.limbs;
+        return b.toString();
+    }
+    panicHere("big_float: unsupported operand");
+    return "0";
+}
+
+static void bfSet(mpfr_t out, const Value& v) {
+    std::string text = numericText(v);
+    if (v.k == VK::Rational) {
+        mpfr_set_sj(out, v.num, MPFR_RNDN);
+        mpfr_div_si(out, out, static_cast<long>(v.den), MPFR_RNDN);
+        return;
+    }
+    if (mpfr_set_str(out, text.c_str(), 10, MPFR_RNDN) != 0)
+        panicHere("big_float: invalid operand");
+}
+
+static Value bfBinary(const Value& a, const Value& b, char op) {
+    uint32_t p = std::max(bfPrecision(a), bfPrecision(b));
+    mpfr_t x, y, z;
+    mpfr_inits2(p, x, y, z, (mpfr_ptr)0);
+    bfSet(x, a); bfSet(y, b);
+    switch (op) {
+        case '+': mpfr_add(z, x, y, MPFR_RNDN); break;
+        case '-': mpfr_sub(z, x, y, MPFR_RNDN); break;
+        case '*': mpfr_mul(z, x, y, MPFR_RNDN); break;
+        case '/':
+            if (mpfr_zero_p(y)) { mpfr_clears(x, y, z, (mpfr_ptr)0); panicHere("big_float: division by zero"); }
+            mpfr_div(z, x, y, MPFR_RNDN); break;
+        case '^': mpfr_pow(z, x, y, MPFR_RNDN); break;
+        default: mpfr_clears(x, y, z, (mpfr_ptr)0); panicHere("big_float: unsupported operator");
+    }
+    std::string text = bfText(z);
+    mpfr_clears(x, y, z, (mpfr_ptr)0);
+    return Value::bigFloatNum(std::move(text), p);
+}
+
+static Value bfUnary(const Value& a, const char* op) {
+    uint32_t p = bfPrecision(a);
+    mpfr_t x, z;
+    mpfr_inits2(p, x, z, (mpfr_ptr)0);
+    bfSet(x, a);
+    if (!strcmp(op, "sqrt")) mpfr_sqrt(z, x, MPFR_RNDN);
+    else if (!strcmp(op, "ln") || !strcmp(op, "log")) mpfr_log(z, x, MPFR_RNDN);
+    else if (!strcmp(op, "exp")) mpfr_exp(z, x, MPFR_RNDN);
+    else if (!strcmp(op, "sin")) mpfr_sin(z, x, MPFR_RNDN);
+    else if (!strcmp(op, "cos")) mpfr_cos(z, x, MPFR_RNDN);
+    else if (!strcmp(op, "tan")) mpfr_tan(z, x, MPFR_RNDN);
+    else if (!strcmp(op, "abs")) mpfr_abs(z, x, MPFR_RNDN);
+    else { mpfr_clears(x, z, (mpfr_ptr)0); panicHere("big_float: unsupported method"); }
+    std::string text = bfText(z);
+    mpfr_clears(x, z, (mpfr_ptr)0);
+    return Value::bigFloatNum(std::move(text), p);
+}
+
+static int bfCompare(const Value& a, const Value& b) {
+    uint32_t p = std::max(bfPrecision(a), bfPrecision(b));
+    mpfr_t x, y;
+    mpfr_inits2(p, x, y, (mpfr_ptr)0);
+    bfSet(x, a); bfSet(y, b);
+    int c = mpfr_cmp(x, y);
+    mpfr_clears(x, y, (mpfr_ptr)0);
+    return c < 0 ? -1 : c > 0 ? 1 : 0;
+}
+
 static std::string fmtComplex(const Value& v) {
     std::string re = fmtDouble(v.re);
     std::string im = fmtDouble(std::fabs(v.im));
@@ -1499,6 +1634,7 @@ std::string toStr(const Value& v) {
         }
         case VK::Complex: return fmtComplex(v);
         case VK::Decimal: return decToString(v);
+        case VK::BigFloat: return v.bf;
         case VK::Str:    return v.s;
         case VK::Symbol: return v.s;
         case VK::Slice:
@@ -1730,6 +1866,7 @@ bool truthy(const Value& v) {
         case VK::BigInt: return v.limbs && !v.limbs->empty();
         case VK::Complex: return v.re != 0.0 || v.im != 0.0;
         case VK::Decimal: return v.mant != "0";
+        case VK::BigFloat: return v.bf != "0" && v.bf != "0e0";
         case VK::Bytes:  return !v.s.empty();
         case VK::Symbol: return true;
         case VK::Slice:
@@ -1767,6 +1904,7 @@ static std::string typeName(const Value& v) {
         case VK::BigInt: return "bigint";
         case VK::Complex: return "complex";
         case VK::Decimal: return "decimal";
+        case VK::BigFloat: return "bigfloat";
         case VK::Str:    return "string";
         case VK::Symbol: return "symbol";
         case VK::Slice: return "slice";
@@ -1813,6 +1951,7 @@ static std::string kindName(const Value& v) {
         case VK::BigInt: return "int";
         case VK::Float:
         case VK::Decimal: return "float";
+        case VK::BigFloat: return "float";
         case VK::Rational:return "rational";
         case VK::Complex: return "complex";
         case VK::Str:    return "string";
@@ -3188,6 +3327,21 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         return Value::none();
     });
     globals_->vars["__Decimal"] = globals_->vars["Decimal"];
+    auto makeBigFloat = [](std::vector<Value>& a) -> Value {
+        uint32_t prec = 128;
+        if (a.size() > 1) {
+            if (a[1].k != VK::Int || a[1].i < 2 || a[1].i > 65536)
+                panicHere("big_float: precision must be an integer in [2, 65536]");
+            prec = static_cast<uint32_t>(a[1].i);
+        }
+        if (a[0].k == VK::BigFloat) {
+            if (a.size() == 1) return a[0];
+            prec = static_cast<uint32_t>(a[1].i);
+        }
+        return bfFromText(numericText(a[0]), prec);
+    };
+    globals_->vars["BigFloat"] = biFn({"x", "prec"}, makeBigFloat);
+    globals_->vars["big_float"] = globals_->vars["BigFloat"];
     globals_->vars["ComplexReal"] = biFn({"z"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k != VK::Complex) panicHere("complex_real: argument is not a complex");
         return Value::floating(a[0].re);
@@ -10821,10 +10975,11 @@ Value Interpreter::eval(const Expr& e, Env env) {
             if (e.op == "-") {
                 if (v.k == VK::Int) { v.i = checkedInt(-i128(v.i)); return v; }
                 if (v.k == VK::Float) { v.d = -v.d; return v; }
+                if (v.k == VK::BigFloat) return bfBinary(Value::bigFloatNum("0", v.bfPrec), v, '-');
                 panicHere("unary '-' expects a number");
             }
             if (e.op == "+") {
-                if (v.k == VK::Int || v.k == VK::Float) return v;
+                if (v.k == VK::Int || v.k == VK::Float || v.k == VK::BigFloat) return v;
                 panicHere("unary '+' expects a number");
             }
             if (e.op == "~") {
@@ -15182,8 +15337,47 @@ return Value::none();
                     return decQuantize(a[0], e);
                 });
             }
+            if (name == "floor") return bind({}, [](std::vector<Value>& a) { return decFloorValue(a[0]); });
+            if (name == "ceil")  return bind({}, [](std::vector<Value>& a) { return decCeilValue(a[0]); });
+            if (name == "trunc") return bind({}, [](std::vector<Value>& a) { return decTruncValue(a[0]); });
+            if (name == "round") return bind({}, [](std::vector<Value>& a) { return decQuantize(a[0], 0); });
+            if (name == "is_zero") return bind({}, [](std::vector<Value>& a) { return Value::boolean(a[0].mant == "0"); });
+            if (name == "is_signed") return bind({}, [](std::vector<Value>& a) { return Value::boolean(a[0].dneg && a[0].mant != "0"); });
+            if (name == "is_nan") return bind({}, [](std::vector<Value>&) { return Value::boolean(false); });
+            if (name == "compare") return bind({"other"}, [](std::vector<Value>& a) {
+                if (a[1].k != VK::Decimal && a[1].k != VK::Int)
+                    panicHere("decimal: compare requires Decimal or Int");
+                Value b = a[1].k == VK::Decimal ? a[1] : decFromSigned(std::to_string(a[1].i), 0);
+                int c = decCmp(a[0], b);
+                return Value::integer(c < 0 ? -1 : c > 0 ? 1 : 0);
+            });
+            if (name == "min" || name == "max") return bind({"other"}, [name](std::vector<Value>& a) {
+                Value b = a[1].k == VK::Decimal ? a[1] : decFromSigned(std::to_string(a[1].i), 0);
+                int c = decCmp(a[0], b);
+                return (name == "min" ? c <= 0 : c >= 0) ? a[0] : b;
+            });
             if (name == "to_string")
                 return bind({}, [](std::vector<Value>& a) { return Value::str(decToString(a[0])); });
+            break;
+        }
+
+        case VK::BigFloat: {
+            if (name == "to_float") return bind({}, [](std::vector<Value>& a) {
+                mpfr_t x; mpfr_init2(x, bfPrecision(a[0])); bfSet(x, a[0]);
+                double d = mpfr_get_d(x, MPFR_RNDN); mpfr_clear(x); return Value::floating(d);
+            });
+            if (name == "to_int") return bind({}, [](std::vector<Value>& a) {
+                mpfr_t x; mpfr_init2(x, bfPrecision(a[0])); bfSet(x, a[0]);
+                int64_t i = mpfr_get_sj(x, MPFR_RNDZ); mpfr_clear(x); return Value::integer(i);
+            });
+            if (name == "to_string") return bind({}, [](std::vector<Value>& a) { return Value::str(a[0].bf); });
+            if (name == "precision") return bind({}, [](std::vector<Value>& a) { return Value::integer(a[0].bfPrec); });
+            if (name == "abs" || name == "sqrt" || name == "ln" || name == "log" ||
+                name == "exp" || name == "sin" || name == "cos" || name == "tan")
+                return bind({}, [name](std::vector<Value>& a) { return bfUnary(a[0], name.c_str()); });
+            if (name == "pow") return bind({"exp"}, [](std::vector<Value>& a) {
+                return bfBinary(a[0], a[1], '^');
+            });
             break;
         }
 
@@ -15238,6 +15432,13 @@ static bool ratParts(const Value& v, i128& n, i128& d) {
 }
 
 static bool valEq(const Value& a, const Value& b) {
+    if (a.k == VK::BigFloat || b.k == VK::BigFloat) {
+        auto isnum = [](VK k) {
+            return k == VK::BigFloat || k == VK::Decimal || k == VK::Rational ||
+                   k == VK::BigInt || k == VK::Int || k == VK::Float;
+        };
+        return isnum(a.k) && isnum(b.k) && bfCompare(a, b) == 0;
+    }
     if (a.k == VK::Complex || b.k == VK::Complex) {
         auto isnum = [](VK k) {
             return k == VK::Complex || k == VK::Int || k == VK::Float ||
@@ -15287,6 +15488,7 @@ static bool valEq(const Value& a, const Value& b) {
         case VK::Float: return a.d == b.d;
         case VK::Complex: return a.re == b.re && a.im == b.im;
         case VK::Decimal: return decCmp(a, b) == 0;
+        case VK::BigFloat: return bfCompare(a, b) == 0;
         case VK::BigInt:
             return a.neg == b.neg &&
                    (a.limbs == b.limbs ||
@@ -15376,6 +15578,14 @@ bool Interpreter::valuesEqual(const Value& a, const Value& b) {
 }
 
 static bool valLess(const Value& l, const Value& r) {
+    if (l.k == VK::BigFloat || r.k == VK::BigFloat) {
+        auto isnum = [](VK k) {
+            return k == VK::BigFloat || k == VK::Decimal || k == VK::Rational ||
+                   k == VK::BigInt || k == VK::Int || k == VK::Float;
+        };
+        if (isnum(l.k) && isnum(r.k)) return bfCompare(l, r) < 0;
+        panicHere("cannot order these values");
+    }
     if (l.k == VK::Decimal || r.k == VK::Decimal) {
         auto isd = [](VK k) { return k == VK::Decimal || k == VK::Int; };
         if (isd(l.k) && isd(r.k)) return decCmp(l, r) < 0;
@@ -15631,6 +15841,21 @@ Value Interpreter::binop(const std::string& op, const Value& l, const Value& r,
         v.limbs = std::make_shared<std::vector<uint64_t>>(std::move(b.limbs));
         return v;
     };
+
+    if (l.k == VK::BigFloat || r.k == VK::BigFloat) {
+        if (op == "==" || op == "!=")
+            return Value::boolean((op == "==") == (bfCompare(l, r) == 0));
+        if (op == "<")  return Value::boolean(bfCompare(l, r) < 0);
+        if (op == ">")  return Value::boolean(bfCompare(l, r) > 0);
+        if (op == "<=") return Value::boolean(bfCompare(l, r) <= 0);
+        if (op == ">=") return Value::boolean(bfCompare(l, r) >= 0);
+        if (op == "+") return bfBinary(l, r, '+');
+        if (op == "-") return bfBinary(l, r, '-');
+        if (op == "*") return bfBinary(l, r, '*');
+        if (op == "/") return bfBinary(l, r, '/');
+        if (op == "**") return bfBinary(l, r, '^');
+        panicHere("unsupported operator on BigFloat");
+    }
 
     // M6 complex arithmetic: any numeric operand promotes to complex.
     if (l.k == VK::Complex || r.k == VK::Complex) {

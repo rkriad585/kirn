@@ -20,6 +20,7 @@ enum class TyK {
     Rational,   // exact rational num/den (VK::Rational)
     Complex,    // rectangular a+bi (VK::Complex)
     Decimal,    // arbitrary-precision decimal (VK::Decimal)
+    BigFloat,   // arbitrary-precision binary float (VK::BigFloat)
     Str,
     Char,
     Bytes,       // immutable byte buffer, VK::Bytes at runtime
@@ -109,6 +110,7 @@ inline TyP bigIntTy(std::string n = "BigInt") { return Ty::named(TyK::BigInt, st
 inline TyP rationalTy(std::string n = "Rational") { return Ty::named(TyK::Rational, std::move(n)); }
 inline TyP complexTy(std::string n = "Complex") { return Ty::named(TyK::Complex, std::move(n)); }
 inline TyP decimalTy(std::string n = "Decimal") { return Ty::named(TyK::Decimal, std::move(n)); }
+inline TyP bigFloatTy(std::string n = "BigFloat") { return Ty::named(TyK::BigFloat, std::move(n)); }
 inline TyP listTy(TyP e)  { return Ty::one(TyK::List, std::move(e)); }
 inline TyP setTy(TyP e)   { return Ty::one(TyK::Set, std::move(e)); }
 inline TyP dequeTy(TyP e = nullptr) {
@@ -210,7 +212,8 @@ inline TyP fnTy(std::vector<TyP> ps, TyP r) {
 
 inline bool isNumeric(const Ty& t) {
     return t.k == TyK::Int || t.k == TyK::Float || t.k == TyK::BigInt ||
-           t.k == TyK::Rational || t.k == TyK::Complex || t.k == TyK::Decimal;
+           t.k == TyK::Rational || t.k == TyK::Complex || t.k == TyK::Decimal ||
+           t.k == TyK::BigFloat;
 }
 
 // Structural equality (ignores span-ish metadata; none exists).

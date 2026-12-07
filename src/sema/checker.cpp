@@ -92,6 +92,7 @@ std::string toString(const Ty& t) {
         case TyK::Rational: return t.name.empty() ? "Rational" : t.name;
         case TyK::Complex: return t.name.empty() ? "Complex" : t.name;
         case TyK::Decimal: return t.name.empty() ? "Decimal" : t.name;
+        case TyK::BigFloat: return t.name.empty() ? "BigFloat" : t.name;
         case TyK::Str:     return t.name.empty() ? "Str" : t.name;
         case TyK::Char:    return t.name.empty() ? "Char" : t.name;
         case TyK::Bytes:     return t.name.empty() ? "bytes" : t.name;
@@ -762,6 +763,8 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("__Complex", {unkTy(), unkTy()}, {"re", "im"}, complexTy(), false, 1);
     makeBuiltinFunc("Decimal", {unkTy()}, {"x"}, decimalTy(), false, 1);
     makeBuiltinFunc("__Decimal", {unkTy()}, {"x"}, decimalTy(), false, 1);
+    makeBuiltinFunc("BigFloat", {unkTy(), unkTy()}, {"x", "prec"}, bigFloatTy(), false, 1);
+    makeBuiltinFunc("big_float", {unkTy(), unkTy()}, {"x", "prec"}, bigFloatTy(), false, 1);
     makeBuiltinFunc("ComplexReal", {complexTy()}, {"z"}, floatTy(), false, 1);
     makeBuiltinFunc("ComplexImag", {complexTy()}, {"z"}, floatTy(), false, 1);
     makeBuiltinFunc("ComplexConj", {complexTy()}, {"z"}, complexTy(), false, 1);
@@ -1650,6 +1653,7 @@ TyP Checker::resolveType(const ast::TypeP& t) {
             if (n == "Rational") return rationalTy();
             if (n == "Complex") return complexTy();
             if (n == "Decimal") return decimalTy();
+            if (n == "BigFloat" || n == "big_float") return bigFloatTy();
 
             // containers
             size_t ngens = t->generics.size();
@@ -1874,10 +1878,14 @@ bool Checker::assignable(const TyP& from, const TyP& to) const {
     if (kFrom == TyK::Rational && kTo == TyK::Rational) return true;
     if (kFrom == TyK::Complex && kTo == TyK::Complex) return true;
     if (kFrom == TyK::Decimal && kTo == TyK::Decimal) return true;
+    if (kFrom == TyK::BigFloat && kTo == TyK::BigFloat) return true;
     // numeric widening: integral/rational values bind into decimal/complex.
     if (kTo == TyK::Decimal &&
         (kFrom == TyK::Int || kFrom == TyK::BigInt || kFrom == TyK::Rational))
         return true;
+    if (kTo == TyK::BigFloat &&
+        (kFrom == TyK::Int || kFrom == TyK::Float || kFrom == TyK::BigInt ||
+         kFrom == TyK::Rational || kFrom == TyK::Decimal)) return true;
     if (kTo == TyK::Complex &&
         (kFrom == TyK::Int || kFrom == TyK::Float || kFrom == TyK::BigInt ||
          kFrom == TyK::Rational || kFrom == TyK::Decimal))
@@ -2022,18 +2030,21 @@ TyP Checker::unify(const TyP& a, const TyP& b, uint32_t line, uint32_t col,
     {
         auto isnumT = [](const TyP& t) {
             return t->is(TyK::Int) || t->is(TyK::Float) || t->is(TyK::BigInt) ||
-                   t->is(TyK::Rational) || t->is(TyK::Complex);
+                   t->is(TyK::Rational) || t->is(TyK::Complex) ||
+                   t->is(TyK::Decimal) || t->is(TyK::BigFloat);
         };
         if ((a->is(TyK::Complex) || b->is(TyK::Complex)) && isnumT(a) && isnumT(b))
             return complexTy();
     }
     {
         auto isdecT = [](const TyP& t, bool allowDec) {
-            return (allowDec && t->is(TyK::Decimal)) || t->is(TyK::Int) ||
+            return (allowDec && (t->is(TyK::Decimal) || t->is(TyK::BigFloat))) || t->is(TyK::Int) ||
                    t->is(TyK::BigInt) || t->is(TyK::Rational);
         };
         if (a->is(TyK::Decimal) && isdecT(b, true)) return decimalTy();
         if (b->is(TyK::Decimal) && isdecT(a, true)) return decimalTy();
+        if (a->is(TyK::BigFloat) && isdecT(b, true)) return bigFloatTy();
+        if (b->is(TyK::BigFloat) && isdecT(a, true)) return bigFloatTy();
     }
     {
         auto isbuf = [](const TyP& t) {
@@ -2670,12 +2681,46 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.required = 0;
             return s;
         }
+        if (name == "floor" || name == "ceil" || name == "trunc" || name == "round") {
+            s.ret = decimalTy();
+            s.required = 0;
+            return s;
+        }
+        if (name == "is_zero" || name == "is_signed" || name == "is_nan") {
+            s.ret = boolTy();
+            s.required = 0;
+            return s;
+        }
+        if (name == "compare" || name == "min" || name == "max") {
+            s.params.push_back(decimalTy());
+            s.names.push_back("other");
+            s.ret = name == "compare" ? intTy() : decimalTy();
+            s.required = 1;
+            return s;
+        }
         if (name == "quantize") {
             s.params.push_back(intTy("Int64"));
             s.names.push_back("exp");
             s.ret = decimalTy();
             s.required = 1;
             return s;
+        }
+        return std::nullopt;
+    }
+    if (recv->is(TyK::BigFloat)) {
+        FuncSig s;
+        if (name == "to_float") { s.ret = floatTy(); s.required = 0; return s; }
+        if (name == "to_int") { s.ret = intTy(); s.required = 0; return s; }
+        if (name == "to_string") { s.ret = strTy(); s.required = 0; return s; }
+        if (name == "precision") { s.ret = intTy(); s.required = 0; return s; }
+        if (name == "abs" || name == "sqrt" || name == "ln" ||
+            name == "log" || name == "exp" || name == "sin" ||
+            name == "cos" || name == "tan") {
+            s.ret = bigFloatTy(); s.required = 0; return s;
+        }
+        if (name == "pow") {
+            s.params.push_back(bigFloatTy()); s.names.push_back("exp");
+            s.ret = bigFloatTy(); s.required = 1; return s;
         }
         return std::nullopt;
     }

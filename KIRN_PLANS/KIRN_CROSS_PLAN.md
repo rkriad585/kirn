@@ -1593,6 +1593,13 @@ puts kirn_greet("kirn");
 > authoritative; discovered arity and known native scalar types are cross-checked before calls,
 > with `KIRN-FFI-E0701..E0703` diagnostics for mismatches and dynamic return typing for scripts.
 
+**2026-12-07 audit evidence:** the required LLVM, CPython, Go, Rust, Zig, and Ruby source anchors were
+reread before this phase. The shared inspector and runtime validation path were inspected for C/C++,
+Rust, Go, Python, and Ruby export rules. The new `discovery_mismatch_case.kn` fixture intentionally
+declares one argument for a two-argument C export and is rejected with `KIRN-FFI-E0701`; explicit
+sidecars remain authoritative when discovery cannot recover a safe type. `bash scripts/gates/9_ffi.sh`
+passed with the mismatch assertion, all six-language fixtures, callbacks, and native-linked fixtures.
+
 **Goal:** automatically derive KIRN signatures for imported symbols (`use from cpp:main import
 something;`) and validate them at build time for both compiled and script languages.
 

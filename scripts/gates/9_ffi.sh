@@ -91,6 +91,14 @@ if ! printf '%s\n' "$ruby_error_output" | grep -Fq 'KIRN-FFI-E0605'; then
 fi
 printf 'PASS  %-20s %s\n' 'ruby exception' 'KIRN-FFI-E0605'
 
+discovery_output="$($RUNNER run examples/x-ffi/discovery_mismatch_case.kn 2>&1 || true)"
+if ! printf '%s\n' "$discovery_output" | grep -Fq 'KIRN-FFI-E0701'; then
+  echo "FAIL  discovery_mismatch_case.kn: expected KIRN-FFI-E0701" >&2
+  printf '%s\n' "$discovery_output" >&2
+  exit 1
+fi
+printf 'PASS  %-20s %s\n' 'symbol discovery' 'KIRN-FFI-E0701'
+
 go_benchmark="$($RUNNER run examples/x-ffi/go_bench.kn)"
 if ! printf '%s\n' "$go_benchmark" | grep -Eq '^[0-9]+(\.[0-9]+)?$'; then
   echo "FAIL  go_bench.kn: expected numeric per-call measurement" >&2

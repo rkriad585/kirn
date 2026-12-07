@@ -1,0 +1,5 @@
+use from c:discovery_mismatch import discovery_add;
+
+fn main() -> none {
+    print(discovery_add(42));
+}

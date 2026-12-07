@@ -789,6 +789,15 @@ workspace has no GNU/Apple foreign toolchains for that final evidence.
 **Goal:** the "build more cross-platform, more advanced" ask — robust matrix, no-dep bundles,
 and multi-archive releases.
 
+### Update (2026-12-07) — cached-runtime release linker closure
+
+The Linux release gate exposed and fixed a real cached-runtime linker omission:
+BigFloat support uses MPFR/GMP, so the generated native command now links
+`-lmpfr -lgmp` alongside OpenSSL, zlib, and SQLite. Verification is green for
+`scripts/gates/10_release.sh`, `scripts/gates/10_matrix.sh`, and the complete
+CTest acceptance suite (13/13). Hosted foreign-toolchain artifact production
+remains open for the final Phase 10 exit criterion.
+
 ### 10.1 Build-backend abstraction (`src/build/`)
 
 - Extract `cmdBuild`-specific logic (`tools/kirn.cpp:2629`, `buildProgram`, target matrix

@@ -306,6 +306,18 @@ fn main() {
 
 _Dependencies:_ none (pure internal test).
 
+### Update (2026-12-07) — Phase 0 value-model stability fixture
+
+Phase 0's substrate is present in the current implementation: `Value` has
+explicit tagged representations for the planned scalar/container kinds,
+`typeName`/`repr`/truthiness dispatch covers those tags, and the checker maps
+the canonical `bytes` spelling to `TyK::Bytes`. The plan's missing executable
+deliverable is now covered by `tests/syntax/datatype0_ok.kn`, which locks the
+stable type and representation names for the core literal forms.
+
+Verification: the fixture passes checker, tree, and VM execution; the complete
+syntax gate passes (`159 passed, 0 failed, 0 hung`).
+
 ---
 
 ### Phase 1

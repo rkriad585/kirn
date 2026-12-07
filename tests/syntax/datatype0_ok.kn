@@ -1,0 +1,13 @@
+# DATA_TYPE_PLAN Phase 0: stable names for the value-model foundation.
+fn main() -> none {
+    assert_eq(type(42), "int");
+    assert_eq(repr(42), "42");
+    assert_eq(type(3.14), "float");
+    assert_eq(type("hi"), "string");
+    assert_eq(type(true), "bool");
+    assert_eq(type('a'), "char");
+    assert_eq(type([1, 2]), "list");
+    assert_eq(type({}), "dict");
+    assert_eq(type({1}), "set");
+    assert_eq(type(b"\x00"), "bytes");
+}

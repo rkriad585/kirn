@@ -319,7 +319,7 @@ corpus green.
 
 ---
 
-## Phase WHY-4 — Toolchain Completion (Go batteries / DX)
+## Phase WHY-4 — Toolchain Completion (Go batteries / DX) — **[COMPLETE]**
 
 **Why:** Go's toolchain (gofmt, go doc, go test, go build, go vet, go mod) is a key reason teams
 adopt it — tooling _is_ the DX moat. Kirn already has `run/build/test/new/install/add/update/
@@ -352,6 +352,13 @@ fn main() -> none { print(Str(add(2, 3))); }
 - Highest-leverage "why" per hour: tooling compounds every other phase's usefulness.
 - CLI today (`tools/kirn.cpp:2850-2886`) is the insertion point; the build pipeline
   (`runProgramSrc` at 489, `buildProgram` at 2319) is ready to be reused by `check`/`fmt`.
+
+> **Status/audit (2026-12-07): COMPLETE.** `fmt`, `repl`, `check`, `lint`, `get --scan`,
+> `bench`, `vet`-equivalent checking, and the JSON-RPC LSP are wired into the single `kirn`
+> driver. Evidence: `fmt --check` and `lint` pass on `examples/34_batteries.kn`, the REPL
+> evaluates `1 + 2`, `get --scan` reports a clean project scan, and the LSP release contract
+> reports `kirn lsp 0.0.1-b3`; the LSP gate corpus is maintained under `scripts/gates/12_lsp.sh`
+> through `57_lsp_dotted_type_identity.sh`.
 
 **Exit criteria:** `kirn fmt` on a messy example yields canonical bytes; `kirn lint` reports
 W-numbered findings; `kirn repl` evaluates an `any` expression; corpus unaffected.

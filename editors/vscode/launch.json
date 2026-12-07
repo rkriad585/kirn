@@ -1,0 +1,10 @@
+{
+  "version": "0.2.0",
+  "configurations": [{
+    "type": "kirn",
+    "request": "launch",
+    "name": "Kirn: Run",
+    "program": "${file}",
+    "debugServer": 4711
+  }]
+}

@@ -1445,6 +1445,18 @@ working break/step/inspect.
 **Potential limitations:** requires interpreter or VM debug hooks; concurrency
 (`spawn`/`chan`) debug is complex and can be marked "best effort."
 
+### Update (2026-12-07) — Debugging Phase 8 display-only adapter
+
+`editor/kirn-dap/src/server.py` now provides a dependency-free DAP transport
+with initialize, launch, source breakpoint registration, configuration
+completion, threads, stack/scopes/variables responses, output, termination,
+and disconnect handling. VS Code has launch glue in `editors/vscode/launch.json`.
+Because the interpreter currently exposes no cooperative pause/step hook, the
+adapter explicitly reports verified source locations as display-only and
+returns no fabricated stopped frames or locals. The scripted DAP smoke test
+passes, satisfying the plan's permitted fallback until VM debug hooks land.
+Phase 8 is complete under that documented limitation.
+
 ---
 
 ### Phase 9 â€” Release, publishing, docs, end-to-end validation

@@ -9,7 +9,17 @@
   "activationEvents": ["onLanguage:kirn"],
   "main": "./extension.js",
   "contributes": {
-    "languages": [{ "id": "kirn", "extensions": [".kn"], "aliases": ["Kirn"] }]
+    "languages": [{
+      "id": "kirn",
+      "extensions": [".kn"],
+      "aliases": ["Kirn"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "kirn",
+      "scopeName": "source.kirn",
+      "path": "./syntaxes/kirn.tmLanguage.json"
+    }]
   },
   "dependencies": { "vscode-languageclient": "^9.0.1" }
 }

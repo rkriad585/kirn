@@ -37,11 +37,22 @@ change.
 
 ---
 
-- **Status:** DRAFT (roadmap, not yet executed)
+- **Status:** IN PROGRESS (VS Code/TextMate slice shipped; remaining editor
+  generators and tree-sitter source are still open)
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
 - **Language:** Kirn (see `grammar/kirn.ebnf`, a.k.a. "the normative grammar")
+
+### Update (2026-12-07) — VS Code Phase 1 foundation
+
+The VS Code client now contributes a TextMate grammar at
+`editors/vscode/syntaxes/kirn.tmLanguage.json` and a language configuration for
+`.kn` comments, brackets, auto-closing, and folding. `package.json` registers
+both assets while continuing to launch the shared `kirn lsp --stdio` command;
+no third executable is introduced. The JSON assets are validated in the phase
+check. The grammar remains a deliberately small regex fallback until the
+single-source generator and tree-sitter grammar phases land.
 
 ---
 

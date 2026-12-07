@@ -1,0 +1,42 @@
+{
+  "name": "Kirn",
+  "scopeName": "source.kirn",
+  "fileTypes": ["kn"],
+  "patterns": [
+    { "include": "#comments" }, { "include": "#strings" },
+    { "include": "#numbers" }, { "include": "#keywords" },
+    { "include": "#types" }, { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": { "match": "#.*$", "name": "comment.line.number-sign.kirn" },
+    "strings": {
+      "patterns": [
+        { "begin": "\\b[rbcf]\\\"", "end": "\\\"", "name": "string.quoted.double.kirn",
+          "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.kirn" }] },
+        { "begin": "\"", "end": "\"", "name": "string.quoted.double.kirn",
+          "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.kirn" }] },
+        { "begin": "'", "end": "'", "name": "string.quoted.single.kirn",
+          "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.kirn" }] }
+      ]
+    },
+    "numbers": {
+      "match": "\\b(?:0[xX][0-9A-Fa-f_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?)\\b",
+      "name": "constant.numeric.kirn"
+    },
+    "keywords": {
+      "patterns": [
+        { "match": "\\b(?:fn|var|mut|immut|struct|enum|trait|impl|interface|record|class|match|case|if|elif|else|while|for|in|return|break|continue|try|catch|raise|defer|spawn|select|chan|async|await|import|export|pub|unsafe|extern|new|box|del|pass)\\b", "name": "keyword.control.kirn" },
+        { "match": "\\b(?:and|or|not|is|as|implements|extends|self|Self)\\b", "name": "keyword.operator.kirn" },
+        { "match": "\\b(?:true|false|none|None)\\b", "name": "constant.language.kirn" }
+      ]
+    },
+    "types": {
+      "match": "\\b(?:Int|Int[0-9]+|UInt|UInt[0-9]+|Float|Float[0-9]+|UFloat[0-9]+|Bool|Bool[0-9]+|Str|String|Char|Char[0-9]+|BigInt|Rational|Decimal|Complex|ISize|USize|list|dict|set|tuple|option|result|any|dynamic)\\b",
+      "name": "storage.type.kirn"
+    },
+    "operators": {
+      "match": "(?:\\*\\*|//|==|!=|<=|>=|<<|>>|:=|=>|->|\\?\\?|\\.\\?|\\|>|\\+=|-=|\\*=|/=|%=|&&|\\|\\||[+*/%&|^~<>=!?:-])",
+      "name": "keyword.operator.kirn"
+    }
+  }
+}

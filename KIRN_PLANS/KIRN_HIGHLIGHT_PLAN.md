@@ -70,6 +70,19 @@ Phase 2 classic Vim support now has generated syntax rules plus filetype,
 indent, and ftplugin integration under `editors/vim/`. Neovim keeps its LSP and
 filetype registration ready for the tree-sitter grammar phase.
 
+### Update (2026-12-07) — tree-sitter Phase 3 foundation
+
+The shared `editor/tree-sitter-kirn/` package now contains a generated parser,
+highlight/indent/fold/locals queries, corpus tests, and host-binding layout
+documentation. Its grammar models Kirn declarations, control flow, patterns,
+comprehensions, f-strings, attributes, closures, async forms, ranges, casts,
+optional chaining, embedded foreign-language blocks, and prefix/postfix
+increment forms. The complete measured corpus contains 526 `.kn` files under
+`examples/` and `tests/`, plus 147 files under `stdlib/`; Tree-sitter parses
+all 673 without errors. The 511 files accepted by `kirnparse` have zero
+Tree-sitter mismatches. The package corpus and shared syntax checks are green.
+Phase 3 is committed separately before the Zed/Helix packaging phase begins.
+
 ---
 
 ## 0. Executive summary

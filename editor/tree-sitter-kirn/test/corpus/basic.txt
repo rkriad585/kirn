@@ -1,0 +1,39 @@
+=========================
+function and control flow
+=========================
+fn main(x: Int) -> Str {
+  if x > 0 { return "yes"; } else { return "no"; }
+}
+---
+
+(source_file
+  (function_definition
+    name: (identifier)
+    (parameter_list
+      (parameter
+        (pattern
+          (or_pattern
+            (pattern_atom
+              (binding_pattern
+                (identifier)))))
+        (identifier)))
+    return_type: (identifier)
+    (block
+      (if_statement
+        condition: (expression
+          (binary_expression
+            (expression
+              (identifier))
+            (expression
+              (literal
+                (number)))))
+        consequence: (block
+          (simple_statement
+            (expression
+              (literal
+                (string)))))
+        (block
+          (simple_statement
+            (expression
+              (literal
+                (string)))))))))

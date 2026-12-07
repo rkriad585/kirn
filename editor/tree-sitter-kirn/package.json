@@ -1,0 +1,10 @@
+{
+  "name": "tree-sitter-kirn",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tree-sitter grammar and editor queries for Kirn",
+  "scripts": {
+    "generate": "tree-sitter generate",
+    "test": "tree-sitter test"
+  }
+}

@@ -89,6 +89,13 @@ The plan below directly closes every row.
 > `thread_local` frame stack + `CallFrameGuard` at every user-function entry, with
 > `PanicSignal.frames` backtraces printed at all catch sites.
 
+### Update (2026-12-07) — front-end nesting safety
+
+The parser now bounds recursive expression and block descent at 512 levels and emits a normal
+`nesting too deep` diagnostic instead of exhausting the C++ stack on adversarial delimiters.
+`scripts/gates/58_frontend_depth.sh` generates a 600-level regression fixture and verifies the
+checker reports the diagnostic without crashing; the existing syntax gate remains green.
+
 **Goal:** the single highest-leverage UX improvement, and prerequisite for _every_ later tool
 (`lint`, `fmt`, `lsp`, `repl`, better runtime errors).
 

@@ -1141,6 +1141,16 @@ ast::StmtP Parser::parseForeignImport(bool from) {
 // ---------------------------------------------------------------------------
 
 std::vector<ast::StmtP> Parser::parseBlock() {
+    if (++blockDepth_ > kMaxNestingDepth) {
+        --blockDepth_;
+        diags_.report(cur().line, cur().col,
+                      "nesting too deep (maximum parser block depth is 512)");
+        throw Abort("block-depth");
+    }
+    struct BlockDepthGuard {
+        size_t& depth;
+        ~BlockDepthGuard() { --depth; }
+    } depthGuard{blockDepth_};
     expectPunct("{");
     std::vector<ast::StmtP> body;
     for (;;) {
@@ -3005,6 +3015,16 @@ ast::ExprP Parser::parsePostfix() {
 }
 
 ast::ExprP Parser::parsePrimary() {
+    if (++expressionDepth_ > kMaxNestingDepth) {
+        --expressionDepth_;
+        diags_.report(cur().line, cur().col,
+                      "nesting too deep (maximum parser expression depth is 512)");
+        throw Abort("expression-depth");
+    }
+    struct ExpressionDepthGuard {
+        size_t& depth;
+        ~ExpressionDepthGuard() { --depth; }
+    } depthGuard{expressionDepth_};
     ast::Span sp = spanHere();
     const Token& t = cur();
 

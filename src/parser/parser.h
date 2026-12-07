@@ -129,6 +129,14 @@ private:
     const std::vector<Token>& toks_;
     size_t idx_ = 0;
 
+    // Keep adversarial source from exhausting the C++ call stack before HIR
+    // can apply its structural depth check.  The parser's recursive descent
+    // uses separate counters for expression and statement-block nesting so a
+    // deeply nested delimiter reports a normal frontend diagnostic.
+    static constexpr size_t kMaxNestingDepth = 512;
+    size_t expressionDepth_ = 0;
+    size_t blockDepth_ = 0;
+
     // M1 pipe/topic state. One entry per pipe body currently being parsed:
     // `topicUse_.back()` counts the `%` topic tokens seen in the innermost
     // body, so a body with none can be rewritten as an explicit call with an

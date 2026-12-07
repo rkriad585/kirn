@@ -717,10 +717,13 @@ by every language. "Foundational" phases are required by all later ones.
 
 ### Phase 1 — C FFI foundation (C-ABI dynamic loading)
 
-> **Status: COMPLETE (2026-11-03).** Kirn now supports explicit `use import c:module;`
+> **Status: COMPLETE (audited 2026-12-07).** Kirn now supports explicit `use import c:module;`
 > and `use from c:module import name;` imports, portable dynamic loading, typed sidecar
 > declarations, simple C-source signature discovery, scalar/string marshalling, compiler
-> diagnostics, and dedicated C FFI fixtures. Phase 2 owns handle/memory-lifetime hardening.
+> diagnostics, and dedicated C FFI fixtures. The full cross-language gate passed on this audit,
+> including C/C++/Rust/Go native linking, Python/Ruby runtime paths, callbacks, packed values,
+> bindgen, missing-symbol diagnostics, and the benchmark matrix. Phase 2 owns handle/memory-
+> lifetime hardening.
 
 **Goal:** import a plain C source file via `use import c:main;`, compile it to a shared lib at
 build/run time, and call its functions from KIRN with correct argument/return marshalling for

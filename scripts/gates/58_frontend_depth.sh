@@ -56,3 +56,24 @@ if [ "$large_rc" -eq 139 ] || [ "$large_rc" -eq 134 ] || [ "$large_rc" -eq 11 ];
     exit 1
 fi
 echo "PASS frontend input size: macro-free 100000-element input"
+
+cat > "$TMP/range.kn" <<'EOF'
+fn main() -> none { print(9223372036854775808); }
+EOF
+set +e
+range_output="$($CHECKER check "$TMP/range.kn" 2>&1)"
+range_rc=$?
+set -e
+if [ "$range_rc" -eq 139 ] || [ "$range_rc" -eq 134 ] || [ "$range_rc" -eq 11 ]; then
+    echo "FAIL integer literal range: checker crashed (rc=$range_rc)" >&2
+    exit 1
+fi
+case "$range_output" in
+    *"integer literal out of range for Int64"*) ;;
+    *)
+        echo "FAIL integer literal range: missing diagnostic" >&2
+        printf '%s\n' "$range_output" >&2
+        exit 1
+        ;;
+esac
+echo "PASS integer literal range: oversized Int64 literal rejected"

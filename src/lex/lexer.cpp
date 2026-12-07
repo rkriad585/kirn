@@ -1,6 +1,8 @@
 #include "lex/lexer.h"
 
+#include <charconv>
 #include <cctype>
+#include <limits>
 
 namespace kirn {
 
@@ -60,6 +62,31 @@ bool isKeyword(std::string_view ident) {
 }
 
 namespace {
+
+bool integerLiteralFitsInt64(const std::string& raw) {
+    std::string digits;
+    digits.reserve(raw.size());
+    for (char c : raw)
+        if (c != '_') digits.push_back(c);
+
+    int base = 10;
+    size_t prefix = 0;
+    if (digits.size() > 2 && digits[0] == '0') {
+        const char p = static_cast<char>(std::tolower(
+            static_cast<unsigned char>(digits[1])));
+        if (p == 'x' || p == 'o' || p == 'b') {
+            base = p == 'x' ? 16 : p == 'o' ? 8 : 2;
+            prefix = 2;
+        }
+    }
+    if (prefix == digits.size()) return false;
+    unsigned long long value = 0;
+    const auto result = std::from_chars(digits.data() + prefix,
+                                        digits.data() + digits.size(), value, base);
+    return result.ec == std::errc{} &&
+           result.ptr == digits.data() + digits.size() &&
+           value <= static_cast<unsigned long long>(std::numeric_limits<int64_t>::max());
+}
 
 constexpr std::string_view kOps3[] = {"<<=", ">>=", "..=", ".?.", "?" "?="};
 constexpr std::string_view kOps2[] = {
@@ -454,6 +481,9 @@ Token Lexer::scanNumber() {
                 diags_.report(line_, col_, "trailing '_' in numeric literal");
             if (pos_ < src_.size() && (isIdentStart(peek()) || isDec(peek())))
                 diags_.report(line_, col_, "invalid character in numeric literal");
+            if (!integerLiteralFitsInt64(t.text))
+                diags_.report(t.line, t.col,
+                              "integer literal out of range for Int64");
             t.kind = Tok::Int;
             return t;
         }
@@ -495,6 +525,9 @@ Token Lexer::scanNumber() {
     if (!isFloat && pos_ < src_.size() &&
         (isIdentStart(peek()) || (peek() == '.' && isDec(peek(1)))))
         diags_.report(line_, col_, "invalid suffix on numeric literal");
+    if (!isFloat && !integerLiteralFitsInt64(t.text))
+        diags_.report(t.line, t.col,
+                      "integer literal out of range for Int64");
 
     t.kind = isFloat ? Tok::Float : Tok::Int;
     return t;

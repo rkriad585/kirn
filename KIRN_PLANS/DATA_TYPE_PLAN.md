@@ -333,6 +333,15 @@ hex formatting, and little-endian byte round-tripping under both engines.
 
 Verification: full syntax gate passes (`160 passed, 0 failed, 0 hung`).
 
+### Update (2026-12-07) — Phase 1 Int64 literal boundary
+
+The lexer now validates every non-floating integer literal with `from_chars`
+after removing separators and radix prefixes. Values above `Int64::MAX` are
+rejected with a source diagnostic before HIR/MIR, the VM, or native codegen can
+reinterpret `strtoll` saturation differently. The regression is covered by
+`scripts/gates/58_frontend_depth.sh` alongside the parser-depth and large
+macro-free-input checks.
+
 ### Update (2026-12-07) — Phase 2 float and rational contract coverage
 
 Phase 2's implementation already contains the shared float method table and

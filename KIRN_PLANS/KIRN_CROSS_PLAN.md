@@ -1111,9 +1111,12 @@ print(kirn_factorial(5));   # 120
 
 ### Phase 7 — Rust support
 
-> **Status: COMPLETE (2026-11-03).** Added Rust module and embedded-block compilation with
+> **Status: COMPLETE for the C-ABI path (audited 2026-12-07).** Added Rust module and embedded-block compilation with
 > `rustc --crate-type cdylib`, `KIRN_RUSTC`, C-ABI symbol discovery for `#[no_mangle] pub extern
 > "C" fn`, and missing-symbol diagnostics that identify the required Rust export attributes.
+> Dynamic, embedded, and native-linked Rust fixtures pass. Rust panics are not converted to a
+> Kirn error handle by a generated `catch_unwind` wrapper; the current contract is Rust's
+> `extern "C"` abort-on-unwind boundary, so callers must not allow panics to cross it.
 
 **Goal:** `use import rust:main;` and `use rust { … }`.
 

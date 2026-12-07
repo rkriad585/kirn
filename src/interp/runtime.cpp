@@ -12640,7 +12640,17 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                          obj.k == VK::Str || obj.k == VK::BigInt ||
                          obj.k == VK::Rational || obj.k == VK::Complex ||
                          obj.k == VK::Decimal || obj.k == VK::Struct ||
-                         obj.k == VK::Heap;
+                         obj.k == VK::Heap || obj.k == VK::Tuple;
+    if (obj.k != VK::Result && (optionPayload || obj.k == VK::None)) {
+        if (name == "is_some") return bind({}, [](std::vector<Value>& a) { return Value::boolean(a[0].k != VK::None); });
+        if (name == "is_none") return bind({}, [](std::vector<Value>& a) { return Value::boolean(a[0].k == VK::None); });
+        if (name == "unwrap") return bind({}, [](std::vector<Value>& a) { if (a[0].k == VK::None) panicHere("unwrap on none value"); return a[0]; });
+        if (name == "unwrap_or_else") return bind({"f"}, [this](std::vector<Value>& a) { return a[0].k == VK::None ? callValue(a[1], {}, 0, 0) : a[0]; });
+        if (name == "map_or") return bind({"default", "f"}, [this](std::vector<Value>& a) { return a[0].k == VK::None ? a[1] : callValue(a[2], {a[0]}, 0, 0); });
+        if (name == "filter") return bind({"f"}, [this](std::vector<Value>& a) { return a[0].k == VK::None ? a[0] : (truthyValue(callValue(a[1], {a[0]}, 0, 0)) ? a[0] : Value::none()); });
+        if (name == "zip") return bind({"other"}, [](std::vector<Value>& a) { return (a[0].k == VK::None || a[1].k == VK::None) ? Value::none() : Value::tuple({a[0], a[1]}); });
+        if (name == "flatten") return bind({}, [](std::vector<Value>& a) { return a[0]; });
+    }
     if (optionPayload && (name == "map" || name == "and_then"))
         return bind({"f"}, [this](std::vector<Value>& a) -> Value {
             return callValue(a[1], {a[0]}, 0, 0);
@@ -12775,6 +12785,24 @@ Value Interpreter::memberRead(const Value& obj, const std::string& name,
                         return a[0].payload[0];
                     return a.size() > 1 ? a[1] : Value::none();
                 });
+            if (name == "unwrap_or_else") return bind({"f"}, [this](std::vector<Value>& a) {
+                return (a[0].variant == "ok" && !a[0].payload.empty()) ? a[0].payload[0] : callValue(a[1], {}, 0, 0);
+            });
+            if (name == "expect" || name == "expect_err") return bind({"msg"}, [name](std::vector<Value>& a) {
+                bool wantOk = name == "expect";
+                if ((a[0].variant == "ok") != wantOk) panicHere(toStr(a[1]));
+                return a[0].payload.empty() ? Value::none() : a[0].payload[0];
+            });
+            if (name == "map_err") return bind({"f"}, [this, isOk](std::vector<Value>& a) {
+                if (isOk) return a[0];
+                Value p = a[0].payload.empty() ? Value::none() : a[0].payload[0];
+                return Value::resultErr(callValue(a[1], {p}, 0, 0));
+            });
+            if (name == "or_else") return bind({"f"}, [this, isOk](std::vector<Value>& a) {
+                if (isOk) return a[0];
+                Value p = a[0].payload.empty() ? Value::none() : a[0].payload[0];
+                return callValue(a[1], {p}, 0, 0);
+            });
             if (name == "ok")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     if (a[0].variant == "ok" && !a[0].payload.empty())

@@ -2402,6 +2402,10 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
                 s.ret = argAt(recv, 0);
                 return s;
             }
+            if (name == "unwrap_or_else") { s.params.push_back(fnTy({}, argAt(recv, 0))); s.names.push_back("f"); s.ret = argAt(recv, 0); return s; }
+            if (name == "expect" || name == "expect_err") { s.params.push_back(strTy()); s.names.push_back("msg"); s.ret = name == "expect" ? argAt(recv, 0) : argAt(recv, 1); return s; }
+            if (name == "map_err") { s.params.push_back(fnTy({argAt(recv, 1)}, unkTy())); s.names.push_back("f"); s.ret = nominalWithArgs(TyK::Struct, "result", {argAt(recv, 0), unkTy()}); return s; }
+            if (name == "or_else") { s.params.push_back(fnTy({argAt(recv, 1)}, unkTy())); s.names.push_back("f"); s.ret = recv; return s; }
             if (name == "ok") {
                 s.ret = optTy(argAt(recv, 0));
                 return s;
@@ -2434,6 +2438,7 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
     }
 
     if (recv->is(TyK::Opt)) {
+        if (name == "is_some" || name == "is_none") { FuncSig s; s.ret = boolTy(); return s; }
         if (name == "unwrap") {
             FuncSig s;
             s.ret = argAt(recv, 0);
@@ -2453,6 +2458,11 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.ret = argAt(recv, 0);
             return s;
         }
+        if (name == "unwrap_or_else") { FuncSig s; s.params.push_back(fnTy({}, argAt(recv, 0))); s.names.push_back("f"); s.ret = argAt(recv, 0); return s; }
+        if (name == "map_or") { FuncSig s; s.params.push_back(argAt(recv, 0)); s.names.push_back("default"); s.params.push_back(fnTy({argAt(recv, 0)}, unkTy())); s.names.push_back("f"); s.ret = unkTy(); return s; }
+        if (name == "filter") { FuncSig s; s.params.push_back(fnTy({argAt(recv, 0)}, boolTy())); s.names.push_back("f"); s.ret = recv; return s; }
+        if (name == "zip") { FuncSig s; s.params.push_back(unkTy()); s.names.push_back("other"); s.ret = optTy(tupleTy({argAt(recv, 0), unkTy()})); return s; }
+        if (name == "flatten") { FuncSig s; s.ret = unkTy(); return s; }
         if (name == "ok_or") {
             FuncSig s;
             s.params.push_back(unkTy());

@@ -389,8 +389,8 @@ max while retaining exact limb-backed currency arithmetic.
 MPFR BigFloat constructor, precision, arithmetic, power, conversion, roots,
 exponentials, and high-precision comparison behavior.
 
-Verification: the fixture passes checker, tree, and VM execution. The full
-syntax gate is required to finalize the phase commit.
+Verification: the fixture and full syntax gate pass (`164 passed, 0 failed,
+0 hung`); checker, tree, and VM execution agree.
 
 ### Update (2026-12-07) — Phase 6 byte-buffer contract
 
@@ -415,6 +415,18 @@ helpers alongside UTF-8 code-point behavior and existing search/split APIs.
 
 Verification: the fixture passes checker, tree, and VM execution. The full
 syntax gate is required to finalize the phase commit.
+
+### Update (2026-12-07) — Phase 8 Option/Result combinator contract
+
+The existing direct-value Option representation and tagged `VK::Result` now
+cover the missing combinator surface needed by the plan: `is_some`/`is_none`,
+`unwrap_or_else`, `map_or`, `filter`, `zip`, `flatten`, `expect`,
+`expect_err`, `map_err`, and `or_else`, in addition to the existing map,
+and-then, ok/err, unwrap, and context methods. `tests/syntax/datatype8_ok.kn`
+locks success, absence, error, and fallback behavior.
+
+Verification: the fixture and full syntax gate pass (`167 passed, 0 failed,
+0 hung`); checker, tree, and VM execution agree.
 
 ---
 

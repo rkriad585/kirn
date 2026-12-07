@@ -1,0 +1,23 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 8: Option and Result combinators.
+    some: Int? = 7;
+    missing: Int? = none;
+    assert_eq(some.is_some(), true);
+    assert_eq(missing.is_none(), true);
+    assert_eq(some.map(fn (x) { return x * 2; }), 14);
+    assert_eq(missing.map(fn (x) { return x * 2; }), none);
+    assert_eq(missing.unwrap_or_else(fn () { return 9; }), 9);
+    assert_eq(some.map_or(0, fn (x) { return x + 1; }), 8);
+    assert_eq(some.filter(fn (x) { return x > 5; }), 7);
+    assert_eq(some.filter(fn (x) { return x > 9; }), none);
+    assert_eq(some.zip(3).unwrap(), (7, 3));
+
+    okv: result[Int, Str] = ok(4);
+    errv: result[Int, Str] = err("bad");
+    assert_eq(okv.expect("missing"), 4);
+    assert_eq(errv.expect_err("wanted error"), "bad");
+    assert_eq(errv.unwrap_or_else(fn () { return 11; }), 11);
+    assert_eq(okv.map_err(fn (e) { return e + "!"; }).unwrap(), 4);
+    assert_eq(errv.map_err(fn (e) { return e + "!"; }).unwrap_err(), "bad!");
+    assert_eq(errv.or_else(fn (_) { return ok(8); }).unwrap(), 8);
+}

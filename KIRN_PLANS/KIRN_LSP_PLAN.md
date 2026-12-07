@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 53. Gates 12-53 pass, and the full-corpus audit remains green.
+- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 54. Gates 12-54 pass, and the full-corpus audit remains green.
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -2042,8 +2042,8 @@ Each addition is minimal, well-scoped, and justified by the feature it enables.
 
 The implementation has completed the next navigation-hardening work unit:
 
-- Completed through post-phase gate 53. Gates `12_lsp.sh` through
-  `53_lsp_import_signature_identity.sh` pass; gates 17, 18, 49, 50, 51, and 52 were rerun as
+- Completed through post-phase gate 54. Gates `12_lsp.sh` through
+  `54_lsp_import_semantic_identity.sh` pass; gates 31, 36, 51, 52, and 53 were rerun as
   regressions.
 - The corpus rosetta gate reports 165 files matching `kirncheck` diagnostics.
 - The latest work unit preserves symbol identity for `from alpha import ping`:
@@ -2068,6 +2068,9 @@ The implementation has completed the next navigation-hardening work unit:
 - Signature help now resolves both module aliases and direct imported aliases,
   displaying the imported function's typed parameters, return type, and active
   argument index.
+- Semantic tokens now explicitly classify direct imported aliases as functions,
+  preserving function identity even when the checker has no local declaration
+  for the alias; qualified imported members retain their function token kind.
 - The completed commit is recorded in the repository history for this work unit.
 - Unrelated pre-existing untracked files were left untouched:
   `.kirn-ffi-cache/`, `data.txt`, and `json_writer_reader_phase.kn.tmp`.

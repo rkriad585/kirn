@@ -1166,6 +1166,20 @@ struct SemanticToken { int line; int col; int length; int type; int modifiers; }
 std::string checkerSemanticTokenData(const std::string& uri, const std::string& source) {
     kirn::DiagEngine diags; std::unique_ptr<kirn::sema::Checker> checker;
     kirn::driver::frontEnd(uri, source, diags, checker);
+    std::set<std::string> importedFunctions;
+    {
+        kirn::DiagEngine importDiags;
+        auto importTokens = kirn::Lexer(source, uri, importDiags).lexAll();
+        auto importBody = kirn::Parser(importTokens, importDiags).parseProgram();
+        for (const auto& stmt : importBody) {
+            if (!stmt) continue;
+            if (stmt->fromImport) {
+                for (const auto& item : stmt->importItems)
+                    importedFunctions.insert(item.alias.empty() ? item.name : item.alias);
+            } else if (!stmt->moduleName.empty()) {
+            }
+        }
+    }
     kirn::DiagEngine lexDiags;
     auto tokens = kirn::Lexer(source, uri, lexDiags).lexAll();
     std::map<std::pair<uint32_t, uint32_t>, kirn::sema::Checker::ResolvedIdent> resolved;
@@ -1189,6 +1203,8 @@ std::string checkerSemanticTokenData(const std::string& uri, const std::string& 
             }
             if (type != 0) {
                 // resolved checker data is authoritative
+            } else if (importedFunctions.count(token.text)) {
+                type = 1;
             } else if (!token.text.empty() && std::isupper(static_cast<unsigned char>(token.text.front()))) {
                 type = 2;
             }

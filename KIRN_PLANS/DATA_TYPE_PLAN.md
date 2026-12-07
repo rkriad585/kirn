@@ -1053,12 +1053,13 @@ The `pat.time` and `pat.datetime` modules now provide the phase surface: wall
 clock and monotonic time, UTC/local breakdown and formatting, validated Date
 calendar arithmetic, DateTime epoch conversion and formatting, and nanosecond
 Duration values with seconds, milliseconds, minutes, hours, addition, and
-subtraction. `tests/syntax/datatype13_ok.kn` exercises the cross-module
+subtraction. `stdlib/pat/datetime_test.kn` exercises the cross-module
 contract, leap-day arithmetic, epoch conversion, formatting, fractional
-duration minutes, and monotonic clock access.
+duration minutes, and duration unit accessors; `stdlib/pat/time_test.kn` covers
+wall and monotonic clock access.
 
-Verification: the phase fixture passes checker, tree, and VM execution. The
-full syntax gate is required to finalize the phase commit.
+Verification: the stdlib tests pass checker, tree, and VM execution. The full
+syntax and stdlib gates are required to finalize the phase commit.
 
 ---
 

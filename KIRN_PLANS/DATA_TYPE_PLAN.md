@@ -1118,6 +1118,17 @@ fn main() {
 
 _Dependencies:_ Phase 8/9. This powers tooling, serialization, and generic debugging.
 
+### Update (2026-12-07) — Phase 14 reflection contract
+
+The existing structural `reflect` surface is covered as a data-type contract:
+`type_info` exposes machine-readable kind/name/field/variant metadata,
+`field_names` and `kind_of` provide stable structural queries, and
+`deep_equal` handles independently constructed values. The fixture also
+verifies enum metadata and generic-friendly field type strings.
+
+Verification: `tests/syntax/datatype14_ok.kn` passes checker, tree, and VM;
+the full syntax gate is required to finalize the phase commit.
+
 ---
 
 ### Phase 15

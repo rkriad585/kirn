@@ -1,0 +1,24 @@
+import reflect;
+
+struct Money {
+    cents: Int;
+    fn label(self) -> Str { return "money"; }
+}
+
+enum Maybe { Some(value: Int); None; }
+
+fn main() -> none {
+    m = Money(cents: 1234);
+    info = reflect.type_info(m);
+    assert_eq(info["kind"], "struct");
+    assert_eq(info["name"], "Money");
+    assert_eq(info["fields"]["cents"], "int");
+    assert_eq(reflect.field_names(m), ["cents"]);
+    assert(reflect.deep_equal(m, Money(cents: 1234)));
+
+    e = Maybe.Some(value: 7);
+    einfo = reflect.type_info(e);
+    assert_eq(einfo["kind"], "enum");
+    assert_eq(einfo["variants"][0], "Some");
+    assert_eq(reflect.kind_of([1, 2]), "list");
+}

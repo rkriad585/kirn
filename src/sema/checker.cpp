@@ -641,8 +641,10 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("ToUpper", {charTy()}, {"c"}, strTy(), false, 1);
     makeBuiltinFunc("ToLower", {charTy()}, {"c"}, strTy(), false, 1);
     makeBuiltinFunc("BitLength", {unkTy()}, {"x"}, intTy(), false, 1);
+    makeBuiltinFunc("bit_length", {unkTy()}, {"x"}, intTy(), false, 1);
     makeBuiltinFunc("__BitLength", {unkTy()}, {"x"}, intTy(), false, 1);
     makeBuiltinFunc("BitCount", {unkTy()}, {"x"}, intTy(), false, 1);
+    makeBuiltinFunc("bit_count", {unkTy()}, {"x"}, intTy(), false, 1);
     makeBuiltinFunc("__BitCount", {unkTy()}, {"x"}, intTy(), false, 1);
     makeBuiltinFunc("assert", {boolTy()}, {"cond"}, noneTy(), false, 1);
     makeBuiltinFunc("assert_eq", {unkTy(), unkTy()}, {"a", "b"}, noneTy(),
@@ -718,10 +720,13 @@ void Checker::predeclareBuiltins() {
     makeBuiltinFunc("PowMod", {unkTy(), unkTy(), unkTy()}, {"b", "e", "m"}, unkTy(), false, 1);
     makeBuiltinFunc("__PowMod", {unkTy(), unkTy(), unkTy()}, {"b", "e", "m"}, unkTy(), false, 1);
     makeBuiltinFunc("ToBytes", {unkTy(), intTy(), strTy()}, {"x", "len", "endian"}, unkTy(), false, 2);
+    makeBuiltinFunc("to_bytes", {unkTy(), intTy(), strTy()}, {"x", "len", "endian"}, unkTy(), false, 2);
     makeBuiltinFunc("__ToBytes", {unkTy(), intTy(), strTy()}, {"x", "len", "endian"}, unkTy(), false, 2);
     makeBuiltinFunc("FromBytes", {unkTy()}, {"b"}, unkTy(), false, 1);
+    makeBuiltinFunc("from_bytes", {unkTy()}, {"b"}, unkTy(), false, 1);
     makeBuiltinFunc("__FromBytes", {unkTy()}, {"b"}, unkTy(), false, 1);
     makeBuiltinFunc("HexDigits", {unkTy(), intTy()}, {"x", "n"}, strTy(), false, 2);
+    makeBuiltinFunc("hex_digits", {unkTy(), intTy()}, {"x", "n"}, strTy(), false, 2);
     makeBuiltinFunc("__HexDigits", {unkTy(), intTy()}, {"x", "n"}, strTy(), false, 2);
     makeBuiltinFunc("ToString", {unkTy()}, {"x"}, strTy(), false, 1);
     makeBuiltinFunc("__ToString", {unkTy()}, {"x"}, strTy(), false, 1);

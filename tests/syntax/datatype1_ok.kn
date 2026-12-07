@@ -1,0 +1,17 @@
+# DATA_TYPE_PLAN Phase 1: uniform integer methods and free helpers.
+fn main() -> none {
+    a: i32 = 2_000_000_000;
+    assert_eq(a.checked_add(1_000_000_000), none);
+    c: u8 = 255;
+    assert_eq(c.count_ones(), 8);
+    assert_eq(c.bits(), 8);
+    assert_eq((-7).div_euclid(3), -3);
+    assert_eq((-7).rem_euclid(3), 2);
+    assert_eq(8.next_power_of_two(), 8);
+    assert_eq(9.next_power_of_two(), 16);
+    assert_eq(bit_length(255), 8);
+    assert_eq(bit_count(255), 8);
+    assert_eq(hex_digits(255, 4), "00ff");
+    raw = to_bytes(258, 2, "little");
+    assert_eq(from_bytes(raw), 258);
+}

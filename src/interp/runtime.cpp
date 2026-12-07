@@ -3922,6 +3922,8 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         b.k = VK::Bytes;
         return b;
     });
+    globals_->vars["hex_digits"] = globals_->vars["HexDigits"];
+    globals_->vars["to_bytes"] = globals_->vars["ToBytes"];
     globals_->vars["FromBytes"] = biFn({"b"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k != VK::Bytes && a[0].k != VK::Str)
             panicHere("from_bytes: expected bytes");
@@ -3969,6 +3971,7 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         v.limbs = std::make_shared<std::vector<uint64_t>>(std::move(limbs));
         return v;
     });
+    globals_->vars["from_bytes"] = globals_->vars["FromBytes"];
     // M7: bytes / bytearray / memoryview construction + hex helpers.
     globals_->vars["bytes"] = globals_->vars["__Bytes"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         if (a.empty() || a[0].k == VK::None) {
@@ -4748,6 +4751,8 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         while (u) { c += (u & 1); u >>= 1; }
         return Value::integer(c);
     });
+    globals_->vars["bit_length"] = globals_->vars["BitLength"];
+    globals_->vars["bit_count"] = globals_->vars["BitCount"];
     globals_->vars["IsPrime"] = biFn({"n"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k == VK::Int) {
             int64_t n = a[0].i;

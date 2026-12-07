@@ -318,6 +318,21 @@ stable type and representation names for the core literal forms.
 Verification: the fixture passes checker, tree, and VM execution; the complete
 syntax gate passes (`159 passed, 0 failed, 0 hung`).
 
+### Update (2026-12-07) — Phase 1 integer helper spellings
+
+Phase 1's width-aware integer method family was already present in the
+checker/runtime (`checked_*`, wrapping/saturating arithmetic, Euclidean
+division, bit counts, rotations, and width-derived bounds). The missing plan
+surface was the lowercase free-helper spelling: `bit_length`, `bit_count`,
+`hex_digits`, `to_bytes`, and `from_bytes` now alias the existing numeric
+implementations without duplicating their conversion logic.
+
+`tests/syntax/datatype1_ok.kn` covers annotated `i32`/`u8` receivers, overflow
+to `none`, Euclidean negative operands, power-of-two helpers, bit helpers,
+hex formatting, and little-endian byte round-tripping under both engines.
+
+Verification: full syntax gate passes (`160 passed, 0 failed, 0 hung`).
+
 ---
 
 ### Phase 1

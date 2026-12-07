@@ -1176,10 +1176,11 @@ print(kirn_rust_add(40, 2));   # 42
 
 ### Phase 8 — Go support (compiled C-ABI + subprocess modes)
 
-> **Status: COMPLETE (2026-11-03).** Added Go `c-shared` compilation through `KIRN_GO`,
+> **Status: COMPLETE (audited 2026-12-07).** Added Go `c-shared` compilation through `KIRN_GO`,
 > `//export` C-ABI symbol discovery, embedded Go blocks, and `@[subprocess(go)]` sidecar bindings that
 > build/run a standalone Go executable through `os.execv`. Go source-content hashing prevents
-> stale compiled artifacts.
+> stale compiled artifacts. The audit verified compiled and embedded Go calls (42), native-linked
+> Go (42), and the deliberate multi-guest collision diagnostic `KIRN-FFI-E0410`.
 
 **Goal:** `use import go:main;` and `use go { … }`. Go cannot be embedded the way C/Rust can, so we
 offer two modes.

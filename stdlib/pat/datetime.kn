@@ -111,6 +111,14 @@ pub struct DateTime {
     fn date(self) -> Date { return Date(year: self.year, month: self.month, day: self.day); }
     fn date_iso(self) -> Str { return self.date().iso(); }
     fn time_iso(self) -> Str { return pad2(self.hour) + ":" + pad2(self.min) + ":" + pad2(self.sec); }
+    fn format(self, fmt: Str) -> Str {
+        var out = fmt.replace("%Y", Str(self.year));
+        out = out.replace("%m", pad2(self.month));
+        out = out.replace("%d", pad2(self.day));
+        out = out.replace("%H", pad2(self.hour));
+        out = out.replace("%M", pad2(self.min));
+        return out.replace("%S", pad2(self.sec));
+    }
     fn iso(self) -> Str {
         out = self.date_iso() + "T" + self.time_iso();
         if self.tz_min == 0 { return out + "Z"; }
@@ -151,6 +159,10 @@ pub struct Duration {
     fn as_secs(self) -> Int { return self.secs; }
     fn as_millis(self) -> Int { return self.secs * 1000 + self.nanos // 1000000; }
     fn as_nanos(self) -> Int { return self.secs * 1000000000 + self.nanos; }
+    fn seconds(self) -> Int { return self.as_secs(); }
+    fn milliseconds(self) -> Int { return self.as_millis(); }
+    fn minutes(self) -> Float { return Float(self.as_millis()) / 60000.0; }
+    fn hours(self) -> Float { return Float(self.as_millis()) / 3600000.0; }
     fn add(self, other: Duration) -> Duration {
         total = self.as_nanos() + other.as_nanos();
         return Duration(secs: total // 1000000000, nanos: total % 1000000000);

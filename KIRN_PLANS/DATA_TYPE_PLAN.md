@@ -333,6 +333,20 @@ hex formatting, and little-endian byte round-tripping under both engines.
 
 Verification: full syntax gate passes (`160 passed, 0 failed, 0 hung`).
 
+### Update (2026-12-07) — Phase 2 float and rational contract coverage
+
+Phase 2's implementation already contains the shared float method table and
+exact normalized rational representation. `tests/syntax/datatype2_ok.kn` now
+locks that contract with floor/ceil/round/trunc/fract, roots and predicates,
+NaN/Infinity handling, degree/radian and sign conversion, rational
+normalization, exact arithmetic, and rational conversion methods.
+
+Floating-point comparisons that are mathematically zero use an explicit
+tolerance in the fixture; rational assertions remain exact through numerator
+and denominator inspection. Both tree and VM execution pass.
+
+Verification: full syntax gate passes (`161 passed, 0 failed, 0 hung`).
+
 ---
 
 ### Phase 1

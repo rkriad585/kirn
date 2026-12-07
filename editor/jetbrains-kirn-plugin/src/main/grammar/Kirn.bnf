@@ -1,0 +1,18 @@
+{
+  parserClass="kirn.lang.parser.KirnParser"
+  extends="com.intellij.extapi.psi.ASTWrapperPsiElement"
+  psiPackage="kirn.lang.psi"
+  elementTypeHolderClass="kirn.lang.psi.KirnTypes"
+  tokenTypeClass="kirn.lang.psi.KirnTokenType"
+  psiImplUtilClass="kirn.lang.psi.impl.KirnPsiImplUtil"
+  tokens=[COMMENT='regexp:#[^\\r\\n]*' STRING='regexp:\"[^\"\\n]*\"' NUMBER='regexp:[0-9_]+' IDENTIFIER='regexp:[A-Za-z_][A-Za-z0-9_]*' FN='fn' VAR='var' IF='if' ELSE='else' RETURN='return']
+}
+
+kirn ::= item*
+item ::= function | declaration | statement
+function ::= FN IDENTIFIER parameter_list block
+declaration ::= VAR IDENTIFIER ("=" expression)? ";"
+statement ::= RETURN expression? ";" | expression ";"
+parameter_list ::= "(" (IDENTIFIER ("," IDENTIFIER)*)? ")"
+block ::= "{" item* "}"
+expression ::= IDENTIFIER | NUMBER | STRING

@@ -1,0 +1,10 @@
+<idea-plugin>
+  <id>dev.kirn.intellij</id>
+  <name>Kirn</name>
+  <vendor email="hello@kirn-lang.org" url="https://github.com/rkriad585/kirn">Kirn</vendor>
+  <description>Language support for the Kirn programming language.</description>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <fileTypeFactory implementation="kirn.lang.KirnFileTypeFactory"/>
+  </extensions>
+</idea-plugin>

@@ -106,6 +106,19 @@ types; arbitrary PascalCase user identifiers are not classified as types. Node
 syntax, settings JSON, focused type-boundary behavior, and diff checks pass.
 Phase 5 is ready for its own commit before the JetBrains phase.
 
+### Update (2026-12-07) — JetBrains Phase 6 Stage A checkpoint
+
+The zero-code JetBrains TextMate bundle is complete under
+`editor/jetbrains/`, reusing the canonical `source.kirn` scopes, `.kn` file
+association, comments, strings, numbers, operators, keywords, and known type
+names. The Grammar-Kit project has also been started under
+`editor/jetbrains-kirn-plugin/` with Gradle metadata, `Kirn.bnf`,
+`KirnLexer.flex`, plugin metadata, and a native file-type registration.
+Generated parser/PSI sources are intentionally not marked complete yet: this
+workspace has no Gradle/Grammar-Kit toolchain available to produce and test
+them. Stage A and the Stage B source inputs are committed as a checkpoint;
+the full Grammar-Kit stage remains open.
+
 ---
 
 ## 0. Executive summary

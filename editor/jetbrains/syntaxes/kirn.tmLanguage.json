@@ -1,0 +1,25 @@
+{
+  "name": "Kirn",
+  "scopeName": "source.kirn",
+  "fileTypes": ["kn"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": { "match": "#.*$", "name": "comment.line.number-sign.kirn" },
+    "strings": { "patterns": [
+      { "begin": "\\b[rbcf]\"", "end": "\"", "name": "string.quoted.double.kirn", "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.kirn" }] },
+      { "begin": "\"", "end": "\"", "name": "string.quoted.double.kirn", "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.kirn" }] },
+      { "begin": "'", "end": "'", "name": "string.quoted.single.kirn", "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.kirn" }] }
+    ]},
+    "numbers": { "match": "\\b(?:0[xX][0-9A-Fa-f_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(?:\\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?)\\b", "name": "constant.numeric.kirn" },
+    "keywords": { "match": "\\b(?:fn|var|if|elif|else|while|for|in|return|break|continue|match|case|struct|enum|trait|impl|import|export|pub|defer|spawn|chan|select|try|raise|catch|unsafe|extern|new|box|self|async|await|Self|and|or|not|is|as|true|false|None|none|pass|class|interface|record|implements|extends|dynamic|del|pr|local|global|temp|bucket|mut|immut|signed|unsigned)\\b", "name": "keyword.control.kirn" },
+    "types": { "match": "\\b(?:Int|UInt|Float|UFloat|Bool|Str|String|Char|BigInt|Rational|Decimal|Complex|ISize|USize|list|dict|set|tuple|option|result|any|dynamic)\\b", "name": "storage.type.kirn" },
+    "operators": { "match": "(?:<<=|>>=|\\.\\.=|\\.\\?\\.|\\*\\*|//|==|!=|<=|>=|<<|>>|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|->|<-|\\.\\.|=>|\\+|-|\\*|/|%|&|\\||\\^|~|<|>|=|\\?|@|\\(|\\)|\\[|\\]|\\{|\\}|,|:|\\.|;)", "name": "keyword.operator.kirn" }
+  }
+}

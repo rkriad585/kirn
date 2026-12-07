@@ -1260,9 +1260,10 @@ c-shared lib.
 
 ### Phase 9 — `os.exec` / subprocess + pipe API (foundation for script modes)
 
-> **Status: COMPLETE (2026-11-03).** Added argv-safe `os.execv(argv, stdin, timeout)` with
+> **Status: COMPLETE (audited 2026-12-07).** Added argv-safe `os.execv(argv, stdin, timeout)` with
 > structured `{code, stdout, stderr, timed_out}` results, POSIX/Windows process launching through
-> the existing platform abstraction, stdin piping, and timeout termination coverage.
+> the existing platform abstraction, stdin piping, and timeout termination coverage. The audit
+> executed `examples/92_os_exec.kn` and `stdlib/pat/os_exec_test.kn` successfully.
 
 **Goal:** expose a first-class, safe subprocess API in KIRN so the Python/Ruby/Go-as-script paths
 and the fallback story share a common mechanism.

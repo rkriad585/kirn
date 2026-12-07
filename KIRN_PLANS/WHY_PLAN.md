@@ -408,7 +408,7 @@ project, `kirn doc` renders it; `kirn list online` lists it.
 
 ---
 
-## Phase WHY-6 — Collection Ergonomics (Python/Go readability)
+## Phase WHY-6 — Collection Ergonomics (Python/Go readability) — **[COMPLETE]**
 
 **Why:** dict/set/list ergonomics are where Python (comprehensions, `.items()`, unpacking) and Go
 (struct/literal simplicity) win daily readability.
@@ -439,6 +439,11 @@ fn main() -> none {
 
 - Pure sugar → desuggars to existing AST/VM (principle 5). Reuses `iterateSeq` and `CompClause`.
 - Readability win (principle 4): `sum(x for x in xs if x > 0)` beats a loop.
+
+> **Status/audit (2026-12-07): COMPLETE.** Dict tuple iteration, comprehensions, list/set/dict
+> splats, optional collection chaining, and collection helpers are implemented through the shared
+> AST/VM paths. Evidence: `tests/syntax/collections_ok.kn` and `tests/vm_parity/collections.kn`
+> check successfully; the syntax gate confirms tree/VM parity for collection fixtures.
 
 **Exit criteria:** `examples/39_collections.kn` uses dict iteration, splice, and a comprehension;
 tests green.

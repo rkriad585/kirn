@@ -8,6 +8,10 @@
 
 namespace kirn {
 
+inline bool isUnicodeScalar(char32_t cp) {
+    return cp <= 0x10FFFF && !(cp >= 0xD800 && cp <= 0xDFFF);
+}
+
 // Decodes lexer escape sequences (\n \t \r \\ \' \" \0 \xHH \u{HEX}).
 inline std::string decodeEscapes(const std::string& in) {
     std::string out;
@@ -59,14 +63,28 @@ inline std::string decodeEscapes(const std::string& in) {
 inline char32_t decodeCharText(const std::string& in) {
     std::string d = decodeEscapes(in);
     if (d.empty()) return '?';
-    unsigned char b0 = (unsigned char)d[0];
+    const unsigned char b0 = (unsigned char)d[0];
     if (b0 < 0x80) return b0;
-    if ((b0 & 0xE0) == 0xC0 && d.size() >= 2)
-        return ((b0 & 0x1Fu) << 6) | (((unsigned char)d[1]) & 0x3Fu);
-    if ((b0 & 0xF0) == 0xE0 && d.size() >= 3)
-        return ((b0 & 0x0Fu) << 12) | ((((unsigned char)d[1]) & 0x3Fu) << 6) |
-               (((unsigned char)d[2]) & 0x3Fu);
-    return b0;
+    auto continuation = [&](size_t i) {
+        return i < d.size() && (((unsigned char)d[i] & 0xC0) == 0x80);
+    };
+    char32_t cp = 0;
+    if (b0 >= 0xC2 && b0 <= 0xDF && continuation(1)) {
+        cp = ((b0 & 0x1Fu) << 6) | ((unsigned char)d[1] & 0x3Fu);
+    } else if (b0 >= 0xE0 && b0 <= 0xEF && continuation(1) && continuation(2) &&
+               !(b0 == 0xE0 && (unsigned char)d[1] < 0xA0) &&
+               !(b0 == 0xED && (unsigned char)d[1] >= 0xA0)) {
+        cp = ((b0 & 0x0Fu) << 12) | (((unsigned char)d[1] & 0x3Fu) << 6) |
+             ((unsigned char)d[2] & 0x3Fu);
+    } else if (b0 >= 0xF0 && b0 <= 0xF4 && continuation(1) && continuation(2) &&
+               continuation(3) && !(b0 == 0xF0 && (unsigned char)d[1] < 0x90) &&
+               !(b0 == 0xF4 && (unsigned char)d[1] > 0x8F)) {
+        cp = ((b0 & 0x07) << 18) | (((unsigned char)d[1] & 0x3F) << 12) |
+             (((unsigned char)d[2] & 0x3F) << 6) | ((unsigned char)d[3] & 0x3F);
+    } else {
+        return 0xFFFD;
+    }
+    return isUnicodeScalar(cp) ? cp : 0xFFFD;
 }
 
 } // namespace kirn

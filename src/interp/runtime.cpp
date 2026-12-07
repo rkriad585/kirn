@@ -1624,6 +1624,7 @@ std::string toStr(const Value& v) {
             // warnings from wctomb).
             std::string s;
             uint32_t cp = (uint32_t)v.ch;
+            if (!kirn::isUnicodeScalar(v.ch)) cp = 0xFFFD;
             if (cp < 0x80) {
                 s.push_back((char)cp);
             } else if (cp < 0x800) {
@@ -3793,7 +3794,7 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     });
     globals_->vars["Chr"] = biFn({"n"}, [](std::vector<Value>& a) -> Value {
         int64_t n = a[0].k == VK::Int ? a[0].i : 0;
-        if (n < 0 || n > 0x10FFFF || (n >= 0xD800 && n <= 0xDFFF))
+        if (!kirn::isUnicodeScalar((char32_t)n))
             panicHere("chr() argument is not a Unicode scalar value");
         return Value::chr((char32_t)n);
     });
@@ -4187,7 +4188,7 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
     globals_->vars["Bytes"] = globals_->vars["bytes"];
     globals_->vars["Char"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         if (a[0].k == VK::Char) return a[0];
-        if (a[0].k == VK::Int && a[0].i >= 0 && a[0].i <= 0x10ffff)
+        if (a[0].k == VK::Int && kirn::isUnicodeScalar((char32_t)a[0].i))
             return Value::chr((char32_t)a[0].i);
         if (a[0].k == VK::Str && !a[0].s.empty())
             return Value::chr((unsigned char)a[0].s[0]);

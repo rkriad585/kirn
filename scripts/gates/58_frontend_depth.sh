@@ -165,3 +165,25 @@ case "$shift_output" in
         ;;
 esac
 echo "PASS BigInt shift bound: excessive allocation rejected"
+
+cat > "$TMP/char_scalar.kn" <<'EOF'
+fn main() -> none { print(Char(55296)); }
+EOF
+set +e
+char_output="$(timeout 10 "$ROOT/build/kirnrun" --no-vm "$TMP/char_scalar.kn" 2>&1)"
+char_rc=$?
+set -e
+if [ "$char_rc" -eq 139 ] || [ "$char_rc" -eq 134 ] || [ "$char_rc" -eq 11 ] || [ "$char_rc" -eq 124 ]; then
+    echo "FAIL Unicode scalar boundary: crashed or timed out (rc=$char_rc)" >&2
+    printf '%s\n' "$char_output" >&2
+    exit 1
+fi
+case "$char_output" in
+    *"Char(): expected a Unicode scalar or non-empty string"*) ;;
+    *)
+        echo "FAIL Unicode scalar boundary: surrogate was accepted" >&2
+        printf '%s\n' "$char_output" >&2
+        exit 1
+        ;;
+esac
+echo "PASS Unicode scalar boundary: surrogate rejected"

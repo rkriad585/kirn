@@ -96,6 +96,13 @@ The parser now bounds recursive expression and block descent at 512 levels and e
 `scripts/gates/58_frontend_depth.sh` generates a 600-level regression fixture and verifies the
 checker reports the diagnostic without crashing; the existing syntax gate remains green.
 
+### Update (2026-12-07) — Unicode scalar safety
+
+Character construction and literal decoding now reject surrogate code points, overlong UTF-8,
+truncated continuation sequences, and values above U+10FFFF. Invalid internal character values
+are rendered as U+FFFD rather than emitting malformed UTF-8. The frontend hardening gate covers
+the surrogate boundary through `Char(55296)`.
+
 ### Update (2026-12-07) — runtime call-depth safety
 
 `CallFrameGuard` now bounds user-function and lambda recursion at 512 frames and

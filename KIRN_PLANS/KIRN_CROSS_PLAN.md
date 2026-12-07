@@ -876,10 +876,11 @@ drop(h);                                   # finalizer runs exactly once
 
 ### Phase 3 — Real `extern fn` dynamic binding (replace hardcoded printf/strlen)
 
-> **Status: COMPLETE (2026-11-03).** Added `@[extern("library", "symbol")]` binding for
+> **Status: COMPLETE (audited 2026-12-07).** Added `@[extern("library", "symbol")]` binding for
 > explicitly imported C modules, with typed FFI shims installed at declaration collection time;
 > unresolved libraries and symbols fail during binding, while the existing `printf`/`strlen`
-> fallbacks remain available.
+> fallbacks remain available. The audit reproduced bind-time `KIRN-FFI-E0007` for a missing
+> symbol and successfully ran the legacy `examples/24_ffi_unsafe.kn` path.
 
 **Goal:** make `extern fn f(...) -> T;` genuinely bind to an arbitrary dynamically-loaded C
 symbol (not only the two hardcoded builtins), while keeping the existing `printf`/`strlen`

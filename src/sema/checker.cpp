@@ -3026,6 +3026,20 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
             s.params.push_back(intTy()); s.names.push_back("x");
             s.ret = intTy(); s.required = 1; return s;
         }
+        if (name == "startswith" || name == "endswith" || name == "find" || name == "index") {
+            s.params.push_back(bytesTy()); s.names.push_back("sub");
+            s.ret = (name == "startswith" || name == "endswith") ? boolTy() : intTy();
+            s.required = 1; return s;
+        }
+        if (name == "split") {
+            s.params.push_back(bytesTy()); s.names.push_back("sep");
+            s.ret = listTy(bytesTy()); s.required = 1; return s;
+        }
+        if (name == "join") {
+            s.params.push_back(listTy(bytesTy())); s.names.push_back("parts");
+            s.ret = bytesTy(); s.required = 1; return s;
+        }
+        if (name == "reverse") { s.ret = recv; return s; }
         if (name == "to_list" || name == "tolist") {
             s.ret = listTy(intTy()); return s;
         }
@@ -3042,6 +3056,15 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
         if (mut && (name == "pop" || name == "pop_back")) {
             s.ret = intTy(); return s;
         }
+        if (mut && name == "insert") {
+            s.params.push_back(intTy()); s.names.push_back("index");
+            s.params.push_back(intTy()); s.names.push_back("x");
+            s.ret = noneTy(); s.required = 2; return s;
+        }
+        if (mut && name == "remove") {
+            s.params.push_back(intTy()); s.names.push_back("x");
+            s.ret = noneTy(); s.required = 1; return s;
+        }
         return std::nullopt;
     }
 
@@ -3057,6 +3080,10 @@ std::optional<FuncSig> Checker::methodLookup(const TyP& recv,
         }
         if (name == "to_str" || name == "to_string") {
             FuncSig s; s.ret = strTy(); return s;
+        }
+        if (name == "encode") {
+            FuncSig s; s.params.push_back(strTy()); s.names.push_back("encoding");
+            s.ret = bytesTy(); s.required = 0; return s;
         }
         if (name == "split") {
             FuncSig s;

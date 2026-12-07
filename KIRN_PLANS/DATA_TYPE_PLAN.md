@@ -392,6 +392,18 @@ exponentials, and high-precision comparison behavior.
 Verification: the fixture passes checker, tree, and VM execution. The full
 syntax gate is required to finalize the phase commit.
 
+### Update (2026-12-07) — Phase 6 byte-buffer contract
+
+The existing immutable `Bytes`, mutable `ByteArray`, and zero-copy `memoryview`
+value model was completed with the remaining planned buffer operations:
+UTF-8 string encoding, prefix/suffix checks, subsequence find/index, split and
+join, reverse, and bytearray insert/remove mutation. `tests/syntax/datatype6_ok.kn`
+locks immutable byte operations, hex decoding, mutable edits, and view writes
+flowing back to the source bytearray.
+
+Verification: the fixture passes checker, tree, and VM execution. The full
+syntax gate is required to finalize the phase commit.
+
 ---
 
 ### Phase 1

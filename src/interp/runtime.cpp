@@ -14343,6 +14343,52 @@ return Value::none();
                         if ((int64_t)c == needle) ++n;
                     return Value::integer(n);
                 });
+            if (name == "startswith" || name == "endswith")
+                return bind({"sub"}, [name](std::vector<Value>& a) -> Value {
+                    std::string x = bytesData(a[0]), y = bytesData(a[1]);
+                    bool ok = name == "startswith"
+                                  ? x.size() >= y.size() && x.compare(0, y.size(), y) == 0
+                                  : x.size() >= y.size() && x.compare(x.size() - y.size(), y.size(), y) == 0;
+                    return Value::boolean(ok);
+                });
+            if (name == "find" || name == "index")
+                return bind({"sub"}, [name](std::vector<Value>& a) -> Value {
+                    size_t p = bytesData(a[0]).find(bytesData(a[1]));
+                    if (p == std::string::npos) {
+                        if (name == "index") panicHere("bytes.index: subsequence not found");
+                        return Value::integer(-1);
+                    }
+                    return Value::integer(static_cast<int64_t>(p));
+                });
+            if (name == "split")
+                return bind({"sep"}, [](std::vector<Value>& a) -> Value {
+                    std::string x = bytesData(a[0]), sep = bytesData(a[1]);
+                    if (sep.empty()) panicHere("bytes.split: empty separator");
+                    std::vector<Value> out;
+                    size_t start = 0, p;
+                    while ((p = x.find(sep, start)) != std::string::npos) {
+                        Value part = Value::str(x.substr(start, p - start)); part.k = VK::Bytes;
+                        out.push_back(std::move(part)); start = p + sep.size();
+                    }
+                    Value part = Value::str(x.substr(start)); part.k = VK::Bytes;
+                    out.push_back(std::move(part)); return Value::list(std::move(out));
+                });
+            if (name == "join")
+                return bind({"parts"}, [](std::vector<Value>& a) -> Value {
+                    if (a[1].k != VK::List) panicHere("bytes.join: expected a list");
+                    std::string out, sep = bytesData(a[0]);
+                    for (size_t i = 0; i < a[1].vec->size(); ++i) {
+                        if (i) out += sep;
+                        out += bytesData((*a[1].vec)[i]);
+                    }
+                    Value v = Value::str(std::move(out)); v.k = VK::Bytes; return v;
+                });
+            if (name == "reverse")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    std::string out = bytesData(a[0]); std::reverse(out.begin(), out.end());
+                    if (a[0].k == VK::ByteArray) return Value::byteArray(std::move(out));
+                    Value v = Value::str(std::move(out)); v.k = VK::Bytes; return v;
+                });
             // mutating methods: only reachable through bytearray receivers
             if (name == "append" || name == "push_back")
                 return bind({}, [](std::vector<Value>& a) -> Value {
@@ -14375,6 +14421,20 @@ return Value::none();
                     a[0].bstr->pop_back();
                     return Value::integer((int64_t)c);
                 });
+            if (name == "insert")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    if (a[0].k != VK::ByteArray || !a[0].bstr) panicHere("insert(): expected a bytearray");
+                    size_t p = std::min<size_t>(std::max<int64_t>(0, a[1].i), a[0].bstr->size());
+                    a[0].bstr->insert(a[0].bstr->begin() + p, static_cast<char>(a[2].i & 0xff));
+                    return Value::none();
+                });
+            if (name == "remove")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    if (a[0].k != VK::ByteArray || !a[0].bstr) panicHere("remove(): expected a bytearray");
+                    auto p = a[0].bstr->find(static_cast<char>(a[1].i & 0xff));
+                    if (p == std::string::npos) panicHere("remove(): byte not found");
+                    a[0].bstr->erase(p, 1); return Value::none();
+                });
             break;
         }
 
@@ -14382,6 +14442,12 @@ return Value::none();
             if (name == "intern")
                 return bind({}, [](std::vector<Value>& a) -> Value {
                     return internSymbol(a[0].s);
+                });
+            if (name == "encode")
+                return bind({}, [](std::vector<Value>& a) -> Value {
+                    if (a.size() > 1 && a[1].k == VK::Str && a[1].s != "utf-8" && a[1].s != "utf8")
+                        panicHere("str.encode: only utf-8 is supported");
+                    Value v = Value::str(a[0].s); v.k = VK::Bytes; return v;
                 });
             if (name == "upper")
                 return bind({}, [](std::vector<Value>& a) -> Value {

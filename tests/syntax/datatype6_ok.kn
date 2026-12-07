@@ -1,0 +1,28 @@
+fn main() -> none {
+    # DATA_TYPE_PLAN Phase 6: immutable bytes, mutable bytearray, zero-copy view.
+    b = b"alpha|beta|gamma";
+    assert_eq(b"Hi".decode("utf-8"), "Hi");
+    assert_eq("Hi".encode("utf-8"), b"Hi");
+    assert_eq(b.startswith(b"alpha"), true);
+    assert_eq(b.endswith(b"gamma"), true);
+    assert_eq(b.find(b"beta"), 6);
+    assert_eq(b.index(b"gamma"), 11);
+    assert_eq(b.count(0x61), 5);
+    assert_eq(b.reverse().decode("utf-8"), "ammag|ateb|ahpla");
+    assert_eq(b.split(b"|")[1], b"beta");
+    assert_eq(b"-".join([b"a", b"b", b"c"]), b"a-b-c");
+    assert_eq(fromhex("0a 0b 0c").hex(), "0a0b0c");
+
+    ba = bytearray(b"abc");
+    ba.append(0x64);
+    ba.insert(1, 0x58);
+    ba.remove(0x58);
+    assert_eq(ba.decode("utf-8"), "abcd");
+    assert_eq(ba.pop(), 0x64);
+    assert_eq(ba.to_list(), [0x61, 0x62, 0x63]);
+
+    mv = memoryview(ba);
+    mv[1] = 0x5A;
+    assert_eq(ba.decode("utf-8"), "aZc");
+    assert_eq(mv[1], 0x5A);
+}

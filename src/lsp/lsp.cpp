@@ -242,6 +242,18 @@ kirn::sema::Checker::ExternalModules externalModuleInterfaces(
     const std::string& uri, const std::string& source, const std::string& root,
     const std::map<std::string, std::string>& documents) {
     kirn::sema::Checker::ExternalModules result;
+    kirn::sema::Checker::ExternalModules byModule;
+    auto canonicalModule = [](std::string module) {
+        if (module.size() > 3 &&
+            module.compare(module.size() - 3, 3, ".kn") == 0)
+            module.erase(module.size() - 3);
+        return module;
+    };
+    auto moduleBasename = [&](const std::string& module) {
+        auto canonical = canonicalModule(module);
+        auto dot = canonical.rfind('.');
+        return dot == std::string::npos ? canonical : canonical.substr(dot + 1);
+    };
     std::vector<std::string> imports;
     kirn::driver::collectImports(uri, source, imports);
     auto dirs = kirn::driver::libDirsFor(root.empty() ? uri : root);
@@ -256,12 +268,7 @@ kirn::sema::Checker::ExternalModules externalModuleInterfaces(
         auto body = kirn::driver::frontEnd(importedUri, text, importedDiags,
                                            importedChecker);
         if (!importedChecker) continue;
-        std::string module = imported;
-        while (module.find('.') != std::string::npos)
-            module = module.substr(module.find('.') + 1);
-        if (module.size() > 3 && module.compare(module.size() - 3, 3, ".kn") == 0)
-            module.erase(module.size() - 3);
-        auto& functions = result[module];
+        auto& functions = byModule[canonicalModule(imported)];
         for (const auto& stmt : body) {
             if (!stmt || !stmt->pub || stmt->kind != kirn::ast::StKind::FuncDef ||
                 stmt->name.empty()) continue;
@@ -269,21 +276,31 @@ kirn::sema::Checker::ExternalModules externalModuleInterfaces(
                 functions[stmt->name] = *sig;
         }
     }
+    // Bind each import to the name the checker actually sees. Keeping the
+    // source module path in `byModule` avoids merging `one.alpha` and
+    // `two.alpha`; aliases then select the correct interface independently.
+    kirn::DiagEngine parseDiags;
+    auto tokens = kirn::Lexer(source, uri, parseDiags).lexAll();
+    auto current = kirn::Parser(tokens, parseDiags).parseProgram();
+    for (const auto& stmt : current) {
+        if (!stmt || stmt->fromImport || stmt->moduleName.empty()) continue;
+        auto full = canonicalModule(stmt->moduleName);
+        auto moduleIt = byModule.find(full);
+        if (moduleIt == byModule.end()) continue;
+        std::string local = stmt->importAlias.empty()
+                                ? moduleBasename(stmt->moduleName)
+                                : stmt->importAlias;
+        result[local] = moduleIt->second;
+    }
     // `from module import name [as alias]` binds the function directly in the
     // caller scope. Parse the import declarations once and expose those names
     // through the reserved direct-import bucket instead of making every
     // unqualified call dynamic.
-    kirn::DiagEngine parseDiags;
-    auto tokens = kirn::Lexer(source, uri, parseDiags).lexAll();
-    auto current = kirn::Parser(tokens, parseDiags).parseProgram();
     auto direct = result[""];
     for (const auto& stmt : current) {
         if (!stmt || !stmt->fromImport) continue;
-        std::string module = stmt->moduleName;
-        auto dot = module.rfind('.');
-        if (dot != std::string::npos) module = module.substr(dot + 1);
-        auto moduleIt = result.find(module);
-        if (moduleIt == result.end()) continue;
+        auto moduleIt = byModule.find(canonicalModule(stmt->moduleName));
+        if (moduleIt == byModule.end()) continue;
         for (const auto& item : stmt->importItems) {
             auto fn = moduleIt->second.find(item.name);
             if (fn != moduleIt->second.end())

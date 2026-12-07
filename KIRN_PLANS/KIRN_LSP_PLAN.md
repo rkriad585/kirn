@@ -17,7 +17,7 @@ An LSP implementation plan for Kirn that is industry-standard (LSP 3.17 over JSO
 
 Skip-skip existing structure (capability matrix, phase plan, existing checker features that power it), keep it intact. This is an in-place enhancement: all current sections, tables, prose remain; triples and minimal additions are inserted without deletion.
 
-- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 56. Gates 12-56 pass, and the full-corpus audit remains green.
+- **Status:** Phases 0-9 are implemented; post-phase correctness hardening now extends through work unit 57. Gates 12-57 pass, and the full-corpus audit remains green.
 - **Author:** RK Riad Khan (`rkriad585`)
 - **Date:** 2026-09-04
 - **Repo:** `github.com/rkriad585/kirn`
@@ -2077,6 +2077,11 @@ The implementation has completed the next navigation-hardening work unit:
   collisions for workspace-symbol results.
 - Overlapping workspace roots are now URI-deduplicated, so a module discovered
   through both the project root and an explicit `stdlib` root is emitted once.
+- External type interfaces now preserve full dotted module identities before
+  binding them to local import roots. Two packages may therefore expose the
+  same basename (for example, `one.alpha` and `two.alpha`) without their
+  exported signatures being merged; the regression is covered by
+  `scripts/gates/57_lsp_dotted_type_identity.sh`.
 - The completed commit is recorded in the repository history for this work unit.
 - Unrelated pre-existing untracked files were left untouched:
   `.kirn-ffi-cache/`, `data.txt`, and `json_writer_reader_phase.kn.tmp`.

@@ -1202,6 +1202,16 @@ predicates. The predicate behavior follows the reviewed Go/Rust/Zig Unicode
 classification model: empty text is false for character classes, while empty
 text remains ASCII.
 
+### Update (2026-12-07) — Phase 15 sentinel contract
+
+The existing intern table, symbol identity/conversion API, slice descriptors,
+ellipsis singleton, and stable `none` type name are now covered together by
+`tests/syntax/datatype15_ok.kn`. The fixture also verifies symbols remain
+usable as dictionary keys and slices preserve open/sentinel semantics.
+
+Verification: the phase fixture passes checker, tree, and VM; the full syntax
+gate is required to finalize the phase commit.
+
 ---
 
 ### Beyond Phase 15

@@ -931,10 +931,11 @@ print(pow2(6));   # 64, dispatched through dlopen/dlsym
 
 ### Phase 4 — `use <lang> { … }` embedded source for C
 
-> **Status: COMPLETE (2026-11-03).** Added opaque balanced foreign blocks to the lexer, AST
+> **Status: COMPLETE (audited 2026-12-07).** Added opaque balanced foreign blocks to the lexer, AST
 > embedding nodes through the existing import representation, content-hashed temporary C source
 > compilation, dynamic loading, and direct symbol exposure. Nested C braces, strings, and comments
-> are preserved without Kirn parsing.
+> are preserved without Kirn parsing. The audit ran `c_embed_attr.kn` through check and execution
+> (42), and confirmed the shared embedded-block path for C++, Rust, and Go (42 each).
 
 **Goal:** support embedding C (and later other) source directly in a `.kn` file:
 `use c { … }`, verified-compiled, symbols exposed.

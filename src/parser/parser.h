@@ -5,6 +5,7 @@
 #include "lex/token.h"
 
 #include <stdexcept>
+#include <set>
 #include <vector>
 
 namespace kirn {
@@ -134,6 +135,10 @@ private:
     // implicit topic argument (unary sugar `x |> f` == `x |> f(%)`). `%` is
     // only a legal primary while this stack is non-empty (else E-PIPE-TOPIC).
     std::vector<unsigned> topicUse_;
+
+    // Names declared with `infix fn` are recognized in the single custom
+    // precedence band owned by parseComparison().
+    std::set<std::string> infixNames_;
 
     // Desugaring (class/record/interface can expand to extra top-level nodes,
     // e.g. `class X implements I {}` -> struct X + impl I for X). Drained by

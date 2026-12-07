@@ -1384,6 +1384,7 @@ void Checker::registerTopLevel(const std::vector<ast::StmtP>& prog) {
                 sym->kind = SymK::Func;
                 sym->name = st->name;
                 sym->pub = st->pub;
+                sym->isInfix = st->isInfix;
                 {
                     TvGuard tv(typeVars_, st->typeParams);
                     sym->sig = resolveSig(st->params, st->ret, /*stripSelf*/ false);
@@ -4742,6 +4743,7 @@ void Checker::checkStmt(const ast::Stmt& s) {
             sym->kind = SymK::Func;
             sym->name = s.name;
             sym->pub = s.pub;
+            sym->isInfix = s.isInfix;
             TvGuard tv(typeVars_, s.typeParams);
             sym->sig = resolveSig(s.params, s.ret, false);
             sym->sig.isAsync = s.isAsync;
@@ -5146,6 +5148,24 @@ TyP Checker::checkExprImpl(const ast::Expr& e) {
                     return boolTy();
                 }
                 return boolTy();
+            }
+            if (Symbol* custom = scope_->find(op);
+                custom && custom->kind == SymK::Func && custom->isInfix) {
+                custom->used = true;
+                if (custom->sig.params.size() != 2) {
+                    error(e.span, "infix function '" + op +
+                          "' must accept exactly two operands");
+                    return errTy();
+                }
+                if (!dynish(lt) && !assignable(lt, custom->sig.params[0]))
+                    error(e.lhs->span, "left operand of '" + op +
+                          "' has type " + toString(*lt) + ", expected " +
+                          toString(*custom->sig.params[0]));
+                if (!dynish(rt) && !assignable(rt, custom->sig.params[1]))
+                    error(e.rhs->span, "right operand of '" + op +
+                          "' has type " + toString(*rt) + ", expected " +
+                          toString(*custom->sig.params[1]));
+                return custom->sig.ret ? custom->sig.ret : unkTy();
             }
             if (op == "<<") { /* shifts */ }
             if (op == "+" || op == "-" || op == "*" || op == "/" || op == "%" ||

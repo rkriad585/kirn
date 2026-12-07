@@ -1,0 +1,18 @@
+infix fn poww(a: Int, b: Int) -> Int {
+    if b == 0 { return 1; }
+    return a * poww(a, b - 1);
+}
+
+pub infix fn maxish(a: Int, b: Int) -> Int {
+    if a > b { return a; }
+    return b;
+}
+
+fn main() -> none {
+    assert_eq(2 poww 10, 1024);
+    # Custom operators occupy the comparison-level band, so arithmetic binds
+    # more tightly on the right: 2 poww (3 + 1).
+    assert_eq(2 poww 3 + 1, 16);
+    assert_eq(3 maxish 8, 8);
+    assert_eq((2 poww 3) maxish 10, 10);
+}

@@ -376,6 +376,18 @@ ast::StmtP Parser::parseTopOrStmt() {
         s->body.push_back(parseTopOrStmt());
         return s;
     }
+    if (atIdent("infix")) {
+        advance();
+        if (!atIdent("fn")) {
+            diags_.report(cur().line, cur().col,
+                          "expected 'fn' after 'infix'");
+            throw Abort("infix");
+        }
+        auto s = parseFnDecl(false);
+        s->isInfix = true;
+        infixNames_.insert(s->name);
+        return s;
+    }
     if (atIdent("fn") || atIdent("async")) return parseFnDecl(false);
     if (atIdent("type")) return parseTypeAlias(false);
 
@@ -399,6 +411,18 @@ ast::StmtP Parser::parseTopOrStmt() {
     }
     if (atIdent("pub")) {
         advance();
+        if (atIdent("infix")) {
+            advance();
+            if (!atIdent("fn")) {
+                diags_.report(cur().line, cur().col,
+                              "expected 'fn' after 'pub infix'");
+                throw Abort("pub-infix");
+            }
+            auto s = parseFnDecl(true);
+            s->isInfix = true;
+            infixNames_.insert(s->name);
+            return s;
+        }
         if (atIdent("fn") || atIdent("async")) return parseFnDecl(true);  // `pub fn`
         if (atIdent("type")) return parseTypeAlias(true);
         if (atIdent("struct")) { auto s = parseStructDef(); s->pub = true; return s; }
@@ -2620,7 +2644,8 @@ ast::ExprP Parser::parseNot() {
 ast::ExprP Parser::parseComparison() {
     ast::ExprP l = parseRange();
     while ((cur().kind == Tok::Op && isCmpTok(cur().text)) ||
-           atIdent("is") || atIdent("in")) {
+           atIdent("is") || atIdent("in") ||
+           (cur().kind == Tok::Ident && infixNames_.count(cur().text))) {
         ast::Span sp = spanHere();
         std::string op = advance().text;
         l = bin(op.c_str(), std::move(l), parseRange(), sp);

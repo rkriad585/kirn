@@ -274,6 +274,7 @@ struct Stmt {
     // a `Task[T]`; `await task` drives it to completion. `await` is only valid
     // inside an async function body.
     bool isAsync = false;
+    bool isInfix = false;          // `infix fn name(...)` custom operator
 
     // Import
     std::string moduleName;           // dotted as written

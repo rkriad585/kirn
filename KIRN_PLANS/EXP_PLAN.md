@@ -1509,3 +1509,22 @@ interpreter and VM.
 
 The phase uses the existing container representations and equality protocol;
 there is no second collection implementation or hidden conversion layer.
+
+### Update (2026-12-07) — custom `infix fn` operators
+
+Phase 13 now supports user-defined infix functions. A declaration such as
+`infix fn poww(a: Int, b: Int) -> Int { ... }` (including `pub infix fn`)
+registers its name in the parser's comparison-level precedence band. This
+keeps custom operators deterministic while allowing the existing arithmetic,
+range, and boolean precedence machinery to remain unchanged.
+
+The checker marks infix symbols and requires exactly two parameters, checking
+both operand types against the declared signature. The tree interpreter then
+dispatches the operator through the ordinary Kirn function-call path, so
+closures, errors, and return values retain normal function semantics; no
+parallel operator table or special runtime value representation is introduced.
+`tests/syntax/infix_ok.kn` verifies recursive custom operators, public
+declarations, precedence, and tree/VM parity.
+
+Verification: `kirncheck`, tree execution, VM execution, and the full syntax
+gate pass (`156 passed, 0 failed, 0 hung`).

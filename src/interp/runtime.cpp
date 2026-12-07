@@ -15358,6 +15358,12 @@ Value Interpreter::binop(const std::string& op, const Value& l, const Value& r,
             panicHere("E-MATMUL-SCALAR: '@' requires matrix/vector operands "
                       "(use '*' for element-wise multiplication)");
     }
+    // User-declared `infix fn` operators use the ordinary function calling
+    // convention. Keeping this dispatch here means custom operators share
+    // closures, exceptions, and return-value behavior with normal calls.
+    auto custom = funcs_.find(op);
+    if (custom != funcs_.end() && custom->second->isInfix)
+        return runFunc(custom->second, {l, r}, {}, globals_);
     static const std::unordered_map<std::string, std::string> ARITH = {
         {"+", "add"}, {"-", "sub"}, {"*", "mul"}, {"/", "div"},
         {"%", "mod"}, {"@", "matmul"}};

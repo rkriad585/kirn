@@ -1542,3 +1542,20 @@ marks this exception-aware block form for the interpreter fallback, preserving
 the same behavior as tree execution while leaving ordinary `?` propagation
 unchanged. `tests/syntax/try_expr_ok.kn` covers success, caught failure,
 payload binding support, and branch values under both engines.
+
+### Update (2026-12-07) — random and number-theory builtins
+
+Phase 15 now exposes the documented zero-import builtin surface: seeded
+`rand`, half-open `rand_int`/`rand_float`, in-place `shuffle`, `choice`, and
+non-mutating `sample`, plus `next_prime`, `prime_factors`, `phi`, `pow_mod`,
+`inv_mod`, `binomial`, `factorial`, and `isqrt`. The existing deterministic
+xorshift stream is reused, so `seed(n)` gives reproducible tests without
+mixing cryptographic randomness into the language-level generator.
+
+Number-theory domains are checked at runtime (positive moduli, valid inverse
+domains, non-negative factorial/binomial inputs, and non-negative square-root
+inputs); overflow-sensitive integer results fail explicitly. The fixture
+`tests/syntax/number_theory_random_ok.kn` covers the complete builtin family,
+seed reproducibility, collection sampling, and both tree/VM execution paths.
+
+Verification: full syntax gate passes (`158 passed, 0 failed, 0 hung`).

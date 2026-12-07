@@ -4765,14 +4765,145 @@ globals_->vars["ToInt"] = biFn({"x"}, [](std::vector<Value>& a) -> Value {
         panicHere("is_prime: expected int or bigint");
     });
     globals_->vars["is_prime"] = globals_->vars["IsPrime"];
-    globals_->vars["rand"] = biFn({}, [this](std::vector<Value>&) -> Value {
-        // xorshift64* gives a cheap deterministic stream per interpreter;
-        // callers needing cryptographic randomness use pat.secrets instead.
+    auto nextRandom = [this]() -> uint64_t {
         uint64_t x = rngState_;
         x ^= x >> 12; x ^= x << 25; x ^= x >> 27;
         rngState_ = x;
-        uint64_t bits = x * 2685821657736338717ULL;
+        return x * 2685821657736338717ULL;
+    };
+    globals_->vars["rand"] = biFn({}, [nextRandom](std::vector<Value>&) -> Value {
+        // xorshift64* gives a cheap deterministic stream per interpreter;
+        // callers needing cryptographic randomness use pat.secrets instead.
+        uint64_t bits = nextRandom();
         return Value::floating((double)(bits >> 11) * (1.0 / 9007199254740992.0));
+    });
+    globals_->vars["seed"] = biFn({"n"}, [this](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::Int) panicHere("seed: expected an integer");
+        rngState_ = static_cast<uint64_t>(a[0].i);
+        if (rngState_ == 0) rngState_ = 0x9e3779b97f4a7c15ULL;
+        return Value::none();
+    });
+    globals_->vars["rand_int"] = biFn({"lo", "hi"}, [this, nextRandom](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::Int || a[1].k != VK::Int)
+            panicHere("rand_int: bounds must be integers");
+        if (a[0].i >= a[1].i) panicHere("rand_int: expected lo < hi");
+        __int128 span = static_cast<__int128>(a[1].i) - a[0].i;
+        int64_t offset = static_cast<int64_t>(static_cast<__uint128_t>(nextRandom()) %
+                                              static_cast<__uint128_t>(span));
+        return Value::integer(a[0].i + offset);
+    });
+    globals_->vars["rand_float"] = biFn({"lo", "hi"}, [this, nextRandom](std::vector<Value>& a) -> Value {
+        if ((a[0].k != VK::Int && a[0].k != VK::Float) ||
+            (a[1].k != VK::Int && a[1].k != VK::Float))
+            panicHere("rand_float: bounds must be numeric");
+        double lo = a[0].k == VK::Int ? static_cast<double>(a[0].i) : a[0].d;
+        double hi = a[1].k == VK::Int ? static_cast<double>(a[1].i) : a[1].d;
+        if (!(lo < hi)) panicHere("rand_float: expected lo < hi");
+        double unit = static_cast<double>(nextRandom() >> 11) /
+                      9007199254740992.0;
+        return Value::floating(lo + (hi - lo) * unit);
+    });
+    globals_->vars["shuffle"] = biFn({"xs"}, [this, nextRandom](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::List || !a[0].vec) panicHere("shuffle: expected a list");
+        for (size_t i = a[0].vec->size(); i > 1; --i) {
+            size_t j = static_cast<size_t>(nextRandom() % i);
+            std::swap((*a[0].vec)[i - 1], (*a[0].vec)[j]);
+        }
+        return Value::none();
+    });
+    globals_->vars["choice"] = biFn({"xs"}, [this, nextRandom](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::List || !a[0].vec || a[0].vec->empty())
+            panicHere("choice: expected a non-empty list");
+        return (*a[0].vec)[static_cast<size_t>(nextRandom() % a[0].vec->size())];
+    });
+    globals_->vars["sample"] = biFn({"xs", "k"}, [this, nextRandom](std::vector<Value>& a) -> Value {
+        if (a[0].k != VK::List || !a[0].vec || a[1].k != VK::Int || a[1].i < 0 ||
+            static_cast<uint64_t>(a[1].i) > a[0].vec->size())
+            panicHere("sample: invalid list or sample size");
+        std::vector<Value> out = *a[0].vec;
+        for (size_t i = out.size(); i > 1; --i)
+            std::swap(out[i - 1], out[static_cast<size_t>(nextRandom() % i)]);
+        out.resize(static_cast<size_t>(a[1].i));
+        return Value::list(std::move(out));
+    });
+    auto intArg = [this](const Value& v, const char* name) -> int64_t {
+        if (v.k != VK::Int) panicHere(std::string(name) + ": expected an integer");
+        return v.i;
+    };
+    auto primeInt = [](int64_t n) {
+        if (n < 2) return false;
+        if (n % 2 == 0) return n == 2;
+        for (int64_t d = 3; d <= n / d; d += 2)
+            if (n % d == 0) return false;
+        return true;
+    };
+    globals_->vars["next_prime"] = biFn({"n"}, [this, intArg, primeInt](std::vector<Value>& a) -> Value {
+        int64_t n = intArg(a[0], "next_prime");
+        if (n < 2) return Value::integer(2);
+        if (n == INT64_MAX) panicHere("next_prime: integer overflow");
+        for (int64_t p = n + 1;; ++p) {
+            if (primeInt(p)) return Value::integer(p);
+            if (p == INT64_MAX) panicHere("next_prime: integer overflow");
+        }
+    });
+    globals_->vars["prime_factors"] = biFn({"n"}, [this, intArg](std::vector<Value>& a) -> Value {
+        int64_t n = intArg(a[0], "prime_factors");
+        if (n <= 0) panicHere("prime_factors: expected a positive integer");
+        std::vector<Value> out;
+        for (int64_t d = 2; d <= n / d; ++d)
+            while (n % d == 0) { out.push_back(Value::integer(d)); n /= d; }
+        if (n > 1) out.push_back(Value::integer(n));
+        return Value::list(std::move(out));
+    });
+    globals_->vars["phi"] = biFn({"n"}, [this, intArg](std::vector<Value>& a) -> Value {
+        int64_t n = intArg(a[0], "phi");
+        if (n <= 0) panicHere("phi: expected a positive integer");
+        int64_t result = n;
+        for (int64_t p = 2; p <= n / p; ++p) if (n % p == 0) {
+            result -= result / p;
+            while (n % p == 0) n /= p;
+        }
+        if (n > 1) result -= result / n;
+        return Value::integer(result);
+    });
+    globals_->vars["pow_mod"] = biFn({"base", "exp", "mod"}, [this, intArg](std::vector<Value>& a) -> Value {
+        int64_t base = intArg(a[0], "pow_mod"), exp = intArg(a[1], "pow_mod"), mod = intArg(a[2], "pow_mod");
+        if (exp < 0 || mod <= 0) panicHere("pow_mod: expected exp >= 0 and mod > 0");
+        int64_t result = 1 % mod; base %= mod;
+        while (exp) {
+            if (exp & 1) result = static_cast<int64_t>((static_cast<__int128>(result) * base) % mod);
+            base = static_cast<int64_t>((static_cast<__int128>(base) * base) % mod);
+            exp >>= 1;
+        }
+        return Value::integer(result < 0 ? result + mod : result);
+    });
+    globals_->vars["inv_mod"] = biFn({"a", "mod"}, [this, intArg](std::vector<Value>& a) -> Value {
+        int64_t x = intArg(a[0], "inv_mod"), mod = intArg(a[1], "inv_mod");
+        if (mod <= 1) panicHere("inv_mod: modulus must be greater than one");
+        int64_t oldR = x, r = mod, oldS = 1, s = 0;
+        while (r) { int64_t q = oldR / r; std::tie(oldR, r) = std::make_tuple(r, oldR - q * r); std::tie(oldS, s) = std::make_tuple(s, oldS - q * s); }
+        if (oldR != 1 && oldR != -1) panicHere("inv_mod: inverse does not exist");
+        int64_t out = oldR < 0 ? -oldS : oldS;
+        out %= mod; if (out < 0) out += mod;
+        return Value::integer(out);
+    });
+    globals_->vars["binomial"] = biFn({"n", "k"}, [this, intArg](std::vector<Value>& a) -> Value {
+        int64_t n = intArg(a[0], "binomial"), k = intArg(a[1], "binomial");
+        if (n < 0 || k < 0 || k > n) panicHere("binomial: expected 0 <= k <= n");
+        k = std::min(k, n - k); __int128 out = 1;
+        for (int64_t i = 1; i <= k; ++i) { out = out * (n - k + i) / i; if (out > INT64_MAX) panicHere("binomial: integer overflow"); }
+        return Value::integer(static_cast<int64_t>(out));
+    });
+    globals_->vars["factorial"] = biFn({"n"}, [this, intArg](std::vector<Value>& a) -> Value {
+        int64_t n = intArg(a[0], "factorial"); if (n < 0) panicHere("factorial: expected a non-negative integer");
+        __int128 out = 1; for (int64_t i = 2; i <= n; ++i) { out *= i; if (out > INT64_MAX) panicHere("factorial: integer overflow"); }
+        return Value::integer(static_cast<int64_t>(out));
+    });
+    globals_->vars["isqrt"] = biFn({"n"}, [this, intArg](std::vector<Value>& a) -> Value {
+        int64_t n = intArg(a[0], "isqrt"); if (n < 0) panicHere("isqrt: expected a non-negative integer");
+        int64_t lo = 0, hi = std::min<int64_t>(n, 3037000499LL) + 1;
+        while (lo + 1 < hi) { int64_t mid = lo + (hi - lo) / 2; if (mid <= n / mid) lo = mid; else hi = mid; }
+        return Value::integer(lo);
     });
     globals_->vars["pi"] = Value::floating(3.141592653589793238462643383279502884);
     globals_->vars["e"] = Value::floating(2.718281828459045235360287471352662498);

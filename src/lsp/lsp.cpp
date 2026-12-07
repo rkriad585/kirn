@@ -470,6 +470,35 @@ std::string importedHoverResult(const std::string& uri, const std::string& sourc
     return "null";
 }
 
+std::string importedSignatureResult(const std::string& name,
+                                    const std::string& module,
+                                    int active,
+                                    const std::map<std::string, std::string>& documents) {
+    for (const auto& [otherUri, otherSource] : documents) {
+        if (!uriMatchesModule(otherUri, module)) continue;
+        kirn::DiagEngine diags;
+        std::unique_ptr<kirn::sema::Checker> checker;
+        auto body = kirn::driver::frontEnd(otherUri, otherSource, diags, checker);
+        if (!checker) continue;
+        for (const auto& stmt : body) {
+            if (!stmt || stmt->name != name || stmt->kind != kirn::ast::StKind::FuncDef) continue;
+            const auto* sig = checker->funcSig(*stmt);
+            if (!sig) continue;
+            std::string label = name + "(";
+            for (size_t i = 0; i < sig->params.size(); ++i) {
+                if (i) label += ", ";
+                if (i < sig->names.size() && !sig->names[i].empty()) label += sig->names[i] + ": ";
+                label += sig->params[i] ? kirn::sema::toString(*sig->params[i]) : "unknown";
+            }
+            label += ") -> " + (sig->ret ? kirn::sema::toString(*sig->ret) : "none");
+            return "{\"signatures\":[{\"label\":" + Json{label}.dump() +
+                   "}],\"activeSignature\":0,\"activeParameter\":" +
+                   std::to_string(active) + "}";
+        }
+    }
+    return "null";
+}
+
 std::string importedModuleForQualifier(const std::string&, const std::string&);
 
 std::string completionResult(const std::string& source, int line, int character,
@@ -628,8 +657,15 @@ std::string signatureResult(const std::string& source, int line, int character) 
     return "{\"signatures\":[{\"label\":" + Json{label}.dump() + "}],\"activeSignature\":0,\"activeParameter\":" + std::to_string(active) + "}";
 }
 
+std::string qualifiedModuleAt(const std::string&, int, int, const std::string&);
+std::string importedModuleForQualifier(const std::string&, const std::string&);
+ImportBinding directImportBinding(const std::string&, const std::string&);
+std::string importedSignatureResult(const std::string&, const std::string&, int,
+                                    const std::map<std::string, std::string>&);
+
 std::string checkerSignatureResult(const std::string& uri, const std::string& source,
-                                   int line, int character) {
+                                   int line, int character,
+                                   const std::map<std::string, std::string>& documents) {
     size_t lineStart = 0;
     for (int i = 0; i < line && lineStart < source.size(); ++i) lineStart = source.find('\n', lineStart) + 1;
     size_t offset = std::min(lineStart + static_cast<size_t>(std::max(character, 0)), source.size());
@@ -653,6 +689,19 @@ std::string checkerSignatureResult(const std::string& uri, const std::string& so
         label += ") -> " + (sig->ret ? kirn::sema::toString(*sig->ret) : "none");
         int active = 0; for (size_t i = open + 1; i < offset; ++i) if (source[i] == ',') ++active;
         return "{\"signatures\":[{\"label\":" + Json{label}.dump() + "}],\"activeSignature\":0,\"activeParameter\":" + std::to_string(active) + "}";
+    }
+    std::string module = qualifiedModuleAt(source, line,
+                                           static_cast<int>(begin - lineStart), name);
+    ImportBinding direct = directImportBinding(source, name);
+    std::string lookupName = name;
+    if (direct.direct) lookupName = direct.exported;
+    if (module.empty() && direct.direct) module = direct.module;
+    else if (!module.empty()) module = importedModuleForQualifier(source, module);
+    if (!module.empty()) {
+        int active = 0;
+        for (size_t i = open + 1; i < offset; ++i) if (source[i] == ',') ++active;
+        std::string imported = importedSignatureResult(lookupName, module, active, documents);
+        if (imported != "null") return imported;
     }
     return signatureResult(source, line, character);
 }
@@ -1454,7 +1503,7 @@ int runStdio(std::istream& in, std::ostream& out, const std::string& logPath) {
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};
             int line = pos && pos->get("line") && std::holds_alternative<double>(pos->get("line")->value) ? static_cast<int>(std::get<double>(pos->get("line")->value)) : 0;
             int character = pos && pos->get("character") && std::holds_alternative<double>(pos->get("character")->value) ? static_cast<int>(std::get<double>(pos->get("character")->value)) : 0;
-            reply(checkerSignatureResult(uri, open[uri], line, character));
+            reply(checkerSignatureResult(uri, open[uri], line, character, moduleSources));
         } else if (name == "textDocument/definition" && params) {
             const Json* doc = params->get("textDocument"); const Json* pos = params->get("position");
             std::string uri = doc ? stringValue(doc->get("uri")) : std::string{};

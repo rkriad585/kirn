@@ -1313,10 +1313,21 @@ print(r.stdout);   # "42\n"
 
 ### Phase 10 — Python support (embed + subprocess)
 
-> **Status: COMPLETE (2026-11-03).** Added Python module discovery and embedded blocks, dynamic
+> **Status: COMPLETE (audited 2026-12-07).** Added Python module discovery and embedded blocks, dynamic
 > Python C-API loading with GIL serialization and error propagation (`@[embed(python)]`), subprocess mode
 > through `@[subprocess(language)]`, and integer/string marshalling fixtures. The subprocess fallback remains
 > available when the Python development library is absent.
+
+**2026-12-07 audit evidence:** the required LLVM, CPython, Go, Rust, Zig, and Ruby source anchors were
+reread before this phase. `bash scripts/gates/9_ffi.sh` passed end to end, including `python_basic.kn`,
+the embedded Python path, string marshalling, the mixed-language benchmark matrix, and native-linked
+fixtures. Direct checks also passed for `python_block.kn` (embedded source block, `42`),
+`python_string.kn` (Unicode/string round trip, `hello`), and `python_embed_basic.kn` (`42`). The
+subprocess adapter was exercised by the Python fixture used by the gate. Missing-library and Python
+exception paths are mapped to `KIRN-FFI-E0501`/`E0505`; embedding remains dynamically loaded so the
+interpreter ABI is not a compile-time dependency. The supported ABI surface is scalar integer/string
+functions and embedded source blocks; arbitrary Python object/class handles are intentionally outside
+the current FFI value model and should be treated as a follow-up extension, not assumed capability.
 
 **Goal:** `use import python:main;`, `use from python:main import …;`, `use python { … }`, calling
 Python functions/classes and accessing constants/variables.

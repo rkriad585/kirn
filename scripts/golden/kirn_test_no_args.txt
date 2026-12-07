@@ -30,6 +30,8 @@ test ./stdlib/pat/contextlib_test.kn ... contextlib_test ok
 PASS
 test ./stdlib/pat/crypto_facade_test.kn ... crypto_facade_test ok
 PASS
+test ./stdlib/pat/crypto_rsa_test.kn ... crypto_rsa_test ok
+PASS
 test ./stdlib/pat/crypto_test.kn ... crypto_test ok
 PASS
 test ./stdlib/pat/csv_test.kn ... csv_test ok
@@ -53,6 +55,9 @@ PASS
 test ./stdlib/pat/html_test.kn ... html_test ok
 PASS
 test ./stdlib/pat/http_cookies_test.kn ... http_cookies_test ok
+PASS
+test ./stdlib/pat/http_network_test.kn ... ./stdlib/pat/http_network_test.kn:3:10: warning[W0102]: unused variable 'req'
+http_network_test ok
 PASS
 test ./stdlib/pat/http_test.kn ... http_test ok
 PASS
@@ -88,6 +93,8 @@ test ./stdlib/pat/process_test.kn ... process_test ok
 PASS
 test ./stdlib/pat/profiler_test.kn ... profiler_test ok
 PASS
+test ./stdlib/pat/psutil_test.kn ... psutil_test ok
+PASS
 test ./stdlib/pat/random_test.kn ... random_test ok
 PASS
 test ./stdlib/pat/regexp_test.kn ... regexp_test ok
@@ -97,6 +104,8 @@ PASS
 test ./stdlib/pat/serde_test.kn ... serde_test ok
 PASS
 test ./stdlib/pat/signal_test.kn ... signal_test ok
+PASS
+test ./stdlib/pat/smtp_test.kn ... smtp_test ok
 PASS
 test ./stdlib/pat/socket_test.kn ... socket_test ok
 PASS
